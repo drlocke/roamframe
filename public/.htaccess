@@ -1,0 +1,32 @@
+# Optional Apache static deployment. Publish only public/ at the origin root.
+# Configure HTTPS and the HTTP->HTTPS redirect in the hosting control panel, not from proxy headers here.
+Options -Indexes
+AddType text/javascript .mjs
+AddType application/manifest+json .webmanifest
+AddType application/geo+json .geojson
+
+# The bundled worldwide atlas is much smaller over the wire with compression.
+# This covers public text assets only; MP4s retain normal byte-range serving.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE application/geo+json application/json text/javascript application/javascript text/css text/html image/svg+xml
+</IfModule>
+
+# Do not expose configuration/dotfiles, including this file itself.
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "geolocation=(), camera=(), microphone=()"
+  Header always set Cross-Origin-Opener-Policy "same-origin"
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://tiles.maps.eox.at https://gibs.earthdata.nasa.gov; font-src 'self'; connect-src 'self' blob: https://routing.openstreetmap.de https://tiles.openfreemap.org https://tiles.maps.eox.at https://gibs.earthdata.nasa.gov; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+  <Files "sw.js">
+    Header always set Cache-Control "no-store"
+  </Files>
+  <FilesMatch "\.(html|webmanifest)$">
+    Header always set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

@@ -1,0 +1,1001 @@
+/* Shared Timeline model; source coordinates are independent from story markers. */
+export const limits = Object.freeze({
+  bytes: 50 * 1024 * 1024,
+  points: 300000,
+  stops: 20000,
+  days: 3660,
+});
+export const defaults = Object.freeze({
+  minStopMinutes: 30,
+  retainEndpoints: true,
+  allStops: false,
+  vehicle: "bmw",
+  paint: "#165c45",
+  style: "road-clean",
+  aspect: "portrait",
+  duration: 8,
+  stopZoom: 11.5,
+  resolution: 1080,
+  fps: 30,
+  routeColor: "#dc3545",
+  showLabels: true,
+  showStays: true,
+  clearLabels: true,
+  showCaptions: false,
+  showOdometer: false,
+  showStats: true,
+  showCountries: true,
+  countryLanguage: "en",
+  countryFill: false,
+  countryLabelStyle: "caps",
+  revealStops: "arrival",
+  mapNames: "planned",
+  stopTiming: "auto",
+  stopPause: 0.6,
+  stopSlowdown: 50,
+  stopRamp: "curve",
+  camera: "smooth",
+  carHeading: 70,
+  opening: "direct",
+  endingTitle: "",
+  showCredits: true,
+  intro: true,
+  outro: true,
+  units: "km",
+  music: "none",
+  volume: 0,
+});
+const object = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+const finite = (x) => typeof x === "number" && Number.isFinite(x);
+const validCoord = (a, b) =>
+  finite(a) && finite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180;
+const validDate = (s) =>
+  typeof s === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  !Number.isNaN(Date.parse(s)) &&
+  new Date(s).toISOString().slice(0, 10) === s;
+const validTime = (s) =>
+  typeof s === "string" &&
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(
+    s,
+  ) &&
+  validDate(s.slice(0, 10)) &&
+  Number(s.slice(11, 13)) < 24 &&
+  !Number.isNaN(Date.parse(s));
+function timestamp(v, fallback = null) {
+  if (validTime(v)) return v;
+  if (v !== undefined && v !== null && v !== "" && Number.isFinite(Number(v))) {
+    const d = new Date(Number(v));
+    if (!Number.isNaN(d.valueOf())) return d.toISOString();
+  }
+  return fallback;
+}
+const scalar = (value) =>
+  value === null ||
+  value === undefined ||
+  (typeof value === "string" && !value.trim())
+    ? NaN
+    : Number(value);
+export function coordinates(v) {
+  if (!v) return null;
+  if (typeof v === "string") {
+    const m = v
+      .replace(/^geo:/i, "")
+      .replace(/[°º]/g, "")
+      .trim()
+      .match(/^([+-]?\d+(?:\.\d+)?)\s*,\s*([+-]?\d+(?:\.\d+)?)(?:,.*)?$/);
+    return m && validCoord(Number(m[1]), Number(m[2]))
+      ? { lat: Number(m[1]), lng: Number(m[2]) }
+      : null;
+  }
+  if (!object(v)) return null;
+  for (const k of [
+    "latLng",
+    "LatLng",
+    "point",
+    "placeLocation",
+    "location",
+    "position",
+  ])
+    if (v[k] !== undefined) {
+      const c = coordinates(v[k]);
+      if (c) return c;
+    }
+  const lat =
+      (v.latitudeE7 ?? v.latE7) !== undefined
+        ? scalar(v.latitudeE7 ?? v.latE7) / 1e7
+        : scalar(v.lat ?? v.latitude),
+    lng =
+      (v.longitudeE7 ?? v.lngE7) !== undefined
+        ? scalar(v.longitudeE7 ?? v.lngE7) / 1e7
+        : scalar(v.lng ?? v.longitude);
+  return validCoord(lat, lng) ? { lat, lng } : null;
+}
+function hash(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+const pointKey = (p) =>
+  `${Date.parse(p.time)}|${p.lat.toFixed(7)}|${p.lng.toFixed(7)}`;
+const stopKey = (s) =>
+  `${Date.parse(s.arrival)}|${s.lat.toFixed(6)}|${s.lng.toFixed(6)}`;
+export function distanceKm(trace) {
+  let sum = 0;
+  for (let i = 1; i < trace.length; i++) {
+    const a = trace[i - 1],
+      b = trace[i],
+      r = Math.PI / 180,
+      dl = (b.lat - a.lat) * r,
+      dn = (b.lng - a.lng) * r,
+      q =
+        Math.sin(dl / 2) ** 2 +
+        Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2;
+    sum +=
+      6371.0088 * 2 * Math.atan2(Math.sqrt(q), Math.sqrt(Math.max(0, 1 - q)));
+  }
+  return sum;
+}
+/** Travel modes recognised from Timeline activity labels. Only these broad
+ * classes matter to the film: road routing is attempted for `drive` alone. */
+export const travelModes = Object.freeze([
+  "drive",
+  "walk",
+  "cycle",
+  "rail",
+  "boat",
+  "flight",
+]);
+const activityModes = Object.freeze({
+  IN_PASSENGER_VEHICLE: "drive",
+  IN_VEHICLE: "drive",
+  IN_CAR: "drive",
+  DRIVING: "drive",
+  IN_TAXI: "drive",
+  IN_BUS: "drive",
+  MOTORCYCLING: "drive",
+  WALKING: "walk",
+  RUNNING: "walk",
+  ON_FOOT: "walk",
+  HIKING: "walk",
+  CYCLING: "cycle",
+  ON_BICYCLE: "cycle",
+  IN_TRAIN: "rail",
+  IN_SUBWAY: "rail",
+  IN_TRAM: "rail",
+  IN_RAIL_VEHICLE: "rail",
+  IN_FERRY: "boat",
+  SAILING: "boat",
+  BOATING: "boat",
+  FLYING: "flight",
+});
+/** Map an Android, iPhone or legacy activity label to a travel mode, or null. */
+export function travelMode(type) {
+  if (typeof type !== "string") return null;
+  return (
+    activityModes[
+      type
+        .trim()
+        .toUpperCase()
+        .replace(/[\s-]+/g, "_")
+    ] ?? null
+  );
+}
+/** Names the importer gives a stop without a known place name. They help in
+ * the editor but are not film text: the film draws such a stop unlabelled. */
+export function isNeutralStopName(name) {
+  const text = String(name ?? "").trim();
+  return (
+    !text ||
+    /^Stop · -?\d+(\.\d+)?, -?\d+(\.\d+)?$/.test(text) ||
+    ["Day start", "Day end", "Stationary GPS cluster"].includes(text)
+  );
+}
+export function isStopIncluded(stop, index, stops, settings = defaults) {
+  if (stop.include === true || stop.include === false) return stop.include;
+  return (
+    settings.allStops ||
+    stop.durationMinutes >= settings.minStopMinutes ||
+    (settings.retainEndpoints && (index === 0 || index === stops.length - 1))
+  );
+}
+export function filmDays(p) {
+  return p.days.filter(
+    (d) => d.included && d.date >= p.startDate && d.date <= p.endDate,
+  );
+}
+function emptyDay(date) {
+  return {
+    date,
+    included: true,
+    title: "",
+    caption: "",
+    trace: [],
+    stops: [],
+    activities: [],
+  };
+}
+const activityKey = (a) =>
+  `${Date.parse(a.start)}|${Date.parse(a.end)}|${a.mode}`;
+function localOffset(t) {
+  const m = t.match(/([+-])(\d{2}):(\d{2})$/);
+  return m ? (m[1] === "+" ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
+}
+function withOffset(ms, offset) {
+  const local = new Date(ms + offset * 60000).toISOString().slice(0, 23),
+    sign = offset < 0 ? "-" : "+",
+    a = Math.abs(offset);
+  return offset === 0
+    ? `${local}Z`
+    : `${local}${sign}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+}
+export function parseTimeline(input) {
+  if (typeof input === "string") {
+    if (new TextEncoder().encode(input).length > limits.bytes)
+      throw Error(
+        "This JSON exceeds the 50 MiB import limit. Use a smaller export.",
+      );
+    try {
+      input = JSON.parse(input);
+    } catch {
+      throw Error(
+        "This file is not valid JSON. Select Timeline JSON, not a ZIP, screenshot, or PDF.",
+      );
+    }
+  }
+  if (!object(input) && !Array.isArray(input))
+    throw Error("Timeline JSON must contain records.");
+  const byDate = new Map(),
+    warnings = [],
+    counts = {
+      points: 0,
+      stops: 0,
+      invalid: 0,
+      missingTimes: 0,
+      duplicates: 0,
+      rawClusters: 0,
+      records: 0,
+    },
+    seenPoints = new Set(),
+    seenStops = new Set(),
+    seenActivities = new Set(),
+    pendingActivities = [],
+    rawPoints = [];
+  let interpolated = false,
+    unknownTimezone = false;
+  function day(date) {
+    if (!validDate(date)) return null;
+    if (!byDate.has(date)) {
+      if (byDate.size >= limits.days)
+        throw Error("Import contains too many days (maximum 3,660).");
+      byDate.set(date, emptyDay(date));
+    }
+    return byDate.get(date);
+  }
+  function point(coord, time, raw = false) {
+    if (
+      !validTime(time) &&
+      time !== null &&
+      time !== undefined &&
+      time !== "" &&
+      Number.isFinite(Number(time))
+    )
+      unknownTimezone = true;
+    const c = coordinates(coord),
+      t = timestamp(time);
+    if (!c) {
+      counts.invalid++;
+      return;
+    }
+    if (!t) {
+      counts.missingTimes++;
+      return;
+    }
+    const p = { ...c, time: t },
+      k = pointKey(p);
+    if (seenPoints.has(k)) {
+      counts.duplicates++;
+      return;
+    }
+    if (++counts.points > limits.points)
+      throw Error(
+        "Import exceeds 300,000 recorded points. Use smaller exports.",
+      );
+    seenPoints.add(k);
+    day(t.slice(0, 10)).trace.push(p);
+    if (raw) rawPoints.push(p);
+  }
+  function stop(
+    coord,
+    arrival,
+    end,
+    name,
+    explicitDuration,
+    tracePosition = true,
+  ) {
+    const c = coordinates(coord),
+      start = timestamp(arrival),
+      finish = timestamp(end);
+    if (!c) {
+      counts.invalid++;
+      return;
+    }
+    if (!start) {
+      counts.missingTimes++;
+      return;
+    }
+    const duration =
+      explicitDuration === undefined
+        ? finish
+          ? (Date.parse(finish) - Date.parse(start)) / 60000
+          : 0
+        : Number(explicitDuration);
+    if (!Number.isFinite(duration) || duration < 0 || duration > 5256000) {
+      counts.invalid++;
+      return;
+    }
+    const offset = localOffset(start);
+    let cursor = Date.parse(start),
+      remaining = duration,
+      n = 0;
+    do {
+      const at = n === 0 ? start : withOffset(cursor, offset),
+        date = at.slice(0, 10),
+        nextMidnight =
+          Date.parse(`${date}T00:00:00Z`) + 86400000 - offset * 60000,
+        part = Math.min(
+          remaining,
+          Math.max(0, (nextMidnight - cursor) / 60000),
+        );
+      const s = {
+          id: "",
+          name:
+            typeof name === "string" && name.trim()
+              ? name.trim().slice(0, 160)
+              : `Stop · ${c.lat.toFixed(3)}, ${c.lng.toFixed(3)}`,
+          ...c,
+          arrival: at,
+          durationMinutes: part,
+          include: null,
+        },
+        k = stopKey(s);
+      s.id = `stop-${hash(k)}-${hash([...k].reverse().join(""))}`;
+      if (seenStops.has(k)) counts.duplicates++;
+      else {
+        if (++counts.stops > limits.stops)
+          throw Error("Import exceeds 20,000 stops. Use a smaller date range.");
+        seenStops.add(k);
+        day(date).stops.push(s);
+      }
+      if (tracePosition) point(c, at);
+      remaining -= part;
+      cursor += part * 60000;
+      n++;
+      if (part === 0 && remaining > 0) throw Error("Invalid visit interval.");
+    } while (remaining > 0.000001);
+    if (finish && tracePosition) point(c, finish);
+  }
+  // Activity labels describe how a time interval was travelled. They never add
+  // coordinates; the film uses them to tell driving from walking or flying.
+  function activity(type, begin, finish) {
+    const mode = travelMode(type),
+      start = timestamp(begin),
+      end = timestamp(finish);
+    if (!mode || !start || !end || Date.parse(end) < Date.parse(start)) return;
+    const a = { start, end, mode },
+      k = activityKey(a);
+    if (seenActivities.has(k)) return;
+    seenActivities.add(k);
+    pendingActivities.push(a);
+  }
+  function path(items, start, finish, raw = false) {
+    if (!Array.isArray(items)) return;
+    for (let i = 0; i < items.length; i++) {
+      const p = items[i];
+      if (!object(p)) {
+        counts.invalid++;
+        continue;
+      }
+      let time =
+        p.time ?? p.timestamp ?? p.timestampMs ?? p.position?.timestamp;
+      // Point timestamps may be UTC even when their enclosing activity records
+      // the traveller's local offset. Keep that known local calendar context.
+      if (
+        validTime(time) &&
+        time.endsWith("Z") &&
+        timestamp(start) &&
+        localOffset(timestamp(start))
+      )
+        time = withOffset(Date.parse(time), localOffset(timestamp(start)));
+      const off =
+        p.durationMinutesOffsetFromStartTime ??
+        p.durationMinutesOffsetFromStart ??
+        p.minutesOffset ??
+        p.minuteOffset;
+      if (
+        time === undefined &&
+        off !== undefined &&
+        timestamp(start) &&
+        Number.isFinite(Number(off))
+      )
+        time = withOffset(
+          Date.parse(timestamp(start)) + Number(off) * 60000,
+          localOffset(timestamp(start)),
+        );
+      if (time === undefined && timestamp(start) && timestamp(finish)) {
+        time = withOffset(
+          Date.parse(timestamp(start)) +
+            ((Date.parse(timestamp(finish)) - Date.parse(timestamp(start))) *
+              (i + 1)) /
+              (items.length + 1),
+          localOffset(timestamp(start)),
+        );
+        interpolated = true;
+      }
+      point(p, time, raw);
+    }
+  }
+  function segment(s) {
+    counts.records++;
+    if (!object(s)) {
+      counts.invalid++;
+      return;
+    }
+    const localTime = (value, offset) => {
+      const t = timestamp(value);
+      return t &&
+        Number.isInteger(Number(offset)) &&
+        offset !== undefined &&
+        offset !== null &&
+        Math.abs(Number(offset)) <= 840
+        ? withOffset(Date.parse(t), Number(offset))
+        : value;
+    };
+    const start = localTime(
+        s.startTime ?? s.startTimeTimestamp,
+        s.startTimeTimezoneUtcOffsetMinutes,
+      ),
+      end = localTime(
+        s.endTime ?? s.endTimeTimestamp,
+        s.endTimeTimezoneUtcOffsetMinutes ??
+          s.startTimeTimezoneUtcOffsetMinutes,
+      );
+    if (s.visit) {
+      const v = s.visit,
+        p = v.topCandidate ?? v;
+      stop(
+        p.placeLocation ?? p.location ?? v.location,
+        start ?? v.startTime,
+        end ?? v.endTime,
+        p.name ?? p.placeName ?? v.name,
+      );
+    }
+    if (s.activity) {
+      const a = s.activity;
+      activity(a.topCandidate?.type ?? a.type, start, end);
+      point(a.start ?? a.startLocation, start);
+      path(a.timelinePath, start, end);
+      point(a.end ?? a.endLocation, end);
+    }
+    path(s.timelinePath, start, end);
+    if (s.placeVisit) {
+      const v = s.placeVisit,
+        d = v.duration ?? {};
+      stop(
+        v.location,
+        d.startTimestamp ?? d.startTimestampMs,
+        d.endTimestamp ?? d.endTimestampMs,
+        v.location?.name ?? v.location?.address,
+      );
+    }
+    if (s.activitySegment) {
+      const a = s.activitySegment,
+        d = a.duration ?? {},
+        st = d.startTimestamp ?? d.startTimestampMs,
+        en = d.endTimestamp ?? d.endTimestampMs;
+      activity(a.activityType, st, en);
+      point(a.startLocation, st);
+      path(a.simplifiedRawPath?.points ?? a.waypointPath?.waypoints, st, en);
+      point(a.endLocation, en);
+    }
+  }
+  let recognized = false;
+  if (Array.isArray(input)) {
+    recognized = true;
+    for (const s of input) segment(s);
+  } else {
+    for (const key of ["semanticSegments", "timelineObjects"])
+      if (Array.isArray(input[key])) {
+        recognized = true;
+        for (const s of input[key]) segment(s);
+      }
+    if (Array.isArray(input.locations)) {
+      recognized = true;
+      path(input.locations, null, null, true);
+      counts.records += input.locations.length;
+    }
+    if (Array.isArray(input.rawSignals)) {
+      recognized = true;
+      for (const s of input.rawSignals) {
+        counts.records++;
+        if (s.position)
+          point(s.position, s.position.timestamp ?? s.timestamp, true);
+      }
+    }
+  }
+  if (!recognized)
+    throw Error(
+      "No supported Timeline records found. Maps searches and directions are not recorded travel history.",
+    );
+  const sorted = rawPoints.sort(
+    (a, b) => Date.parse(a.time) - Date.parse(b.time),
+  );
+  let cluster = [];
+  function flush() {
+    if (cluster.length >= 2) {
+      const first = cluster[0],
+        last = cluster[cluster.length - 1],
+        minutes = (Date.parse(last.time) - Date.parse(first.time)) / 60000;
+      if (minutes >= 10) {
+        const d = day(first.time.slice(0, 10));
+        if (
+          !d.stops.some(
+            (s) =>
+              Math.abs(Date.parse(s.arrival) - Date.parse(first.time)) <
+                1800000 && distanceKm([s, first]) < 0.15,
+          )
+        ) {
+          stop(
+            first,
+            first.time,
+            last.time,
+            "Stationary GPS cluster",
+            undefined,
+            false,
+          );
+          counts.rawClusters++;
+        }
+      }
+    }
+    cluster = [];
+  }
+  for (const p of sorted) {
+    if (
+      cluster.length &&
+      (distanceKm([cluster[0], p]) > 0.15 ||
+        Date.parse(p.time) - Date.parse(cluster[cluster.length - 1].time) >
+          7200000)
+    )
+      flush();
+    cluster.push(p);
+  }
+  flush();
+  const days = [...byDate.values()].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  // Labels attach to the local day on which they start. A label alone never
+  // creates a calendar day: it only describes days that have records.
+  for (const a of pendingActivities)
+    byDate.get(a.start.slice(0, 10))?.activities.push(a);
+  for (const d of days)
+    d.activities.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  let endpointMarkers = 0;
+  for (const d of days) {
+    d.trace.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    // Neutral story endpoints reference the existing samples. They never add GPS data.
+    if (d.trace.length) {
+      for (const [p, name] of [
+        [d.trace[0], "Day start"],
+        [d.trace.at(-1), "Day end"],
+      ]) {
+        const instant = Date.parse(p.time);
+        const covered = d.stops.some(
+          (s) =>
+            distanceKm([s, p]) < 0.05 &&
+            instant >= Date.parse(s.arrival) - 300000 &&
+            instant <=
+              Date.parse(s.arrival) + s.durationMinutes * 60000 + 300000,
+        );
+        if (!covered) {
+          stop(p, p.time, p.time, name, 0, false);
+          endpointMarkers++;
+        }
+      }
+    }
+    d.stops.sort((a, b) => Date.parse(a.arrival) - Date.parse(b.arrival));
+  }
+  if (!days.length)
+    throw Error(
+      "This file contains no usable timestamped coordinates. Check that it is a Timeline export.",
+    );
+  if (counts.invalid)
+    warnings.push(
+      `${counts.invalid} invalid coordinate or visit records could not be imported.`,
+    );
+  if (counts.missingTimes)
+    warnings.push(
+      `${counts.missingTimes} coordinate records had no usable timestamp and could not be assigned to a day.`,
+    );
+  if (counts.duplicates)
+    warnings.push(`${counts.duplicates} duplicate records were merged.`);
+  if (unknownTimezone)
+    warnings.push(
+      "Some numeric timestamps contain no timezone offset; those records are grouped by UTC calendar date.",
+    );
+  if (interpolated)
+    warnings.push(
+      "Some legacy path point times were interpolated within their recorded activity interval; coordinates were preserved.",
+    );
+  if (counts.rawClusters)
+    warnings.push(
+      `${counts.rawClusters} stationary GPS clusters became editable stops; their names are not known.`,
+    );
+  if (endpointMarkers)
+    warnings.push(
+      `${endpointMarkers} neutral daily endpoint markers were prepared from recorded samples. No place names were inferred.`,
+    );
+  if (!days.some((d) => d.stops.length))
+    warnings.push(
+      "This export has route points but no named visits. Add story stops manually if desired.",
+    );
+  return { days, warnings, stats: counts };
+}
+export function mergeDays(existing, incoming) {
+  const map = new Map(existing.map((d) => [d.date, structuredClone(d)]));
+  for (const source of incoming) {
+    if (!map.has(source.date)) {
+      map.set(source.date, structuredClone(source));
+      continue;
+    }
+    const target = map.get(source.date),
+      points = new Set(target.trace.map(pointKey)),
+      stops = new Set(target.stops.map(stopKey)),
+      ids = new Set(target.stops.map((s) => s.id));
+    target.activities ??= [];
+    const activities = new Set(target.activities.map(activityKey));
+    for (const a of source.activities ?? [])
+      if (!activities.has(activityKey(a))) {
+        target.activities.push({ ...a });
+        activities.add(activityKey(a));
+      }
+    target.activities.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    for (const p of source.trace)
+      if (!points.has(pointKey(p))) {
+        target.trace.push(structuredClone(p));
+        points.add(pointKey(p));
+      }
+    for (const s of source.stops)
+      if (!ids.has(s.id) && !stops.has(stopKey(s))) {
+        target.stops.push(structuredClone(s));
+        stops.add(stopKey(s));
+        ids.add(s.id);
+      }
+    target.trace.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+    target.stops.sort((a, b) => Date.parse(a.arrival) - Date.parse(b.arrival));
+  }
+  return [...map.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+/** Per-stop timing overrides the film's stop timing for one stop: seconds of
+ * standstill, the percentage the car slows down around it when it does not
+ * stop, and the shape of the speed change. */
+export const STOP_RAMPS = Object.freeze(["curve", "linear", "abrupt"]);
+export function validStopTiming(t) {
+  return (
+    object(t) &&
+    Object.keys(t).length === 3 &&
+    finite(t.pause) &&
+    t.pause >= 0 &&
+    t.pause <= 10 &&
+    finite(t.slowdown) &&
+    t.slowdown >= 0 &&
+    t.slowdown <= 90 &&
+    STOP_RAMPS.includes(t.ramp)
+  );
+}
+/** Settings that belong to one journey and are never kept as preferences. */
+export const JOURNEY_SETTINGS = Object.freeze(["endingTitle"]);
+/** The project with the user's saved film settings applied. Each saved value
+ * is checked on its own; unknown, outdated or invalid ones keep the default,
+ * and journey-specific settings are never taken from preferences. */
+export function withPreferences(project, saved) {
+  if (!object(saved)) return project;
+  let settings = { ...project.settings };
+  for (const [key, value] of Object.entries(saved)) {
+    if (!Object.hasOwn(defaults, key) || JOURNEY_SETTINGS.includes(key))
+      continue;
+    const candidate = { ...settings, [key]: value };
+    try {
+      validateProject({
+        schemaVersion: 1,
+        title: "Preferences",
+        startDate: "",
+        endDate: "",
+        days: [],
+        settings: candidate,
+      });
+      settings = candidate;
+    } catch {}
+  }
+  return { ...project, settings };
+}
+export function createProject(days, title = "My new journey") {
+  const sorted = structuredClone(days).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  return {
+    schemaVersion: 1,
+    title,
+    startDate: sorted[0]?.date ?? "",
+    endDate: sorted[sorted.length - 1]?.date ?? "",
+    days: sorted,
+    settings: { ...defaults },
+  };
+}
+function assert(ok, message) {
+  if (!ok) throw Error(`Invalid journey backup: ${message}`);
+}
+function keys(v, allowed, label) {
+  assert(object(v), `${label} must be an object.`);
+  assert(
+    Object.keys(v).every((k) => allowed.includes(k)),
+    `${label} has unexpected fields.`,
+  );
+  assert(
+    allowed.every((k) => Object.hasOwn(v, k)),
+    `${label} is missing required fields.`,
+  );
+}
+const textField = (x, max) => typeof x === "string" && x.length <= max;
+export function validateProject(v) {
+  keys(
+    v,
+    ["schemaVersion", "title", "startDate", "endDate", "days", "settings"],
+    "project",
+  );
+  assert(v.schemaVersion === 1, "unsupported schema version.");
+  assert(
+    textField(v.title, 160) && v.title.trim(),
+    "title must have 1–160 characters.",
+  );
+  assert(
+    Array.isArray(v.days) && v.days.length <= limits.days,
+    "too many days.",
+  );
+  assert(
+    (validDate(v.startDate) &&
+      validDate(v.endDate) &&
+      v.startDate <= v.endDate) ||
+      (!v.days.length && v.startDate === "" && v.endDate === ""),
+    "date range is invalid.",
+  );
+  let points = 0,
+    stops = 0,
+    previousDate = "";
+  const dates = new Set(),
+    ids = new Set();
+  // Older backups have no activity labels. Add only that newer optional field.
+  const days = v.days.map((d) =>
+    object(d) && !Object.hasOwn(d, "activities") ? { ...d, activities: [] } : d,
+  );
+  let activityCount = 0;
+  for (const d of days) {
+    keys(
+      d,
+      ["date", "included", "title", "caption", "trace", "stops", "activities"],
+      "day",
+    );
+    assert(
+      validDate(d.date) && !dates.has(d.date),
+      "duplicate or invalid calendar date.",
+    );
+    dates.add(d.date);
+    assert(d.date > previousDate, "days must be in calendar order.");
+    previousDate = d.date;
+    assert(
+      typeof d.included === "boolean" &&
+        textField(d.title, 160) &&
+        textField(d.caption, 1000),
+      "day text or inclusion is invalid.",
+    );
+    assert(
+      Array.isArray(d.trace) && Array.isArray(d.stops),
+      "day route/stops must be arrays.",
+    );
+    points += d.trace.length;
+    stops += d.stops.length;
+    assert(
+      points <= limits.points && stops <= limits.stops,
+      "record limit exceeded.",
+    );
+    for (const p of d.trace) {
+      // `source: "road"` marks a point routed along roads to bridge a gap in
+      // the recording. Recorded samples carry only lat/lng/time.
+      keys(
+        p,
+        Object.hasOwn(p ?? {}, "source")
+          ? ["lat", "lng", "time", "source"]
+          : ["lat", "lng", "time"],
+        "route point",
+      );
+      assert(
+        validCoord(p.lat, p.lng) &&
+          validTime(p.time) &&
+          p.time.slice(0, 10) === d.date &&
+          (p.source === undefined || p.source === "road"),
+        "route coordinate, timestamp, or local date is invalid.",
+      );
+    }
+    assert(Array.isArray(d.activities), "day activities must be an array.");
+    activityCount += d.activities.length;
+    assert(activityCount <= limits.stops, "record limit exceeded.");
+    for (const a of d.activities) {
+      keys(a, ["start", "end", "mode"], "activity");
+      assert(
+        validTime(a.start) &&
+          validTime(a.end) &&
+          a.start.slice(0, 10) === d.date &&
+          Date.parse(a.end) >= Date.parse(a.start) &&
+          travelModes.includes(a.mode),
+        "activity interval or travel mode is invalid.",
+      );
+    }
+    for (const s of d.stops) {
+      const stopFields = [
+        "id",
+        "name",
+        "lat",
+        "lng",
+        "arrival",
+        "durationMinutes",
+        "include",
+      ];
+      keys(
+        s,
+        Object.hasOwn(s ?? {}, "timing")
+          ? [...stopFields, "timing"]
+          : stopFields,
+        "stop",
+      );
+      assert(
+        !Object.hasOwn(s, "timing") || validStopTiming(s.timing),
+        "stop timing is invalid.",
+      );
+      assert(
+        typeof s.id === "string" &&
+          /^[A-Za-z0-9_-]{1,100}$/.test(s.id) &&
+          !ids.has(s.id),
+        "duplicate or invalid stop ID.",
+      );
+      ids.add(s.id);
+      assert(
+        textField(s.name, 160) && s.name.trim() && validCoord(s.lat, s.lng),
+        "stop name or coordinate is invalid.",
+      );
+      assert(
+        validTime(s.arrival) &&
+          s.arrival.slice(0, 10) === d.date &&
+          finite(s.durationMinutes) &&
+          s.durationMinutes >= 0 &&
+          s.durationMinutes <= 5256000,
+        "stop arrival or duration is invalid.",
+      );
+      assert(
+        s.include === null || typeof s.include === "boolean",
+        "stop inclusion is invalid.",
+      );
+    }
+  }
+  // Add only newer optional fields when reading schema-1 backups. Missing
+  // pre-existing fields and unknown fields still fail the strict key check.
+  const s = object(v.settings) ? { ...v.settings } : v.settings;
+  if (object(s)) {
+    for (const key of [
+      "stopZoom",
+      "showStats",
+      "showCountries",
+      "showStays",
+      "clearLabels",
+      "showOdometer",
+      "countryLanguage",
+      "countryFill",
+      "countryLabelStyle",
+      "revealStops",
+      "mapNames",
+      "stopTiming",
+      "stopPause",
+      "stopSlowdown",
+      "stopRamp",
+      "camera",
+      "carHeading",
+      "opening",
+      "endingTitle",
+      "showCredits",
+    ])
+      if (!Object.hasOwn(s, key)) s[key] = defaults[key];
+  }
+  keys(s, Object.keys(defaults), "settings");
+  assert(
+    finite(s.minStopMinutes) &&
+      s.minStopMinutes >= 0 &&
+      s.minStopMinutes <= 1440,
+    "minimum stop duration is invalid.",
+  );
+  for (const k of [
+    "retainEndpoints",
+    "allStops",
+    "showLabels",
+    "showStays",
+    "clearLabels",
+    "showCaptions",
+    "showOdometer",
+    "showStats",
+    "showCountries",
+    "countryFill",
+    "showCredits",
+    "intro",
+    "outro",
+  ])
+    assert(typeof s[k] === "boolean", `${k} must be boolean.`);
+  for (const [k, allowed] of Object.entries({
+    vehicle: ["bmw", "porsche", "defender"],
+    style: [
+      "road-clean",
+      "comic",
+      "postcard",
+      "night",
+      "satellite",
+      "satellite-clean",
+    ],
+    aspect: ["landscape", "portrait", "square"],
+    units: ["km", "mi"],
+    countryLanguage: ["en", "de", "pt-BR"],
+    camera: ["smooth", "follow"],
+    opening: ["direct", "closeup"],
+    countryLabelStyle: ["caps", "plain"],
+    revealStops: ["arrival", "ahead"],
+    mapNames: ["planned", "map"],
+    stopTiming: ["auto", "custom"],
+    stopRamp: STOP_RAMPS,
+    music: ["none", "wander", "open-road"],
+    resolution: [720, 1080],
+    fps: [24, 30, 60],
+  }))
+    assert(allowed.includes(s[k]), `${k} is unsupported.`);
+  for (const k of ["paint", "routeColor"])
+    assert(
+      typeof s[k] === "string" && /^#[0-9a-fA-F]{6}$/.test(s[k]),
+      `${k} must be a six-digit color.`,
+    );
+  assert(
+    finite(s.duration) && [6, 8, 10, 15, 30, 60, 90].includes(s.duration),
+    "film duration must be 6, 8, 10, 15, 30, 60, or 90 seconds.",
+  );
+  assert(
+    finite(s.volume) && s.volume >= 0 && s.volume <= 1,
+    "music volume is invalid.",
+  );
+  assert(
+    finite(s.stopPause) && s.stopPause >= 0 && s.stopPause <= 10,
+    "stop pause must be 0–10 seconds.",
+  );
+  assert(
+    finite(s.stopSlowdown) && s.stopSlowdown >= 0 && s.stopSlowdown <= 90,
+    "stop slowdown must be 0–90 %.",
+  );
+  assert(textField(s.endingTitle, 80), "ending title is too long.");
+  assert(
+    finite(s.carHeading) && s.carHeading >= 0 && s.carHeading <= 100,
+    "car steering must be 0–100.",
+  );
+  assert(
+    finite(s.stopZoom) &&
+      s.stopZoom >= 9 &&
+      s.stopZoom <= 16 &&
+      Number.isInteger(s.stopZoom * 2),
+    "close-up zoom must be 9–16 in half-step increments.",
+  );
+  return structuredClone({ ...v, days, settings: s });
+}

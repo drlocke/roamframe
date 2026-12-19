@@ -1,0 +1,14 @@
+{
+  "package": "mediabunny",
+  "version": "1.62.1",
+  "source": "https://github.com/Vanilagy/mediabunny/tree/v1.62.1/shared",
+  "license": "MPL-2.0",
+  "modifications": "None; these upstream parser helpers are missing from the npm source tree.",
+  "sha256": {
+    "aac-misc.ts": "5d5cb7fd115281e20571048339d5c50acb074432514d71e7ab67f3a5b7669044",
+    "ac3-misc.ts": "843dfe3a94d751c292226b2f7775cf728fbf83e87c5ea092aaec2406634225c8",
+    "bitstream.ts": "6b380f4b02631abb36eecb3b8837c9dcf722a32702169817acd91fefa93a69d1",
+    "dts-misc.ts": "529a5e5041a7f6adccdd7e3f1b28443009c338f3705073d8c7e3e0f6a7e0a9a4",
+    "mp3-misc.ts": "51f7b4178cf2de9c2a21ec5028f7bdae95f1758e262a4f7f282a10a19cd8ec72"
+  }
+}

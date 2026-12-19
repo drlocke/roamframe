@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#204b3b" />
+    <title>The field guide — Roamframe</title>
+    <link rel="icon" href="icons/icon.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="guide.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./">roamframe<span class="brand-dot">.</span></a>
+      <nav>
+        <a href="./">Back to the editor ↗</a><a href="privacy.html">Privacy</a>
+      </nav>
+    </header>
+    <main class="document">
+      <button id="printGuide" class="print-action soft">
+        Print / Save as PDF
+      </button>
+      <p class="eyebrow">A SMALL GUIDE TO YOUR NEXT GREAT STORY</p>
+      <h1>From your pocket<br />to the big picture.</h1>
+      <p class="lead">
+        Export your Timeline once, then let Roamframe organize the dates, route,
+        and stops into a vertical map film. You stay in charge of the story.
+      </p>
+      <p class="notice">
+        <strong>No login is needed.</strong> Timeline lives on your phone.
+        Export it there and import the JSON; your journey stays in this browser
+        session. Roamframe cannot trigger Google’s export or decrypt Google’s
+        backup. Maps searches, viewed areas, and requested directions are not
+        the route you travelled.
+      </p>
+      <div class="guide-tabs" role="tablist" aria-label="Your device">
+        <button
+          id="android-tab"
+          role="tab"
+          aria-selected="true"
+          aria-controls="android"
+          data-guide="android"
+        >
+          Android</button
+        ><button
+          id="ios-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="ios"
+          data-guide="ios"
+        >
+          iPhone / iPad</button
+        ><button
+          id="computer-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="computer"
+          data-guide="computer"
+        >
+          Computer
+        </button>
+      </div>
+      <section
+        id="android"
+        class="guide-section"
+        role="tabpanel"
+        aria-labelledby="android-tab"
+      >
+        <div class="guide-grid">
+          <div>
+            <h2>Start in your phone’s Settings.</h2>
+            <ol class="steps">
+              <li>
+                Open the <strong>Settings app on your Android phone</strong>.
+              </li>
+              <li>
+                Go to <strong>Location → Location services → Timeline</strong>.
+              </li>
+              <li>
+                Choose <strong>Export Timeline data</strong>, then
+                <strong>Continue</strong>.
+              </li>
+              <li>
+                Pick a storage folder you can find again, such as Downloads.
+              </li>
+              <li>
+                Tap <strong>Save</strong> and wait for the export to finish.
+              </li>
+              <li>
+                Return to Roamframe. Select <strong>Import Timeline</strong> and
+                choose the JSON file.
+              </li>
+            </ol>
+            <p>
+              <a
+                href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DAndroid&amp;hl=en"
+                target="_blank"
+                rel="noopener"
+                >Google’s official Android instructions ↗</a
+              >
+            </p>
+          </div>
+          <aside>
+            <div class="phone-illustration" aria-hidden="true">
+              <div class="phone-title">Phone Settings</div>
+              <div class="phone-menu">Location</div>
+              <div class="phone-menu">Location services</div>
+              <div class="phone-menu">Timeline</div>
+              <div class="phone-menu highlight">Export Timeline data ↗</div>
+            </div>
+            <p class="illustration-note">
+              Illustration — menus may vary.<br />Original Roamframe menu
+              illustration; not a Google screenshot.
+            </p>
+          </aside>
+        </div>
+      </section>
+      <section
+        id="ios"
+        class="guide-section"
+        role="tabpanel"
+        aria-labelledby="ios-tab"
+        hidden
+      >
+        <div class="guide-grid">
+          <div>
+            <h2>A few taps in Google Maps.</h2>
+            <ol class="steps">
+              <li>
+                Open <strong>Google Maps</strong> on the iPhone or iPad that
+                recorded the trip.
+              </li>
+              <li>
+                Tap your
+                <strong
+                  >profile picture → Settings → Location &amp; Privacy</strong
+                >.
+              </li>
+              <li>Choose <strong>Export Timeline data</strong>.</li>
+              <li>
+                In the share sheet, choose <strong>Save to Files</strong>.
+              </li>
+              <li>Choose a folder, then tap <strong>Save</strong>.</li>
+              <li>
+                Return to Roamframe and import
+                <strong>location-history.json</strong> from Files.
+              </li>
+            </ol>
+            <p class="hint">
+              Some versions or languages call the settings section “Personal
+              content.” Look there if “Location &amp; Privacy” is missing.
+              Update Google Maps if needed.
+            </p>
+            <p>
+              <a
+                href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DiOS&amp;hl=en"
+                target="_blank"
+                rel="noopener"
+                >Google’s official iPhone / iPad instructions ↗</a
+              >
+            </p>
+          </div>
+          <aside>
+            <div class="phone-illustration" aria-hidden="true">
+              <div class="phone-title">Google Maps</div>
+              <div class="phone-menu">Profile → Settings</div>
+              <div class="phone-menu">Location &amp; Privacy</div>
+              <div class="phone-menu highlight">Export Timeline data ↗</div>
+              <div class="phone-menu">Save to Files</div>
+            </div>
+            <p class="illustration-note">
+              Illustration — menus may vary.<br />Original Roamframe menu
+              illustration; not a Google screenshot.
+            </p>
+          </aside>
+        </div>
+      </section>
+      <section
+        id="computer"
+        class="guide-section"
+        role="tabpanel"
+        aria-labelledby="computer-tab"
+        hidden
+      >
+        <h2>Bring the export to your computer.</h2>
+        <p>
+          Current on-device Timeline cannot be exported from Google Maps on a
+          computer. Start with the phone you used on the trip.
+        </p>
+        <ol class="steps">
+          <li>
+            Follow the Android or iPhone instructions to export your Timeline.
+          </li>
+          <li>
+            Transfer the JSON using USB, AirDrop,
+            <a
+              href="https://drive.google.com/"
+              class="text-link"
+              target="_blank"
+              rel="noopener"
+              >Google Drive</a
+            >, or
+            <a
+              href="https://www.icloud.com/iclouddrive/"
+              class="text-link"
+              target="_blank"
+              rel="noopener"
+              >iCloud Drive</a
+            >. Your chosen transfer provider will receive the file.
+          </li>
+          <li>Download the JSON to your computer.</li>
+          <li>
+            Open Roamframe, click <strong>Import Timeline</strong>, and select
+            the file. You can also drop it into the import box.
+          </li>
+        </ol>
+        <p>
+          <a
+            href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DDesktop&amp;hl=en"
+            target="_blank"
+            rel="noopener"
+            >Google’s desktop Timeline explanation ↗</a
+          >
+        </p>
+      </section>
+      <section class="doc-card">
+        <p class="eyebrow">BACK IN ROAMFRAME</p>
+        <h2>A little editing. A lot of memories.</h2>
+        <ol>
+          <li>
+            <strong>Import.</strong> Choose one or several JSON files. Roamframe
+            detects the available local calendar dates and merges duplicate
+            records. New exports can be added later.
+          </li>
+          <li>
+            <strong>Shape your chapters.</strong> Choose inclusive dates.
+            Include days and stops, edit names and captions, or adjust marker
+            coordinates. Stops of 30 minutes or more and daily endpoints are
+            selected automatically. The minimum duration is adjustable.
+          </li>
+          <li>
+            <strong>Make it yours.</strong> Choose your vehicle, paint, map
+            style, and duration. New films use a silent, 8-second Story insert
+            in portrait 9:16 at 1080 × 1920, target 30 fps, with an Isle of Man
+            Green BMW M3 Touring. The opening keeps the departure centred for
+            about 0.65 seconds. The car glides visibly within the frame while
+            smoothed turning reduces shaking; it becomes smaller in wider views.
+            A red trail marks the way already travelled. Skipping a stop removes
+            its marker while preserving the route.
+          </li>
+          <li>
+            <strong>Choose the close-up.</strong> In Film settings, move
+            <strong>Close-up zoom</strong> to see a selected stop in both the
+            main preview and small live detail view. The range is 9–16 in
+            half-steps, with a closer City default at 11.5. It controls the
+            opening and stop close-ups. <strong>Preview at a stop</strong>
+            returns to the example; undo reverses the latest slider gesture.
+          </li>
+          <li>
+            <strong>Preview and export.</strong> Play or scrub your film. Select
+            Make my film after the road map loads, and keep the tab in the
+            foreground until rendering finishes. Download the real video using
+            the link that appears. MP4 is preferred when the browser supports
+            it; WebM is a labelled fallback. The downloaded film has no audio
+            track, including when you open an older journey with music settings.
+          </li>
+          <li>
+            <strong>Keep the edit.</strong> Download an editable JSON backup
+            before leaving. The current tab has best-effort session recovery,
+            with no upload or account. Browser restore may preserve a closed
+            session; use <strong>Clear session</strong> before leaving a shared
+            device. Large projects can exceed session-storage quota, so keep a
+            downloaded backup.
+          </li>
+        </ol>
+        <img
+          class="app-screenshot"
+          src="docs/editor-desktop.png"
+          alt="Actual Roamframe editor displaying the clearly labelled fictional Alpine demo, route preview, day editor, and film settings"
+          loading="lazy"
+        />
+        <p class="hint">
+          Actual application screenshot captured during browser testing. The
+          route shown is fictional demo data.
+        </p>
+        <a href="./" class="primary button">Make your film →</a>
+      </section>
+      <section class="doc-card">
+        <h2>A quick clip for your Story.</h2>
+        <p>
+          Use Roamframe’s
+          <strong
+            >8-second Story insert: 9:16, 1080 × 1920, 30 fps, silent</strong
+          >
+          preset for a quick map transition between other photos or videos.
+          Choose 6, 10, or 15 seconds to match your Story. These are Roamframe
+          presets, not a claim that Instagram requires a particular length or
+          pixel size. Check the final upload preview before posting.
+        </p>
+        <p>
+          MP4/H.264 output without an audio track is preferred for this Story
+          clip. Keep labels and captions short, or turn them off; technical
+          status text stays in the editor. The optional ending frames the whole
+          route between a departure-to-destination heading and a distance-led
+          recap. Source calendar dates and smaller day/place/night counts sit
+          over soft edge fades, with a quieter map behind the route. Attribution
+          depends on the selected source: the default Clean road atlas and clean
+          satellite have no map-provider text, including in the final overview.
+          Other road and detailed satellite sources retain their required
+          credits. Keep essential text inside the film’s interior and check the
+          actual Story preview for interface overlap or cropping. If your
+          browser returns a WebM file, use a browser with H.264 MP4 encoding
+          support or convert the file before uploading. Changing the filename
+          extension does not convert it. In Instagram, look for
+          <strong>Media quality → Upload at highest quality</strong>
+          where available. Menus vary, and Instagram may recompress uploads.
+        </p>
+        <p>
+          <a
+            href="https://help.instagram.com/1038071743007909"
+            target="_blank"
+            rel="noopener"
+            >Instagram’s official Reel size and aspect-ratio guide ↗</a
+          >
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Try Bordeaux to Valencia.</h2>
+        <p>
+          Explore a fictional four-day road trip, with overnight hotel stops in
+          Toulouse, France; Andorra la Vella, Andorra; and Barcelona, Spain.
+          Each leg continues the next morning. The example uses road-map
+          geometry with invented dates, times, and generic hotel labels.
+        </p>
+        <p>
+          <a href="examples/bordeaux-valencia.mp4"
+            >Watch the silent Story example</a
+          >
+          ·
+          <a href="docs/example-contact-sheet.html">See actual film frames</a>.
+        </p>
+        <p>
+          <a href="examples/bordeaux-valencia.json" download
+            >Download the editable example</a
+          >, then choose
+          <strong>Import Timeline → Restore an editable Roamframe backup</strong
+          >. Preview it, choose your car, and make your own version. This is
+          demo data, rather than anyone’s Google history.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Choose a background and country context.</h2>
+        <p>
+          The default <strong>Clean road atlas</strong> uses bundled
+          public-domain Natural Earth data. No provider name or attribution is
+          drawn into its video, including the final overview. Its 1:10 million
+          regional map shows primary roads, urban areas, waterways and place
+          names. Small streets are missing; zooming further cannot add detail.
+          The red GPS trace is separate and stays unchanged. Classic road map,
+          Soft atlas and Night road map remain available with
+          OpenFreeMap/OpenStreetMap data and required visible credit.
+          <strong>Satellite · clean (2000 / 30 m)</strong> uses public-domain
+          NASA/USGS Landsat GWELD imagery, with no EOX/OSM text burned into the
+          image. It is older and less detailed; terrestrial coverage excludes
+          Antarctica.
+          <strong>Satellite · detailed (2016 / 10 m, credit required)</strong>
+          preserves the previous EOX/Copernicus background and its required
+          visible credit. Existing saved journeys retain their source; the app
+          does not silently switch them.
+        </p>
+        <p>
+          Neither satellite source is a photograph from your trip date. Extra
+          zoom cannot add finer source detail. Use the live zoom preview to
+          judge the view, or a detailed, credited road style for small-street
+          labels. Stop names stay beside their actual geographical pins, with
+          short connectors where useful. Transparent labels leave the viewport
+          instead of following its edges. During the drive, road-view names fade
+          as native city labels appear; satellite stop names remain available.
+        </p>
+        <p>
+          In the clean road atlas and either satellite view,
+          <strong>Country borders, names &amp; flags</strong>
+          adds restrained background context and fades at close zoom. A country
+          name or flag is omitted when it would touch the route, a city label,
+          the car or the recap. A crowded or small country may therefore have no
+          label. These generalized Natural Earth outlines are overview aids, not
+          navigation or legal boundary maps. The country dataset and one global
+          flag atlas are bundled locally; no per-country flag request or reverse
+          geocoder is used.
+        </p>
+        <p>
+          <strong>Keep overnight places on the map</strong> is on by default.
+          Every town where the journey spent a night keeps its marker and name
+          from the car's arrival until the end of the film. An unnamed place
+          keeps only its marker until you name the stop.
+        </p>
+        <p>
+          The red travelled trail follows the imported coordinates independently
+          of the background. Walks appear dotted and flights as dashed arcs.
+          Long driving stretches without GPS samples appear as dashed straight
+          lines; <strong>Journey → Fill gaps along roads</strong> can replace
+          them with a likely road route after you confirm. Only the start and
+          end of each gap are sent to the router named in the dialog, and the
+          result is a plausible road, not the road actually travelled. Map
+          preview and export need WebGL. The clean atlas loads fixed public
+          worldwide data and fonts from this installation without external
+          geographic tile requests. Other styles need a connection to
+          OpenFreeMap, NASA GIBS or EOX; those providers receive tile-area
+          requests and ordinary connection metadata. Your Timeline JSON, names
+          and captions are not uploaded as a route file.
+          <a href="privacy.html">Read the privacy details</a>.
+        </p>
+        <p class="hint">
+          Clean road atlas and clean Landsat satellite have no map-provider text
+          in any video frame. Existing saved journeys keep their selected style;
+          choose Clean road atlas to make an older road journey's background
+          credit-free. Alternative OpenFreeMap road styles keep their required
+          attribution in the readable closing recap, with an upper fallback if
+          that ending is disabled or too short. Detailed EOX satellite still
+          requires its original footer. Clean options change the source data
+          instead of hiding a required notice. After video export, use
+          <strong>Download source acknowledgments (.txt)</strong> for that
+          film's source notes. Preserve any required visible credits when
+          sharing or cropping.
+        </p>
+        <p>
+          <a
+            href="https://www.naturalearthdata.com/about/terms-of-use/"
+            target="_blank"
+            rel="noopener"
+            >Natural Earth public-domain terms ↗</a
+          >
+          ·
+          <a
+            href="https://nasa-gibs.github.io/gibs-api-docs/#data-use-guidance-and-acknowledgements"
+            target="_blank"
+            rel="noopener"
+            >NASA GIBS source guidance ↗</a
+          >
+          ·
+          <a
+            href="https://www.usgs.gov/faqs/are-landsat-data-cloud-still-considered-be-within-public-domain"
+            target="_blank"
+            rel="noopener"
+            >USGS Landsat use ↗</a
+          >
+          ·
+          <a
+            href="https://cloudless.eox.at/documentation/faq"
+            target="_blank"
+            rel="noopener"
+            >EOX imagery terms ↗</a
+          >
+          ·
+          <a href="https://openfreemap.org/" target="_blank" rel="noopener"
+            >OpenFreeMap attribution ↗</a
+          >
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>One less step, where supported.</h2>
+        <p>
+          Install Roamframe from Chrome’s menu on Android. On compatible Android
+          / Chromium installations, the exported JSON may be sent to Roamframe
+          through Share or Open with. The file waits in a temporary local queue
+          until the editor opens and consumes it. Files older than one hour are
+          discarded when the queue is next accessed, rather than by a background
+          deletion timer. Import it normally if Roamframe does not appear in the
+          share sheet.
+        </p>
+        <p>
+          On iPhone and iPad, Safari → Share → Add to Home Screen installs the
+          app, but receiving JSON through the PWA Share Target is not supported.
+          Use the file picker.
+        </p>
+        <p class="hint">
+          Installation simplifies importing a file. You still export it manually
+          from Google. Roamframe does not record GPS in the background.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>A few things that help.</h2>
+        <details open>
+          <summary>My trip is missing.</summary>
+          <p>
+            Use the phone that recorded the trip and the correct Google account.
+            Timeline must have been enabled while you travelled. Turning it on
+            later cannot recreate journeys that were never recorded. Data may
+            differ across devices.
+          </p>
+        </details>
+        <details>
+          <summary>I can’t find the export menu.</summary>
+          <p>
+            Check the device-specific steps above, update Google Maps, and
+            follow the official link. Menus vary by device, version, and locale.
+            Android export starts in the phone’s Settings app.
+          </p>
+        </details>
+        <details>
+          <summary>I have an old Google Takeout ZIP.</summary>
+          <p>
+            Extract the ZIP on your device first. Import JSON files from the old
+            Location History / Semantic Location History folders, including
+            multiple monthly files. Roamframe accepts legacy semantic and raw E7
+            formats. ZIPs, PDFs, screenshots, searches, and directions are not
+            imported as Timeline. Takeout is a legacy alternative, not a
+            dependable export path for current on-device Timeline.
+          </p>
+        </details>
+        <details>
+          <summary>Stops or place names look incomplete.</summary>
+          <p>
+            Export formats vary. Coordinates without names are named after a
+            town within 10 km from a bundled GeoNames list (CC BY 4.0), without
+            a network request; where no town is near, they stay neutral stops
+            that you can rename. Raw GPS imports use local stationary clusters.
+            Import warnings identify invalid records; informational messages do
+            not mean records were skipped. Long visits are split into daily
+            chapters while retaining their full recorded time span across days.
+          </p>
+        </details>
+        <details>
+          <summary>What does the route mean?</summary>
+          <p>
+            The line connects imported coordinate samples on a real road map. It
+            may bridge missing GPS intervals, which remain approximate
+            connections. Roamframe cannot recover points Google did not export
+            or prove which road was travelled across a gap. Distances are
+            estimates between recorded samples. Editing or skipping a story
+            marker leaves the source GPS trace unchanged.
+          </p>
+        </details>
+        <details>
+          <summary>
+            Can Roamframe fetch my Google history automatically?
+          </summary>
+          <p>
+            No. Export Timeline manually on the recording phone and import its
+            JSON. No Google login is needed. Google's encrypted Timeline backup
+            cannot be downloaded as readable travel history by Roamframe.
+          </p>
+        </details>
+        <details>
+          <summary>Video export fails or slows down.</summary>
+          <p>
+            Keep the tab visible, close memory-heavy apps, use 720p, and choose
+            a shorter film. Check that the map has loaded and that your browser
+            can use WebGL and reach the selected map provider. MP4 rendering can
+            take longer than the selected film duration while keeping the
+            finished video’s timing. The WebM compatibility export records in
+            real time. Both can be cancelled. Devices and browsers vary in
+            codecs and memory. Use an MP4-capable browser for the simplest
+            Instagram upload. Both the live preview and downloaded film are
+            silent.
+          </p>
+        </details>
+        <details>
+          <summary>Will my edit still be here later?</summary>
+          <p>
+            This tab can recover its edit after reload when session storage has
+            enough space. It is not a permanent library. Download an editable
+            backup for later; large projects or restricted storage may remain
+            only in memory. Closing the tab usually ends the session, but
+            browser restore may preserve it. Clear session is the explicit
+            removal control. Other tabs have independent edits.
+          </p>
+        </details>
+        <details>
+          <summary>Are my film settings remembered?</summary>
+          <p>
+            Yes. Film settings you change, such as map style, length, pace at
+            stops or labels, are kept in this browser and preselected for your
+            next journey. They contain no places, dates, routes or titles. Reset
+            film settings to defaults, at the end of the Film tab, clears them.
+          </p>
+        </details>
+        <details>
+          <summary>How do I set pauses at stops?</summary>
+          <p>
+            Under Pace at stops, choose Same for every stop and set a pause in
+            seconds, or no pause and a slowdown in percent around each stop,
+            with a smooth, linear or abrupt speed ramp. A single stop can have
+            its own timing in its editor. Pauses come out of the film length.
+          </p>
+        </details>
+        <details>
+          <summary>Can I leave out the map credits?</summary>
+          <p>
+            Map credits in the film can be turned off. Some map and route
+            sources require their credit wherever the video is shown, so a video
+            without it is meant for private use; the confirmation explains this
+            for your film. The clean road atlas and clean satellite view need no
+            credit.
+          </p>
+        </details>
+      </section>
+      <p class="hint">
+        Google export instructions checked against official documentation on 30
+        October 2026. Device menus may change. This page is printable; choose
+        Save as PDF in your browser’s print dialog.
+      </p>
+      <footer>
+        <a href="./">← Back to Roamframe</a
+        ><a href="privacy.html">Privacy &amp; legal</a>
+      </footer>
+    </main>
+  </body>
+</html>

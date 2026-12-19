@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Privacy & legal — Roamframe</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="icon" href="icons/icon.svg" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./">roamframe<span class="brand-dot">.</span></a>
+      <a href="guide.html">Field guide ↗</a>
+    </header>
+    <main class="document">
+      <p class="eyebrow">YOUR TRAVELS STAY YOURS</p>
+      <h1>Privacy, in plain language.</h1>
+      <p class="notice">
+        <strong>Operator setup required before public launch.</strong> Replace
+        this notice with the operator's real name, postal address, privacy
+        contact, applicable legal notice / Impressum, legal bases, hosting and
+        log-retention details. This template describes the supplied software; it
+        must match the operator's actual practices.
+      </p>
+      <section class="doc-card">
+        <h2>Your journey stays in this browser session</h2>
+        <p>
+          Timeline JSON is parsed locally. Editing, route drawing, preview,
+          editable backups and video encoding happen on your device. Roamframe
+          has no login or account service. It does not upload your Timeline,
+          route, stop names, captions or finished video to its own server,
+          Google, analytics or an AI provider.
+        </p>
+        <h2>Optional road routing for recording gaps</h2>
+        <p>
+          When a drive has a long stretch without recorded positions, the editor
+          offers <strong>Fill gaps along roads</strong>. Nothing is sent until
+          you select it and confirm. Roamframe then sends only the start and end
+          coordinates of each gap, one request per gap, to the router configured
+          by this installation, by default the public OSRM service
+          <strong>routing.openstreetmap.de</strong> operated by FOSSGIS e.V. The
+          requests carry no times, names, captions, cookies or referrer, but the
+          router receives those coordinates and ordinary connection metadata,
+          including IP address. The returned road geometry is saved in your
+          journey and its backup and can be removed again. Walks, flights,
+          trains and ferries are never sent. The operator can turn this action
+          off or choose another router and must name the actual router and its
+          privacy notice here.
+        </p>
+        <p>
+          The open journey is held in memory, with best-effort recovery in this
+          tab's <strong>sessionStorage</strong>. A normal reload can recover it
+          when the browser permits storage. Large journeys, private browsing and
+          quota restrictions may leave edits only in memory; the editor reports
+          recovery failure. Download an editable JSON backup to keep your work
+          for later.
+        </p>
+        <p>
+          Session storage is not encrypted by the application. Closing the tab
+          normally ends it, but browser session-restore features may preserve
+          it. <strong>Clear session</strong> removes the current tab's journey
+          and pending local file shares. On a shared device, clear the session
+          before leaving. Clearing site data also removes browser storage.
+          Downloaded JSON and video files remain where you saved them and must
+          be removed separately. Other open tabs have their own sessions.
+        </p>
+        <h2>Installed app and temporary file shares</h2>
+        <p>
+          Installation caches a named public application shell. Supported
+          Android/Chromium installations can receive a shared JSON file into a
+          temporary local IndexedDB queue. The editor deletes a queued file when
+          consuming it. Files older than one hour are discarded when the queue
+          is next accessed; this is not a background deletion timer. Nothing is
+          uploaded through the Share Target. iPhone PWA file receiving is not
+          claimed; the regular picker remains available.
+        </p>
+        <p>
+          The service worker does not cache private journeys, backups, old
+          account/authentication responses or map tiles. Normal browser caching
+          can retain public resources under their cache rules. No advertising
+          cookies, authentication cookies or built-in analytics are included.
+        </p>
+        <h2>Map sources and viewed areas</h2>
+        <p>
+          MapLibre and Roamframe's application code are served locally by this
+          installation. The default <strong>Clean road atlas</strong> loads
+          fixed public worldwide Natural Earth data and local font assets from
+          this installation. These requests do not include a viewed map area,
+          and no external map provider is contacted for this background.
+          Alternative Classic/Soft/Night road styles request geographic map
+          resources directly from <strong>tiles.openfreemap.org</strong>.
+          <strong>Satellite · clean (2000 / 30 m)</strong> requests historical
+          NASA/USGS Landsat imagery from
+          <strong>gibs.earthdata.nasa.gov</strong>. The clean source is older
+          and less detailed, with no terrestrial coverage of Antarctica.
+          <strong>Satellite · detailed (2016 / 10 m, credit required)</strong>
+          requests historical EOX/Copernicus imagery from
+          <strong>tiles.maps.eox.at</strong>. Neither background depicts your
+          trip date, and saved imagery choices are not silently replaced.
+        </p>
+        <p>
+          When using an external map style, its provider receives geographic
+          tile/viewport requests and ordinary connection metadata, including IP
+          address. This can reveal viewed areas. Roamframe does not send your
+          full Timeline file, route array, stop names or captions as a route
+          upload, and uses no remote geocoder. Routing is limited to the
+          optional gap filling described above. Stop names for unnamed places
+          come from a bundled place list without a network request. Read
+          <a
+            href="https://openfreemap.org/privacy/"
+            target="_blank"
+            rel="noopener"
+            >OpenFreeMap's privacy policy</a
+          >,
+          <a href="https://www.nasa.gov/privacy/" target="_blank" rel="noopener"
+            >NASA's privacy notice</a
+          >
+          and
+          <a
+            href="https://eox.at/privacy-notice/"
+            target="_blank"
+            rel="noopener"
+            >EOX's privacy notice</a
+          >. The operator must keep these disclosures aligned with its actual
+          provider configuration.
+        </p>
+        <p>
+          Satellite country context uses a bundled public Natural Earth dataset
+          and one global flag PNG atlas. These named public assets can be cached
+          with the application shell; they contain no user journey. They add no
+          country-by-country external flag requests or location lookup service.
+          Country names/flags may be omitted to keep route and city labels
+          clear.
+        </p>
+        <p>
+          None of the included providers requires an API key. Clean road atlas
+          uses public-domain Natural Earth data and has no map-provider text in
+          its video, including the overview. Its regional map is generalized and
+          omits many small streets. Alternative OpenFreeMap road styles retain
+          required credit near the map in the readable closing recap, with an
+          upper fallback when no such ending exists. Detailed EOX keeps its
+          required visible imagery footer under its
+          <a
+            href="https://cloudless.eox.at/documentation/faq"
+            target="_blank"
+            rel="noopener"
+            >published guidance</a
+          >. Clean satellite uses public-domain Landsat data, so no EOX/OSM text
+          is burned into its video. Source acknowledgments are available after
+          export as a local text download. That download is not sent to NASA,
+          EOX or Roamframe's server.
+        </p>
+        <h2>Google Timeline and external transfers</h2>
+        <p>
+          You must export Timeline manually from the phone that recorded the
+          trip and import the JSON. Roamframe cannot retrieve current Timeline,
+          trigger Google's export or decrypt Google's encrypted backup. No
+          Google sign-in, token or OAuth application is involved.
+        </p>
+        <p>
+          Official Google, map-provider, Instagram, Drive and iCloud links leave
+          this application. If you transfer the JSON using a cloud service, that
+          service receives it under its own terms. Roamframe does not publish to
+          Instagram automatically; Instagram receives a film only when you
+          upload it. Demo files are fictional and contain no user's recorded
+          travel history.
+        </p>
+        <h2>Hosting and logs</h2>
+        <p>
+          Your browser connects to the operator's host to load public app
+          assets. There are no server-side journey files or temporary uploads.
+          The hosting provider may keep ordinary access logs containing IP
+          addresses and request metadata. Roamframe does not log imports,
+          precise coordinates or generated videos. The operator must state the
+          host's actual log purpose, access and retention here.
+        </p>
+        <p>
+          The deployment must use HTTPS, publish only intended public files and
+          keep dependencies current. The optional Node server sets security
+          headers and rejects uploads; static hosting must configure equivalent
+          headers. Browser-local processing does not protect against malicious
+          extensions, someone using an unlocked device or a compromised host
+          serving altered JavaScript.
+        </p>
+        <h2>Your controls and older installations</h2>
+        <p>
+          Download/restore an editable backup to retain or transfer your work.
+          Clear session removes the current local edit; remove downloaded files
+          separately. This version has no account to delete. If an earlier
+          operator installation stored account journeys, contact that operator
+          about exporting/removing its old store and backups: installing this
+          version does not automatically erase prior server data.
+        </p>
+        <h2>Artwork and legal information</h2>
+        <p>
+          Original vehicle drawings and icons belong to the project. Film export
+          is silent. Map data, imagery and libraries retain their own licences
+          and attribution. Vehicle names identify original representations;
+          Roamframe has no affiliation with BMW, Porsche, Land Rover, Google or
+          Instagram. Direct privacy questions to the real operator contact
+          supplied above.
+        </p>
+      </section>
+      <footer>
+        <a href="./">← Back to Roamframe</a
+        ><a href="guide.html">Import guide</a>
+      </footer>
+    </main>
+  </body>
+</html>

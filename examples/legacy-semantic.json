@@ -1,0 +1,41 @@
+{
+  "timelineObjects": [
+    {
+      "placeVisit": {
+        "location": {
+          "latitudeE7": 480000000,
+          "longitudeE7": 110000000,
+          "name": "Fictional morning stop"
+        },
+        "duration": {
+          "startTimestamp": "2024-01-03T08:00:00Z",
+          "endTimestamp": "2024-01-03T09:00:00Z"
+        }
+      }
+    },
+    {
+      "activitySegment": {
+        "startLocation": {
+          "latitudeE7": 480000000,
+          "longitudeE7": 110000000
+        },
+        "endLocation": {
+          "latitudeE7": 490000000,
+          "longitudeE7": 120000000
+        },
+        "duration": {
+          "startTimestamp": "2024-01-03T09:00:00Z",
+          "endTimestamp": "2024-01-03T10:00:00Z"
+        },
+        "waypointPath": {
+          "waypoints": [
+            {
+              "latE7": 485000000,
+              "lngE7": 115000000
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

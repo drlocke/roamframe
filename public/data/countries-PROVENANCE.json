@@ -1,0 +1,28 @@
+{
+  "format": "roamframe-country-assets",
+  "version": 1,
+  "naturalEarth": {
+    "commit": "ca96624a56bd078437bca8184e78163e5039ad19",
+    "url": "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/ca96624a56bd078437bca8184e78163e5039ad19/geojson/ne_50m_admin_0_countries.geojson",
+    "sha256": "3e458fc036ad0a66411f2c1e6cac49c5d7bfb81cb1123bc513b22511a2b7fdeb",
+    "terms": "https://www.naturalearthdata.com/about/terms-of-use/",
+    "licence": "Public domain",
+    "scale": "1:50m"
+  },
+  "flags": {
+    "project": "flag-icons",
+    "version": "7.6.0",
+    "source": "https://registry.npmjs.org/flag-icons/-/flag-icons-7.6.0.tgz",
+    "sha512": "sha512-hir/PsXwr0EESyizKrXJzmkzpLIMf+1vlNKLqAfvdh+bsU94a7LYWTiubkHKqptGoCPzOUGcm6c4PfC9/BaGSQ==",
+    "licence": "MIT",
+    "licenceFile": "flags-LICENSE.txt",
+    "sourceFiles": 257
+  },
+  "output": {
+    "countries": 242,
+    "bytes": 1103184,
+    "sha256": "e939f24f9ffdd38bf7ca463251f5ef27b614f39623be2e025aaf245e1a3751e9",
+    "atlasSha256": "e857c3a61d95d83a80c6751582b58607a0c37b0b23bbc9f81c0ab79f88d53673",
+    "repairedLabelAnchors": 12
+  }
+}

@@ -1,0 +1,15 @@
+Open Sans Semibold font glyphs for Roamframe's local atlas.
+
+Font: Open Sans Semibold.
+Digitized data copyright © 2011, Google Corporation.
+Open Sans is a trademark of Google and may be registered in certain jurisdictions.
+Licensed under the Apache License, Version 2.0; see APACHE-2.0.txt.
+These existing signed-distance-field PBF glyph ranges are redistributed
+unchanged from maplibre/demotiles, which generated them from the Open Sans
+fonts in openmaptiles/fonts. Repository license is retained separately.
+Sources, immutable commits and SHA-256 checksums are in
+public/data/atlas-PROVENANCE.json. No on-map font attribution is required.
+
+Only Latin ranges 0-255 and 256-511 are bundled. Natural Earth basemap labels
+use English/ASCII names. User stop titles are drawn with local system fonts
+on the separate Canvas overlay, so this range does not restrict them.

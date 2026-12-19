@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#204b3b" />
+    <!-- OSRM-compatible router for the opt-in "Fill gaps along roads" action.
+         Allow its origin in the Content-Security-Policy connect-src.
+         Set content="off" to turn the action off for this installation. -->
+    <meta
+      name="roamframe-routing"
+      content="https://routing.openstreetmap.de/routed-car"
+    />
+    <meta
+      name="description"
+      content="Turn your travel history into a little road movie. Private, editable, and self-hosted."
+    />
+    <title>Roamframe — Every journey, a story</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Roamframe home"
+        ><span class="brand-mark">r<span>↗</span></span
+        >roamframe<span class="brand-dot">.</span></a
+      >
+      <nav aria-label="Main navigation">
+        <span class="session-badge">Private browser session</span>
+        <a href="guide.html">Field guide ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="heading">
+        <div>
+          <p class="eyebrow">YOUR MILES. YOUR MEMORIES.</p>
+          <h1>A journey worth <em>replaying.</em></h1>
+          <p class="subhead">
+            Turn the places you’ve been into an illustrated road movie.
+          </p>
+        </div>
+        <button id="importBtn" class="primary">+ Import Timeline</button>
+      </div>
+      <section class="workspace" aria-label="Journey film editor">
+        <div class="stage-column">
+          <div class="project-bar">
+            <div>
+              <span id="projectTag" class="tag">READY WHEN YOU ARE</span
+              ><input
+                id="journeyTitle"
+                aria-label="Journey title"
+                value="Your next great story"
+                maxlength="160"
+              />
+            </div>
+            <div class="project-actions">
+              <button
+                id="undoBtn"
+                class="icon-button"
+                title="Undo latest edit"
+                aria-label="Undo latest edit"
+                disabled
+              >
+                ↶</button
+              ><button id="backupBtn" class="soft" disabled>
+                ↓ Download journey
+              </button>
+            </div>
+          </div>
+          <div id="previewWrap" class="preview-wrap">
+            <canvas
+              id="preview"
+              width="960"
+              height="540"
+              aria-label="Animated map film preview"
+            ></canvas>
+            <div id="emptyPreview" class="empty-preview">
+              <span class="pill">A LITTLE FILM. A BIG ADVENTURE.</span>
+              <h2>Your travels,<br />with a little more wonder.</h2>
+              <p>
+                Import a Timeline JSON to find your route.<br />Or take the
+                scenic route with our demo.
+              </p>
+              <button id="demoBtn" class="primary">
+                Explore a demo journey <span>→</span></button
+              ><small>Illustration · no personal history loaded</small>
+            </div>
+            <button id="expandBtn" class="expand" aria-label="Expand preview">
+              ↗
+            </button>
+          </div>
+          <div id="mapStatus" class="map-status" role="status" hidden>
+            <span id="mapStatusText">Loading map…</span
+            ><button id="retryMap" class="quiet" hidden>Retry map</button>
+          </div>
+          <div class="film-format">
+            <span>INSTAGRAM STORY</span
+            ><span id="formatDetails">9:16 · 1080 × 1920 · 30 fps default</span>
+          </div>
+          <div class="example-link">
+            <button id="examplesBtn" class="quiet">
+              Try Bordeaux → Valencia ↗
+            </button>
+            <span>Fictional road trip · three hotel nights</span>
+          </div>
+          <div class="playback">
+            <button
+              id="playBtn"
+              class="play"
+              aria-label="Play preview"
+              disabled
+            >
+              ▶</button
+            ><span id="currentTime">0:00</span
+            ><input
+              id="seek"
+              type="range"
+              min="0"
+              max="30"
+              step="0.05"
+              value="0"
+              aria-label="Seek film preview"
+              disabled
+            /><span id="totalTime">0:30</span
+            ><span class="preview-label">FILM PREVIEW</span>
+          </div>
+          <div class="route-info">
+            <span id="dayCount">0 days</span
+            ><span id="stopCount">0 story stops</span
+            ><span id="distance">0 km · estimate</span
+            ><span class="route-note">Your journey, traced on the map.</span>
+          </div>
+          <section class="chapters">
+            <div class="section-top">
+              <div>
+                <p class="eyebrow">THE CHAPTERS</p>
+                <h2>Your trip, day by day</h2>
+              </div>
+              <span id="inclusionSummary" class="muted"
+                >Import a journey to begin</span
+              >
+            </div>
+            <div id="dayNav" class="day-nav" aria-label="Choose a day"></div>
+            <div id="dayEditor" class="day-editor">
+              <div class="blank-state">
+                <span>⌁</span>
+                <p>Good stories start somewhere.</p>
+                <small
+                  >Your days and stops will appear here after import.</small
+                >
+              </div>
+            </div>
+          </section>
+          <aside class="privacy-note">
+            <span>⌂</span>
+            <p>
+              <strong>Your travels stay in this tab.</strong> Import, editing
+              and video rendering happen in your browser, with no account or
+              journey uploads. Download a journey backup to keep your edits.
+              Your map provider receives tile requests for the viewed area.
+            </p>
+          </aside>
+        </div>
+        <aside class="settings-panel">
+          <div class="panel-heading">
+            <span class="eyebrow">MAKE IT YOURS</span>
+            <h2>The finishing touches</h2>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Editor settings">
+            <button
+              role="tab"
+              aria-selected="true"
+              id="tab-trip"
+              aria-controls="panel-trip"
+              data-tab="trip"
+            >
+              Journey</button
+            ><button
+              role="tab"
+              aria-selected="false"
+              id="tab-film"
+              aria-controls="panel-film"
+              data-tab="film"
+            >
+              Film</button
+            ><button
+              role="tab"
+              aria-selected="false"
+              id="tab-car"
+              aria-controls="panel-car"
+              data-tab="car"
+            >
+              Garage
+            </button>
+          </div>
+          <div
+            id="panel-trip"
+            role="tabpanel"
+            aria-labelledby="tab-trip"
+            class="settings-content"
+          >
+            <h3>Set the scene</h3>
+            <label>First day<input type="date" id="startDate" /></label
+            ><label
+              >Last day <span class="muted">(included)</span
+              ><input type="date" id="endDate"
+            /></label>
+            <hr />
+            <label
+              >Distance units<select data-setting="units">
+                <option value="km">Kilometers</option>
+                <option value="mi">Miles</option>
+              </select></label
+            >
+            <h3>The meaningful moments</h3>
+            <label
+              >Minimum stop duration<select data-setting="minStopMinutes">
+                <option value="0">Every visit</option>
+                <option value="15">15 minutes</option>
+                <option value="30" selected>30 minutes</option>
+                <option value="60">1 hour</option>
+                <option value="120">2 hours</option>
+              </select></label
+            ><label class="switch-line"
+              ><input
+                type="checkbox"
+                data-setting="retainEndpoints"
+                checked
+              />Keep daily endpoints</label
+            ><label class="switch-line"
+              ><input type="checkbox" data-setting="allStops" />Include all
+              stops</label
+            >
+            <p class="hint">
+              Major stops are selected automatically. You can override each
+              stop. Skipping a marker keeps your recorded route intact.
+            </p>
+            <h3>Recording gaps</h3>
+            <p id="gapSummary" class="hint">
+              Import a journey to check its recording gaps.
+            </p>
+            <button id="fillGapsBtn" class="soft full" disabled>
+              Fill gaps along roads
+            </button>
+            <button id="removeFillsBtn" class="quiet full" hidden>
+              Remove road fills
+            </button>
+            <hr />
+            <button id="clearSessionBtn" class="full quiet" disabled>
+              Clear this browser session
+            </button>
+            <p id="sessionStatus" class="hint">
+              Kept in this tab only. Download a journey backup to keep it.
+            </p>
+          </div>
+          <div
+            id="panel-film"
+            role="tabpanel"
+            aria-labelledby="tab-film"
+            class="settings-content"
+            hidden
+          >
+            <h3>A look of your own</h3>
+            <button id="reelPreset" class="soft full">
+              Story insert · 8s · 1080 × 1920 · silent
+            </button>
+            <label
+              >Map style<select data-setting="style">
+                <option value="road-clean">
+                  Clean road atlas · no video credit
+                </option>
+                <option value="comic">
+                  Detailed road map · credit required
+                </option>
+                <option value="postcard">
+                  Soft road map · credit required
+                </option>
+                <option value="night">Night road map · credit required</option>
+                <option value="satellite-clean">
+                  Satellite · clean (2000 / 30 m)
+                </option>
+                <option value="satellite">
+                  Satellite · detailed (2016 / 10 m, credit required)
+                </option>
+              </select></label
+            >
+            <p id="satelliteHint" class="hint satellite-hint" hidden>
+              Satellite imagery is historical; extra zoom cannot add detail.
+            </p>
+            <p id="atlasHint" class="hint" hidden>
+              A public-domain regional atlas with no credits inside your video,
+              including the overview. Fewer small roads and less close-up
+              detail; your imported red GPS trace stays unchanged.
+            </p>
+            <label
+              >Frame<select data-setting="aspect">
+                <option value="landscape">Landscape · 16:9</option>
+                <option value="portrait" selected>
+                  Instagram Story · 9:16
+                </option>
+                <option value="square">Square · 1:1</option>
+              </select></label
+            ><label
+              >Total film length<select data-setting="duration">
+                <option value="6">6 seconds · quick transition</option>
+                <option value="8" selected>8 seconds · Story insert</option>
+                <option value="10">10 seconds · a little longer</option>
+                <option value="15">15 seconds · short chapter</option>
+                <option value="30">30 seconds · full journey</option>
+                <option value="60">60 seconds · extended</option>
+                <option value="90">90 seconds · extended</option>
+              </select></label
+            >
+            <p class="hint">
+              A short, silent insert between your photos and videos. Included
+              days share the available time; the opening and closing zooms are
+              brief.
+            </p>
+            <div class="zoom-control">
+              <label for="stopZoom" class="zoom-label">
+                <span>Close-up zoom</span>
+                <output id="zoomLevel" for="stopZoom" aria-live="off"
+                  >City</output
+                >
+              </label>
+              <input
+                id="stopZoom"
+                type="range"
+                data-setting="stopZoom"
+                min="9"
+                max="16"
+                step="0.5"
+                value="11.5"
+                aria-describedby="zoomHint"
+              />
+              <div class="zoom-scale" aria-hidden="true">
+                <span>Regional</span
+                ><span id="zoomMaxLabel">Magnified atlas</span>
+              </div>
+              <p class="hint" id="zoomHint">
+                Move the slider to see a selected stop at this zoom. It sets the
+                opening and stop close-ups.
+              </p>
+              <button
+                id="previewZoom"
+                class="quiet zoom-preview-button"
+                type="button"
+                aria-controls="preview"
+              >
+                Preview at a stop ↗
+              </button>
+              <div id="zoomExampleWrap" class="zoom-example" hidden>
+                <canvas
+                  id="zoomExample"
+                  width="300"
+                  height="200"
+                  aria-label="Live detail from the journey preview"
+                ></canvas>
+                <p id="zoomExampleStatus">Live detail from your preview</p>
+                <p id="zoomExampleCredit" class="zoom-credit"></p>
+              </div>
+            </div>
+            <div class="two-col">
+              <label
+                >Resolution<select data-setting="resolution">
+                  <option value="720">720p</option>
+                  <option value="1080" selected>1080p · full HD</option>
+                </select></label
+              ><label
+                >Target frame rate<select data-setting="fps">
+                  <option value="24">24 fps</option>
+                  <option value="30" selected>30 fps</option>
+                  <option value="60">60 fps · smoother, larger file</option>
+                </select></label
+              >
+            </div>
+            <label
+              >Driven trail color<input
+                type="color"
+                data-setting="routeColor"
+                value="#dc3545" /></label
+            ><label class="switch-line"
+              ><input type="checkbox" data-setting="showLabels" checked />Stop
+              labels</label
+            ><label class="switch-line"
+              ><input type="checkbox" data-setting="showStays" checked />Keep
+              overnight places on the map</label
+            ><label class="switch-line"
+              ><input type="checkbox" data-setting="clearLabels" checked />Keep
+              place names clear of the route</label
+            ><label
+              >Town names of the atlas<select data-setting="mapNames">
+                <option value="planned">Above the route, beside it</option>
+                <option value="map">Drawn by the map</option>
+              </select></label
+            ><label
+              >Show stop names<select data-setting="revealStops">
+                <option value="arrival">When the car arrives</option>
+                <option value="ahead">Ahead of the car</option>
+              </select></label
+            ><label class="switch-line"
+              ><input type="checkbox" data-setting="showCaptions" />Chapter
+              text</label
+            ><label class="switch-line"
+              ><input type="checkbox" data-setting="showOdometer" />Date &amp;
+              distance counter</label
+            >
+            <label id="countryContextControl" class="switch-line">
+              <input
+                type="checkbox"
+                data-setting="showCountries"
+                checked
+                aria-describedby="countryContextHint"
+              />Country borders, names &amp; flags
+            </label>
+            <label class="switch-line"
+              ><input type="checkbox" data-setting="countryFill" />Tint
+              countries in their flag colours</label
+            >
+            <label
+              >Country name language<select data-setting="countryLanguage">
+                <option value="en">English</option>
+                <option value="de">Deutsch</option>
+                <option value="pt-BR">Português (Brasil)</option>
+              </select></label
+            ><label
+              >Country name style<select data-setting="countryLabelStyle">
+                <option value="caps">Spaced capitals</option>
+                <option value="plain">Like place names</option>
+              </select></label
+            >
+            <p id="countryContextHint" class="hint">
+              Country context fades at close zoom. Names or flags are omitted
+              where they would touch the route or city labels. Available in the
+              clean road atlas and satellite views; the other road maps name
+              countries themselves.
+            </p>
+            <h3>Pace at stops</h3>
+            <label
+              >Stop timing<select data-setting="stopTiming">
+                <option value="auto">Automatic</option>
+                <option value="custom">Same for every stop</option>
+              </select></label
+            >
+            <div class="two-col">
+              <label
+                >Pause (seconds)<input
+                  type="number"
+                  data-setting="stopPause"
+                  min="0"
+                  max="10"
+                  step="0.1" /></label
+              ><label
+                >Slow down around it (%)<input
+                  type="number"
+                  data-setting="stopSlowdown"
+                  min="0"
+                  max="90"
+                  step="5"
+              /></label>
+            </div>
+            <label
+              >Speed ramp<select data-setting="stopRamp">
+                <option value="curve">Smooth curve</option>
+                <option value="linear">Linear</option>
+                <option value="abrupt">Abrupt</option>
+              </select></label
+            >
+            <p class="hint" id="stopTimingHint">
+              Automatic pauses briefly where the film has time and otherwise
+              drives through. With a pause the car comes to a halt; without one
+              it slows down to the chosen share around the stop. Pauses come out
+              of the film length. Each stop can have its own timing in its
+              editor.
+            </p>
+            <label
+              >Camera<select data-setting="camera">
+                <option value="smooth">Smooth glide</option>
+                <option value="follow">Close follow</option>
+              </select></label
+            >
+            <div class="two-col">
+              <label class="switch-line"
+                ><input type="checkbox" data-setting="intro" checked />Opening
+                zoom</label
+              ><label class="switch-line"
+                ><input type="checkbox" data-setting="outro" checked />Closing
+                zoom &amp; recap</label
+              >
+            </div>
+            <label
+              >Opening<select data-setting="opening">
+                <option value="direct">Straight to the drive</option>
+                <option value="closeup">Close-up of the departure first</option>
+              </select></label
+            >
+            <label id="tripStatsControl" class="switch-line">
+              <input
+                type="checkbox"
+                data-setting="showStats"
+                checked
+                aria-describedby="tripStatsHint"
+              />Trip stats at the end
+            </label>
+            <p id="tripStatsHint" class="hint">
+              Shows estimated route distance, included days, story stops and
+              overnight stays when recorded. The closing zoom keeps the full
+              route in view.
+            </p>
+            <label
+              >Ending title<input
+                type="text"
+                data-setting="endingTitle"
+                maxlength="80"
+                placeholder="Automatic: departure → destination"
+            /></label>
+            <label class="switch-line"
+              ><input type="checkbox" data-setting="showCredits" checked />Map
+              credits in the film</label
+            >
+            <p class="hint" id="creditsHint">
+              Shown when the map or route data requires a credit. Turning it off
+              limits how you may share the video.
+            </p>
+            <p class="hint">
+              Silent export. Add music or narration to your Story in Instagram.
+            </p>
+            <button id="resetPreferences" class="quiet full" type="button">
+              Reset film settings to defaults
+            </button>
+            <p class="hint">
+              Film settings are remembered in this browser as the defaults for
+              your next journey. They contain no places, dates, routes or
+              titles.
+            </p>
+          </div>
+          <div
+            id="panel-car"
+            role="tabpanel"
+            aria-labelledby="tab-car"
+            class="settings-content"
+            hidden
+          >
+            <h3>Your road companion</h3>
+            <div class="garage-art">
+              <canvas
+                id="garagePreview"
+                width="300"
+                height="160"
+                aria-label="Selected vehicle detail"
+              ></canvas>
+            </div>
+            <label
+              >Vehicle<select data-setting="vehicle">
+                <option value="bmw">BMW M3 Touring</option>
+                <option value="porsche">Porsche 911</option>
+                <option value="defender">Land Rover Defender</option>
+              </select></label
+            >
+            <p class="hint">
+              Original detailed vehicle illustrations. No affiliation with
+              vehicle manufacturers.
+            </p>
+            <p id="vehicleDescription" class="hint"></p>
+            <div class="zoom-control">
+              <label for="carHeading" class="zoom-label">
+                <span>Steering</span>
+              </label>
+              <input
+                id="carHeading"
+                type="range"
+                data-setting="carHeading"
+                min="0"
+                max="100"
+                step="5"
+                value="70"
+                aria-describedby="carHeadingHint"
+              />
+              <div class="zoom-scale" aria-hidden="true">
+                <span>Towards the next stop</span><span>Every bend</span>
+              </div>
+              <p class="hint" id="carHeadingHint">
+                Where the car points: from the general direction of the next
+                stop to every bend of the road. The car always faces forward
+                along its route.
+              </p>
+            </div>
+            <label
+              >Named paint<select id="paintPreset">
+                <option value="#165c45">Isle of Man Green</option>
+                <option value="#b7c8b0">Sage Green</option>
+                <option value="#e3c28c">Sahara Sand</option>
+                <option value="#b74636">Sunset Red</option>
+                <option value="#a7c5d8">Glacier Blue</option>
+                <option value="#ece6d8">Alpine White</option>
+                <option value="custom">Custom paint</option>
+              </select></label
+            ><label
+              >Paint color<input
+                type="color"
+                data-setting="paint"
+                value="#165c45"
+            /></label>
+            <div class="small-card">
+              <strong>Made for your route</strong>
+              <p>
+                Your selected car and paint appear in the preview and the
+                exported film.
+              </p>
+            </div>
+          </div>
+          <div class="export-area">
+            <button id="exportBtn" class="primary full" disabled>
+              Make my film <span>↗</span>
+            </button>
+            <p id="codecNote" class="hint">Checking video support…</p>
+            <div id="exportProgress" hidden>
+              <progress
+                aria-label="Video export progress"
+                id="progress"
+                max="1"
+                value="0"
+              ></progress
+              ><span id="progressLabel">Preparing…</span
+              ><button id="cancelExport" class="quiet">Cancel export</button>
+            </div>
+            <a id="downloadVideo" class="download-link" hidden
+              >↓ Download your film</a
+            >
+            <button id="creditsBtn" class="quiet full" hidden>
+              Download source acknowledgments (.txt)
+            </button>
+          </div>
+        </aside>
+      </section>
+      <footer>
+        <span class="brand-small"
+          >roamframe.
+          <span>A little further, a little more memorable.</span></span
+        >
+        <div>
+          <button id="firstRunBtn" class="quiet">Getting started</button
+          ><a href="guide.html">Help</a
+          ><a href="privacy.html">Privacy & legal</a
+          ><button id="installBtn" class="quiet">Install app</button>
+        </div>
+      </footer>
+    </main>
+    <dialog id="importDialog">
+      <div class="dialog-top">
+        <h2>Bring your journey along.</h2>
+        <button data-close class="icon-button" aria-label="Close import">
+          ×
+        </button>
+      </div>
+      <p>
+        Export Timeline manually from the phone that recorded your trip, then
+        choose its JSON here. No Google sign-in is needed; your journey is never
+        uploaded to this server.
+      </p>
+      <a href="guide.html" class="text-link">Show me how to export →</a
+      ><label id="dropzone" class="dropzone"
+        ><span>↥</span><strong>Choose Timeline JSON files</strong
+        ><small>or drop them here · multiple monthly files welcome</small
+        ><input
+          id="timelineFiles"
+          type="file"
+          accept=".json,application/json"
+          multiple
+      /></label>
+      <p class="hint">
+        Up to 50 MiB per import batch; very large histories may need to be
+        split. Older Takeout ZIPs must be extracted first. Processing stays in
+        your browser.
+      </p>
+      <label class="switch-line"
+        ><input type="checkbox" id="mergeImport" checked />Merge with the
+        current journey and remove duplicates</label
+      >
+      <div id="importFeedback" role="status"></div>
+      <hr />
+      <label class="backup-picker"
+        >Restore an editable Roamframe backup<input
+          id="backupFile"
+          type="file"
+          accept=".json,application/json"
+      /></label>
+    </dialog>
+    <dialog id="welcomeDialog">
+      <div class="dialog-top">
+        <span class="eyebrow">WELCOME TO ROAMFRAME</span
+        ><button data-close class="icon-button" aria-label="Close welcome">
+          ×
+        </button>
+      </div>
+      <h2>A road movie,<br />already in your pocket.</h2>
+      <div class="welcome-steps">
+        <p>
+          <b>01</b
+          ><span
+            ><strong>Start privately.</strong> No sign-in or account. Your
+            journey stays in this browser tab; download a backup to keep
+            it.</span
+          >
+        </p>
+        <p>
+          <b>02</b
+          ><span
+            ><strong>Export on your phone.</strong> Google keeps Timeline on
+            your device. A website cannot retrieve it or trigger an
+            export.</span
+          >
+        </p>
+        <p>
+          <b>03</b
+          ><span
+            ><strong>Make it a story.</strong> Import the JSON, choose your
+            days, edit the stops, and download your film.</span
+          >
+        </p>
+      </div>
+      <p class="hint">
+        Google’s encrypted backup and Maps searches/directions are not readable
+        recorded travel history. Roamframe imports exported Timeline JSON only.
+      </p>
+      <div class="button-row">
+        <a class="primary button" href="guide.html">Open the field guide ↗</a
+        ><button data-close class="soft">Let’s explore</button>
+      </div>
+    </dialog>
+    <dialog
+      id="exampleDialog"
+      class="example-dialog"
+      aria-labelledby="exampleTitle"
+    >
+      <div class="dialog-top">
+        <h2 id="exampleTitle">From the Atlantic to the Mediterranean</h2>
+        <button data-close class="icon-button" aria-label="Close example">
+          ×
+        </button>
+      </div>
+      <p>
+        Bordeaux → Toulouse, France → Andorra la Vella, Andorra → Barcelona,
+        Spain → Valencia. Three hotel nights, four driving days.
+      </p>
+      <p class="hint">
+        FICTIONAL DEMO. Road geometry is based on OpenStreetMap routing; dates,
+        hotel stops, and travel times are synthetic. This is not recorded GPS
+        history or a real hotel booking.
+      </p>
+      <video
+        id="exampleVideo"
+        controls
+        playsinline
+        preload="none"
+        poster="examples/bordeaux-valencia.jpg?v=1.7.0"
+        aria-label="Fictional Bordeaux to Valencia vertical example film"
+      >
+        <source src="examples/bordeaux-valencia.mp4?v=1.7.0" type="video/mp4" />
+        Your browser cannot play this video. Use the Download MP4 link below.
+      </video>
+      <p class="hint">
+        8 seconds · silent · 1080 × 1920 · red travelled trail · Isle of Man
+        Green BMW M3 Touring. Open the editable example to change the car,
+        chapters, stops, or timing.
+      </p>
+      <div class="button-row">
+        <button id="loadExampleDemo" class="primary">
+          Open editable example
+        </button>
+        <a
+          class="soft button"
+          href="examples/bordeaux-valencia.mp4?v=1.7.0"
+          download
+          >Download MP4</a
+        >
+        <a class="quiet button" href="examples/bordeaux-valencia.json" download
+          >Download journey JSON</a
+        >
+      </div>
+    </dialog>
+    <dialog id="stopDialog">
+      <form id="stopForm">
+        <div class="dialog-top">
+          <h2 id="stopDialogTitle">Edit a story stop</h2>
+          <button
+            type="button"
+            data-close
+            class="icon-button"
+            aria-label="Close stop editor"
+          >
+            ×
+          </button>
+        </div>
+        <label>Stop name<input id="stopName" required maxlength="160" /></label
+        ><label
+          >Local arrival time<input
+            id="stopArrival"
+            type="datetime-local"
+            required
+        /></label>
+        <p class="hint">
+          The original timezone offset is retained. Editing this time or marker
+          does not change the GPS trace.
+        </p>
+        <label
+          >Visit duration (minutes)<input
+            id="stopDuration"
+            type="number"
+            min="0"
+            max="527040"
+            step="1"
+            required
+        /></label>
+        <div class="two-col">
+          <label
+            >Latitude<input
+              id="stopLat"
+              type="number"
+              min="-90"
+              max="90"
+              step="any"
+              required /></label
+          ><label
+            >Longitude<input
+              id="stopLng"
+              type="number"
+              min="-180"
+              max="180"
+              step="any"
+              required
+          /></label>
+        </div>
+        <label
+          >Pace at this stop<select id="stopTimingMode">
+            <option value="film">The film's stop timing</option>
+            <option value="own">Own timing</option>
+          </select></label
+        >
+        <div id="stopTimingFields">
+          <div class="two-col">
+            <label
+              >Pause (seconds)<input
+                id="stopPause"
+                type="number"
+                min="0"
+                max="10"
+                step="0.1" /></label
+            ><label
+              >Slow down around it (%)<input
+                id="stopSlowdown"
+                type="number"
+                min="0"
+                max="90"
+                step="5"
+            /></label>
+          </div>
+          <label
+            >Speed ramp<select id="stopRamp">
+              <option value="curve">Smooth curve</option>
+              <option value="linear">Linear</option>
+              <option value="abrupt">Abrupt</option>
+            </select></label
+          >
+        </div>
+        <label
+          >Film selection<select id="stopInclude">
+            <option value="auto">Automatic major-stop rule</option>
+            <option value="yes">Include this stop</option>
+            <option value="no">Skip this stop</option>
+          </select></label
+        >
+        <div class="button-row">
+          <button type="submit" class="primary">Save stop</button
+          ><button id="resetStop" type="button" class="quiet">
+            Reset to starting values
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="confirmDialog">
+      <h2 id="confirmTitle">Please confirm</h2>
+      <p id="confirmText"></p>
+      <div class="button-row">
+        <button id="confirmYes" class="danger">Confirm</button
+        ><button id="confirmNo" class="soft">Cancel</button>
+      </div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

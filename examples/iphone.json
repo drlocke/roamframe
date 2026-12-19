@@ -1,0 +1,21 @@
+[
+  {
+    "startTime": "2026-07-01T23:20:00-07:00",
+    "endTime": "2026-07-02T01:10:00-07:00",
+    "visit": {
+      "topCandidate": {
+        "placeLocation": "geo:37.77,-122.42"
+      }
+    }
+  },
+  {
+    "startTime": "2026-07-02T08:00:00-07:00",
+    "endTime": "2026-07-02T09:00:00-07:00",
+    "timelinePath": [
+      {
+        "point": "geo:37.78,-122.43",
+        "durationMinutesOffsetFromStartTime": "15"
+      }
+    ]
+  }
+]

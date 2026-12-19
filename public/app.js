@@ -1,0 +1,1428 @@
+import {
+  createProject,
+  defaults,
+  parseTimeline,
+  mergeDays,
+  validateProject,
+  isStopIncluded,
+  filmDays,
+  withPreferences,
+  JOURNEY_SETTINGS,
+} from "./model.js";
+import {
+  renderFrame,
+  supportedVideo,
+  exportVideo,
+  chapterStart,
+  dimensions,
+  invalidateFilm,
+  getFilmPlan,
+  retryRoadMap,
+} from "./renderer.js";
+import { disposeRoadMap } from "./road-map.js";
+import {
+  DEFAULT_ROUTER,
+  fillableGaps,
+  fillRoadGaps,
+  hasRoadFills,
+  removeRoadFills,
+  ROAD_FILL_NOTES,
+  ROAD_FILL_CREDIT,
+} from "./road-fill.js";
+import {
+  loadPlaceIndex,
+  nameStops,
+  PLACE_NAME_NOTES,
+  PLACE_NAME_RADIUS_KM,
+} from "./place-names.js";
+import { drawVehicle, vehicleInfo } from "./vehicles.js";
+import {
+  isSatelliteStyle,
+  satelliteInfo,
+  supportsCountryContext,
+  mapCredits,
+  exportCredits,
+} from "./map-provider.js";
+import {
+  readSession,
+  writeSession,
+  clearSession,
+  cleanupLegacy,
+  takeShares,
+  clearShares,
+  readPreferences,
+  writePreferences,
+  clearPreferences,
+} from "./storage.js";
+const $ = (s) => document.querySelector(s),
+  $$ = (s) => [...document.querySelectorAll(s)];
+let project = null,
+  dayIndex = 0,
+  seconds = 0,
+  playing = false,
+  last = 0,
+  undo = [],
+  originalStops = new Map(),
+  stopEditing = null,
+  exportController = null,
+  videoURL = null,
+  videoCreditText = "",
+  videoCreditName = "roamframe-source-notes.txt",
+  installPrompt = null,
+  dirty = false,
+  zoomGestureSnapshot = false,
+  zoomPreviewFrame = 0,
+  sessionTimer = 0,
+  memoryOnly = false,
+  storageWarning = "";
+const canvas = $("#preview");
+canvas.addEventListener("mapstate", (event) => {
+  const { state, message } = event.detail;
+  $("#mapStatus").hidden = !project;
+  $("#mapStatusText").textContent =
+    state === "ready"
+      ? isSatelliteStyle(project?.settings.style)
+        ? `Satellite ready · ${satelliteInfo(project.settings.style).provider} · ${satelliteInfo(project.settings.style).year}`
+        : project?.settings.style === "road-clean"
+          ? "Clean road atlas ready · public-domain regional map"
+          : "Road map ready · OpenFreeMap / OpenStreetMap"
+      : message;
+  $("#retryMap").hidden = state !== "error";
+});
+$("#reelPreset").onclick = () => {
+  if (!project) {
+    toast("Import a journey first.");
+    return;
+  }
+  snapshot();
+  Object.assign(project.settings, {
+    aspect: "portrait",
+    resolution: 1080,
+    fps: 30,
+    routeColor: "#dc3545",
+    duration: 8,
+    stopZoom: defaults.stopZoom,
+    music: "none",
+    volume: 0,
+    showCaptions: false,
+    showStats: true,
+    intro: true,
+    outro: true,
+  });
+  changed();
+};
+$("#retryMap").onclick = () => {
+  retryRoadMap(canvas);
+  paint();
+};
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const clock = (t) =>
+  `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+function toast(s) {
+  $("#toast").textContent = s;
+  $("#toast").hidden = false;
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => ($("#toast").hidden = true), 6000);
+}
+function error(e) {
+  toast(e.message || "Something went wrong. Please try again.");
+}
+function modal(id) {
+  $(id).showModal();
+}
+$$("[data-close]").forEach((b) =>
+  b.addEventListener("click", () => b.closest("dialog").close()),
+);
+async function confirmAction(title, message) {
+  $("#confirmTitle").textContent = title;
+  $("#confirmText").textContent = message;
+  modal("#confirmDialog");
+  return new Promise((resolve) => {
+    const d = $("#confirmDialog");
+    $("#confirmYes").onclick = () => {
+      d.returnValue = "yes";
+      d.close();
+    };
+    $("#confirmNo").onclick = () => {
+      d.returnValue = "no";
+      d.close();
+    };
+    d.onclose = () => {
+      resolve(d.returnValue === "yes");
+      d.returnValue = "";
+    };
+  });
+}
+function saveTabSession() {
+  clearTimeout(sessionTimer);
+  sessionTimer = 0;
+  try {
+    if (project) writeSession(project);
+    else clearSession();
+    memoryOnly = false;
+    storageWarning = "";
+  } catch (e) {
+    memoryOnly = true;
+    storageWarning =
+      e.message ||
+      "Tab recovery is unavailable. Download a journey backup before leaving.";
+  }
+  updateSessionStatus();
+}
+function scheduleSessionSave() {
+  clearTimeout(sessionTimer);
+  sessionTimer = setTimeout(saveTabSession, 180);
+}
+function updateSessionStatus() {
+  $("#sessionStatus").textContent =
+    storageWarning ||
+    "Kept in this tab only. Download a journey backup to keep it. Browser session restore may retain a tab; Clear session removes its draft.";
+  $("#sessionStatus").classList.toggle("warning", memoryOnly);
+}
+function snapshot() {
+  if (!project) return;
+  // The trace is immutable in the editor. Share it across undo entries instead
+  // of copying hundreds of thousands of samples for a caption or marker edit.
+  undo.push({
+    ...project,
+    settings: { ...project.settings },
+    days: project.days.map((day) => ({
+      ...day,
+      stops: day.stops.map((stop) => ({ ...stop })),
+    })),
+  });
+  if (undo.length > 5) undo.shift();
+  dirty = true;
+  $("#undoBtn").disabled = !undo.length;
+}
+/** A new journey starts from the film settings used last in this browser. */
+function preferred(p) {
+  return withPreferences(p, readPreferences());
+}
+function changed() {
+  invalidateFilm(project);
+  dirty = true;
+  writePreferences(project.settings, JOURNEY_SETTINGS);
+  seconds = Math.min(seconds, project.settings.duration);
+  scheduleSessionSave();
+  render();
+}
+function textChanged() {
+  invalidateFilm(project);
+  dirty = true;
+  $("#projectTag").textContent = project.title.startsWith("DEMO")
+    ? "DEMO · FICTIONAL SAMPLE ROUTE"
+    : "THIS TAB · DOWNLOAD TO KEEP";
+  scheduleSessionSave();
+  // Preserve the other controls during input blur so the next pointer click
+  // reaches its target instead of a node removed by a full editor redraw.
+  paint();
+}
+function setProject(p, recovered = false) {
+  project = validateProject(p);
+  dayIndex = 0;
+  seconds = 0;
+  playing = false;
+  zoomGestureSnapshot = false;
+  cancelAnimationFrame(zoomPreviewFrame);
+  zoomPreviewFrame = 0;
+  undo = [];
+  dirty = !recovered;
+  originalStops = new Map(
+    project.days.flatMap((d) => d.stops.map((s) => [s.id, structuredClone(s)])),
+  );
+  $("#welcomeDialog").close();
+  scheduleSessionSave();
+  render();
+}
+function download(data, name, type = "application/json") {
+  const url = URL.createObjectURL(
+    data instanceof Blob
+      ? data
+      : new Blob([JSON.stringify(data, null, 2)], { type }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+function backup() {
+  if (project)
+    download(
+      { format: "roamframe-journey", version: 1, project },
+      `${slug(project.title)}.roamframe.json`,
+    );
+  dirty = false;
+}
+function slug(s) {
+  return (
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 70) || "journey"
+  );
+}
+function selectedDay() {
+  return project?.days[dayIndex];
+}
+function resizePreview() {
+  const aspect = project?.settings.aspect || "landscape";
+  $("#previewWrap").dataset.aspect = project ? aspect : "empty";
+  const size =
+    aspect === "portrait"
+      ? [540, 960]
+      : aspect === "square"
+        ? [760, 760]
+        : [960, 540];
+  if (canvas.width !== size[0] || canvas.height !== size[1]) {
+    canvas.width = size[0];
+    canvas.height = size[1];
+  }
+}
+function paint() {
+  resizePreview();
+  if (project) renderFrame(canvas, project, seconds);
+  else drawWelcome();
+  if (project) {
+    const d = dimensions(project.settings);
+    $("#formatDetails").textContent =
+      `${d.width} × ${d.height} · ${project.settings.fps} fps · ${project.settings.aspect === "portrait" ? "9:16 vertical" : "custom frame"}`;
+  }
+  const garage = $("#garagePreview"),
+    g = garage.getContext("2d");
+  g.clearRect(0, 0, garage.width, garage.height);
+  drawVehicle(
+    g,
+    garage.width / 2,
+    garage.height / 2,
+    0,
+    project?.settings.vehicle || "bmw",
+    project?.settings.paint || "#165c45",
+    1.45,
+  );
+  $("#vehicleDescription").textContent =
+    vehicleInfo[project?.settings.vehicle || "bmw"].description;
+  $("#currentTime").textContent = clock(seconds);
+  $("#seek").value = seconds;
+  $("#playBtn").textContent = playing ? "Ⅱ" : "▶";
+  $("#playBtn").setAttribute(
+    "aria-label",
+    playing ? "Pause preview" : "Play preview",
+  );
+}
+function drawWelcome() {
+  const c = canvas.getContext("2d"),
+    w = canvas.width,
+    h = canvas.height;
+  c.fillStyle = "#e7ead7";
+  c.fillRect(0, 0, w, h);
+  c.fillStyle = "#cfdbc2";
+  c.beginPath();
+  c.moveTo(0, h * 0.75);
+  for (let x = 0; x <= w; x += 10)
+    c.lineTo(x, h * 0.62 + Math.sin(x / 140) * h * 0.12);
+  c.lineTo(w, h);
+  c.lineTo(0, h);
+  c.fill();
+  for (let i = 0; i < 5; i++) {
+    const x = w * (0.5 + i * 0.13),
+      y = h * (0.25 + (i % 2) * 0.12);
+    c.fillStyle = i % 2 ? "#b3c4a2" : "#c2ceae";
+    c.beginPath();
+    c.moveTo(x - 100, h * 0.75);
+    c.lineTo(x, y);
+    c.lineTo(x + 140, h * 0.75);
+    c.fill();
+    c.fillStyle = "#f5f4e5";
+    c.beginPath();
+    c.moveTo(x - 25, y + 45);
+    c.lineTo(x, y);
+    c.lineTo(x + 30, y + 47);
+    c.lineTo(x + 5, y + 34);
+    c.fill();
+  }
+  c.strokeStyle = "#f5f2df";
+  c.lineWidth = 35;
+  c.beginPath();
+  c.moveTo(w * 0.4, h);
+  c.bezierCurveTo(w * 0.5, h * 0.65, w * 0.9, h * 0.95, w * 0.85, h * 0.4);
+  c.stroke();
+  c.strokeStyle = "#b99064";
+  c.setLineDash([7, 10]);
+  c.lineWidth = 2;
+  c.stroke();
+  c.setLineDash([]);
+  c.fillStyle = "#1e5942";
+  for (let i = 0; i < 9; i++) {
+    const x = w * (0.58 + (i % 4) * 0.11),
+      y = h * (0.62 + Math.floor(i / 4) * 0.16);
+    c.beginPath();
+    c.moveTo(x, y - 35);
+    c.lineTo(x - 14, y);
+    c.lineTo(x + 14, y);
+    c.fill();
+    c.fillRect(x - 2, y, 4, 11);
+  }
+  c.fillStyle = "#eccba0";
+  c.beginPath();
+  c.arc(w * 0.85, h * 0.2, 28, 0, Math.PI * 2);
+  c.fill();
+}
+function render() {
+  const has = !!project;
+  $("#emptyPreview").hidden = has;
+  $("#journeyTitle").disabled = !has;
+  $("#journeyTitle").value = project?.title || "Your next great story";
+  $("#projectTag").textContent = has
+    ? project.title.startsWith("DEMO")
+      ? "DEMO · FICTIONAL SAMPLE ROUTE"
+      : "THIS TAB · DOWNLOAD TO KEEP"
+    : "READY WHEN YOU ARE";
+  for (const id of ["#backupBtn", "#clearSessionBtn", "#playBtn", "#seek"])
+    $(id).disabled = !has;
+  $("#exportBtn").disabled =
+    !!exportController ||
+    !has ||
+    !supportedVideo() ||
+    !filmDays(project).some((d) => d.trace.length);
+  $("#undoBtn").disabled = !undo.length;
+  $("#paintPreset").disabled = !has;
+  $$("[data-setting]").forEach((input) => {
+    input.disabled =
+      !has ||
+      (input.dataset.setting === "showStats" && !project.settings.outro) ||
+      (["showCountries", "countryLanguage", "countryFill"].includes(
+        input.dataset.setting,
+      ) &&
+        !supportsCountryContext(project.settings.style)) ||
+      (["countryLanguage", "countryFill", "countryLabelStyle"].includes(
+        input.dataset.setting,
+      ) &&
+        !project.settings.showCountries) ||
+      (input.dataset.setting === "countryLabelStyle" &&
+        !supportsCountryContext(project.settings.style)) ||
+      (["stopPause", "stopSlowdown", "stopRamp"].includes(
+        input.dataset.setting,
+      ) &&
+        project.settings.stopTiming !== "custom") ||
+      (input.dataset.setting === "stopSlowdown" &&
+        project.settings.stopPause > 0) ||
+      (input.dataset.setting === "opening" && !project.settings.intro) ||
+      (input.dataset.setting === "mapNames" &&
+        project.settings.style !== "road-clean");
+    if (has) {
+      const v = project.settings[input.dataset.setting];
+      if (input.type === "checkbox") input.checked = v;
+      else input.value = v;
+    }
+  });
+  $("#tripStatsHint").textContent =
+    has && !project.settings.outro
+      ? "Enable Closing zoom for the trip recap."
+      : "Shows estimated route distance, included days, story stops and overnight stays when recorded. The closing zoom keeps the full route in view.";
+  $("#tripStatsControl").classList.toggle(
+    "unavailable",
+    !has || !project.settings.outro,
+  );
+  updateSessionStatus();
+  updateZoomReadout();
+  updateGapControls();
+  const satellite = has ? satelliteInfo(project.settings.style) : null;
+  $("#atlasHint").hidden = !has || project.settings.style !== "road-clean";
+  $("#satelliteHint").hidden = !satellite;
+  if (satellite) $("#satelliteHint").textContent = satellite.hint;
+  $("#countryContextControl").classList.toggle(
+    "unavailable",
+    !has || !supportsCountryContext(project.settings.style),
+  );
+  $("#creditsBtn").hidden = !videoCreditText || $("#downloadVideo").hidden;
+  $("#zoomExampleWrap").hidden = !has;
+  $("#previewZoom").disabled =
+    !has ||
+    !filmDays(project).some(
+      (d) =>
+        d.trace.length &&
+        d.stops.some((stop, i) =>
+          isStopIncluded(stop, i, d.stops, project.settings),
+        ),
+    );
+  for (const id of ["#startDate", "#endDate"]) {
+    $(id).disabled = !has;
+    $(id).value = project?.[id.slice(1)] || "";
+    if (has) {
+      $(id).min = project.days[0]?.date || "";
+      $(id).max = project.days.at(-1)?.date || "";
+    }
+  }
+  $("#seek").max = project?.settings.duration || 8;
+  $("#totalTime").textContent = clock(project?.settings.duration || 8);
+  if (has) {
+    const days = filmDays(project),
+      stops = days.reduce(
+        (n, d) =>
+          n +
+          d.stops.filter((s, i) =>
+            isStopIncluded(s, i, d.stops, project.settings),
+          ).length,
+        0,
+      ),
+      km = getFilmPlan(project).distanceKm;
+    $("#dayCount").textContent =
+      `${days.length} ${days.length === 1 ? "day" : "days"}`;
+    $("#stopCount").textContent = `${stops} story stops`;
+    $("#distance").textContent =
+      `${Math.round(project.settings.units === "mi" ? km * 0.621371 : km)} ${project.settings.units} · estimate`;
+    $("#inclusionSummary").textContent =
+      `${days.length} of ${project.days.length} days in film`;
+    $("#dayNav").innerHTML = project.days
+      .map(
+        (d, i) =>
+          `<button class="day-chip ${i === dayIndex ? "active" : ""} ${!d.included || d.date < project.startDate || d.date > project.endDate ? "excluded" : ""}" data-day="${i}" aria-pressed="${i === dayIndex}">${esc(new Date(d.date + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }))}</button>`,
+      )
+      .join("");
+    $$("[data-day]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          dayIndex = +b.dataset.day;
+          if (
+            filmDays(project).some((day) => day.date === selectedDay().date)
+          ) {
+            seconds = chapterStart(project, selectedDay().date);
+            paint();
+          }
+          renderDay();
+          $$("[data-day]").forEach((n) => {
+            n.classList.toggle("active", n === b);
+            n.setAttribute("aria-pressed", n === b);
+          });
+        }),
+    );
+    renderDay();
+    const known = $("#paintPreset").querySelector(
+      `option[value="${project.settings.paint}"]`,
+    );
+    $("#paintPreset").value = known ? project.settings.paint : "custom";
+  } else {
+    $("#dayCount").textContent = "0 days";
+    $("#stopCount").textContent = "0 story stops";
+    $("#distance").textContent = "0 km · estimate";
+    $("#inclusionSummary").textContent = "Import a journey to begin";
+    $("#dayNav").replaceChildren();
+    $("#dayEditor").innerHTML =
+      '<div class="blank-state"><span>⌁</span><p>Good stories start somewhere.</p><small>Your days and stops will appear here after import.</small></div>';
+    $("#mapStatus").hidden = true;
+  }
+  paint();
+}
+function renderDay() {
+  const d = selectedDay();
+  if (!d) return;
+  const outside = d.date < project.startDate || d.date > project.endDate;
+  $("#dayEditor").innerHTML =
+    `<div class="day-heading"><div><strong>${esc(d.date)}</strong><p class="muted">${outside ? "Outside selected dates" : d.included ? "Included in your film" : "Excluded from your film"} · ${d.trace.length.toLocaleString()} route points</p></div><label class="switch-line"><input id="includeDay" type="checkbox" ${d.included ? "checked" : ""}>Include day</label></div><div class="day-fields"><label>Chapter title<input id="chapterTitle" value="${esc(d.title)}" maxlength="160"></label><label>Chapter caption<input id="chapterCaption" value="${esc(d.caption)}" maxlength="500"></label></div><ul class="stop-list">${d.stops
+      .map((s, i) => {
+        const on = isStopIncluded(s, i, d.stops, project.settings);
+        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="Include ${esc(s.name)}"><span><strong>${esc(s.name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${Math.round(s.durationMinutes)} min · ${on ? "In film" : "Skipped"}</small></span></label>${s.include === null ? '<span class="badge">AUTO</span>' : '<span class="badge">OVERRIDE</span>'}<button data-stop-edit="${i}" class="quiet" aria-label="Edit ${esc(s.name)}">Edit ↗</button></li>`;
+      })
+      .join(
+        "",
+      )}</ul>${!d.stops.length ? '<p class="hint">No visits detected for this day. Your recorded trace still appears in the film.</p>' : ""}<div class="button-row"><button id="addStop" class="soft">+ Add a stop</button><button id="resetSelections" class="quiet">Reset stop selection</button></div>`;
+  $("#includeDay").onchange = (e) => {
+    snapshot();
+    d.included = e.target.checked;
+    changed();
+  };
+  $("#chapterTitle").onchange = (e) => {
+    snapshot();
+    d.title = e.target.value.trim();
+    textChanged();
+  };
+  $("#chapterCaption").onchange = (e) => {
+    snapshot();
+    d.caption = e.target.value.trim();
+    textChanged();
+  };
+  $$("[data-stop-toggle]").forEach(
+    (b) =>
+      (b.onchange = () => {
+        snapshot();
+        d.stops[+b.dataset.stopToggle].include = b.checked;
+        changed();
+      }),
+  );
+  $$("[data-stop-edit]").forEach(
+    (b) => (b.onclick = () => editStop(+b.dataset.stopEdit)),
+  );
+  $("#addStop").onclick = () => editStop(null);
+  $("#resetSelections").onclick = () => {
+    snapshot();
+    d.stops.forEach((s) => (s.include = null));
+    changed();
+  };
+}
+function editStop(index) {
+  const d = selectedDay();
+  stopEditing = index;
+  const p = d.trace[0] || { lat: 0, lng: 0 };
+  const s =
+    index === null
+      ? {
+          name: "New stop",
+          arrival: d.date + "T12:00:00+00:00",
+          durationMinutes: 30,
+          lat: p.lat,
+          lng: p.lng,
+          include: null,
+        }
+      : d.stops[index];
+  $("#stopDialogTitle").textContent =
+    index === null ? "Add a story stop" : "Edit a story stop";
+  $("#stopName").value = s.name;
+  $("#stopArrival").value = s.arrival.slice(0, 16);
+  $("#stopDuration").value = Math.round(s.durationMinutes);
+  $("#stopLat").value = s.lat;
+  $("#stopLng").value = s.lng;
+  $("#stopInclude").value =
+    s.include === null ? "auto" : s.include ? "yes" : "no";
+  const timing = s.timing ?? {
+    pause: project.settings.stopPause,
+    slowdown: project.settings.stopSlowdown,
+    ramp: project.settings.stopRamp,
+  };
+  $("#stopTimingMode").value = s.timing ? "own" : "film";
+  $("#stopPause").value = timing.pause;
+  $("#stopSlowdown").value = timing.slowdown;
+  $("#stopRamp").value = timing.ramp;
+  updateStopTimingFields();
+  $("#resetStop").disabled = index === null || !originalStops.has(s.id);
+  modal("#stopDialog");
+}
+$("#stopForm").onsubmit = (e) => {
+  e.preventDefault();
+  try {
+    const d = selectedDay(),
+      old = stopEditing === null ? null : d.stops[stopEditing],
+      arrival =
+        $("#stopArrival").value +
+        ":00" +
+        (old?.arrival.match(/([+-]\d\d:\d\d|Z)$/)?.[1] || "+00:00");
+    if (arrival.slice(0, 10) !== d.date)
+      throw new Error("Arrival must be on this chapter’s local calendar date.");
+    const s = {
+      id: old?.id || crypto.randomUUID(),
+      name: $("#stopName").value.trim(),
+      arrival,
+      durationMinutes: +$("#stopDuration").value,
+      lat: +$("#stopLat").value,
+      lng: +$("#stopLng").value,
+      include:
+        $("#stopInclude").value === "auto"
+          ? null
+          : $("#stopInclude").value === "yes",
+    };
+    if ($("#stopTimingMode").value === "own")
+      s.timing = {
+        pause: Math.min(10, Math.max(0, +$("#stopPause").value || 0)),
+        slowdown: Math.min(90, Math.max(0, +$("#stopSlowdown").value || 0)),
+        ramp: $("#stopRamp").value,
+      };
+    const proposed = {
+      ...project,
+      days: project.days.map((day, index) =>
+        index === dayIndex ? { ...day, stops: [...day.stops] } : day,
+      ),
+    };
+    const stops = proposed.days[dayIndex].stops;
+    if (old) stops[stopEditing] = s;
+    else stops.push(s);
+    stops.sort((a, b) => Date.parse(a.arrival) - Date.parse(b.arrival));
+    validateProject(proposed);
+    snapshot();
+    project = proposed;
+    $("#stopDialog").close();
+    changed();
+  } catch (e) {
+    error(e);
+  }
+};
+/** Own timing fields show only for a stop with its own timing; a pause
+ * brings the car to a halt, so the slowdown applies without one. */
+function updateStopTimingFields() {
+  $("#stopTimingFields").hidden = $("#stopTimingMode").value !== "own";
+  $("#stopSlowdown").disabled = +$("#stopPause").value > 0;
+}
+$("#stopTimingMode").onchange = updateStopTimingFields;
+$("#stopPause").oninput = updateStopTimingFields;
+$("#resetStop").onclick = () => {
+  const d = selectedDay(),
+    s = d.stops[stopEditing];
+  snapshot();
+  d.stops[stopEditing] = structuredClone(originalStops.get(s.id));
+  $("#stopDialog").close();
+  changed();
+};
+/** What leaving out the map credits means for the current film. */
+function creditWarning() {
+  const plan = getFilmPlan(project),
+    credit = [
+      mapCredits(project.settings.style),
+      plan.roadFilled ? ROAD_FILL_CREDIT : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  return [
+    credit
+      ? `This film credits: “${credit}”. The licences of these sources (OpenStreetMap data: ODbL; EOX imagery: CC BY 4.0) require the credit wherever the video is shown to others.`
+      : "The current map needs no credit. Turning credits off also leaves out the credit for road-filled gaps and for other map styles you may choose later.",
+    "Without the credit, keep the video for private use, for example on your own devices. Do not post it publicly (Instagram, TikTok, YouTube, websites) or use it commercially, unless you name the sources where its viewers will see them, such as in the post text, as far as each provider's attribution guidelines allow.",
+    "This is a summary, not legal advice. You can turn credits back on at any time.",
+  ].join("\n\n");
+}
+const NUMERIC_SETTINGS = {
+  minStopMinutes: null,
+  duration: null,
+  resolution: null,
+  fps: null,
+  volume: null,
+  stopPause: [0, 10],
+  stopSlowdown: [0, 90],
+  carHeading: [0, 100],
+};
+$$("[data-setting]").forEach((i) => {
+  if (i.dataset.setting === "stopZoom") return;
+  i.onchange = async () => {
+    if (!project) return;
+    const k = i.dataset.setting;
+    if (k === "showCredits" && !i.checked) {
+      const confirmed = await confirmAction(
+        "Leave out the map credits?",
+        creditWarning(),
+      );
+      if (!confirmed) {
+        i.checked = true;
+        return;
+      }
+    }
+    snapshot();
+    if (Object.hasOwn(NUMERIC_SETTINGS, k)) {
+      const range = NUMERIC_SETTINGS[k],
+        value = Number(i.value);
+      project.settings[k] = range
+        ? Number.isFinite(value)
+          ? Math.min(range[1], Math.max(range[0], value))
+          : project.settings[k]
+        : value;
+    } else if (k === "endingTitle")
+      project.settings[k] = i.value.trim().slice(0, 80);
+    else project.settings[k] = i.type === "checkbox" ? i.checked : i.value;
+    changed();
+  };
+});
+$("#resetPreferences").onclick = async () => {
+  if (
+    !(await confirmAction(
+      "Reset film settings?",
+      "Every film setting returns to its default, for this journey and for new ones. The journey's stops, days and ending title stay as they are.",
+    ))
+  )
+    return;
+  clearPreferences();
+  if (!project) return;
+  snapshot();
+  const kept = Object.fromEntries(
+    JOURNEY_SETTINGS.map((key) => [key, project.settings[key]]),
+  );
+  project.settings = { ...defaults, ...kept };
+  changed();
+};
+function zoomDescription(value) {
+  if (value > 12 && project?.settings.style === "road-clean")
+    return "Magnified atlas";
+  if (value > 12 && isSatelliteStyle(project?.settings.style))
+    return "Magnified imagery";
+  return value <= 10.5
+    ? "Regional"
+    : value <= 12
+      ? "City"
+      : value <= 14
+        ? "Neighbourhood"
+        : "Street detail";
+}
+function updateZoomReadout() {
+  const value = project?.settings.stopZoom ?? defaults.stopZoom;
+  const description = zoomDescription(value);
+  $("#zoomMaxLabel").textContent =
+    project?.settings.style === "road-clean"
+      ? "Magnified atlas"
+      : isSatelliteStyle(project?.settings.style)
+        ? "Magnified imagery"
+        : "Street detail";
+  $("#zoomLevel").textContent = description;
+  $("#stopZoom").setAttribute(
+    "aria-valuetext",
+    `${description} view, zoom ${value}`,
+  );
+}
+function previewCloseUp() {
+  if (!project) return false;
+  const plan = getFilmPlan(project);
+  const day = plan.days.find(
+    (d) =>
+      d.coordinates.length &&
+      d.segments.some((segment) => segment.type === "stop"),
+  );
+  playing = false;
+  if (!day) {
+    // A continuous drive pauses nowhere along the way; its departure, right
+    // after the opening, uses the selected close-up depth.
+    if (!plan.days.some((d) => d.coordinates.length) || !plan.intro)
+      return false;
+    dayIndex = project.days.findIndex((d) => d.date === plan.days[0].date);
+    seconds = plan.intro;
+    render();
+    return true;
+  }
+  const segment = day.segments.filter((part) => part.type === "stop").at(-1);
+  dayIndex = project.days.findIndex((d) => d.date === day.date);
+  seconds = plan.intro + day.start + segment.start + segment.duration / 2;
+  render();
+  return true;
+}
+function updateCloseUpExample() {
+  if (!project || $("#panel-film").hidden) return;
+  const status = $("#zoomExampleStatus");
+  if (canvas.dataset.mapState !== "ready") {
+    status.textContent =
+      canvas.dataset.mapState === "error"
+        ? "Map unavailable. Retry the main preview."
+        : "Loading live map detail…";
+    return;
+  }
+  const example = $("#zoomExample"),
+    c = example.getContext("2d");
+  const aspect = example.width / example.height;
+  const width = Math.min(canvas.width, canvas.height * aspect),
+    height = width / aspect;
+  c.drawImage(
+    canvas,
+    (canvas.width - width) / 2,
+    (canvas.height - height) / 2,
+    width,
+    height,
+    0,
+    0,
+    example.width,
+    example.height,
+  );
+  status.textContent = "Live detail from your preview";
+  const satellite = satelliteInfo(project.settings.style);
+  $("#zoomExampleCredit").textContent =
+    project.settings.style === "satellite-clean"
+      ? `${satellite.provider} · ${satellite.year} epoch · ${satellite.resolutionMeters} m`
+      : canvas.dataset.mapCredits || mapCredits(project.settings.style);
+}
+const stopZoom = $("#stopZoom");
+stopZoom.onpointerdown = () => {
+  zoomGestureSnapshot = false;
+};
+stopZoom.oninput = () => {
+  if (!project) return;
+  const value = Math.round(Math.max(9, Math.min(16, +stopZoom.value)) * 2) / 2;
+  if (value === project.settings.stopZoom) return;
+  if (!zoomGestureSnapshot) {
+    snapshot();
+    zoomGestureSnapshot = true;
+  }
+  project.settings.stopZoom = value;
+  dirty = true;
+  scheduleSessionSave();
+  // The plan reads this camera-only setting from the same project object.
+  // Reuse its route geometry and heading table while the slider is moving.
+  updateZoomReadout();
+  if (!zoomPreviewFrame)
+    zoomPreviewFrame = requestAnimationFrame(() => {
+      zoomPreviewFrame = 0;
+      if (!previewCloseUp()) render();
+    });
+};
+for (const event of ["change", "pointerup", "pointercancel", "blur"])
+  stopZoom.addEventListener(event, () => {
+    zoomGestureSnapshot = false;
+  });
+$("#previewZoom").onclick = () => {
+  if (!previewCloseUp()) toast("Include a story stop to preview a close-up.");
+};
+new MutationObserver(updateCloseUpExample).observe(canvas, {
+  attributes: true,
+  attributeFilter: [
+    "data-map-state",
+    "data-film-zoom",
+    "data-day-index",
+    "data-route-progress",
+    "data-map-credits",
+  ],
+});
+$("#paintPreset").onchange = (e) => {
+  if (project && e.target.value !== "custom") {
+    snapshot();
+    project.settings.paint = e.target.value;
+    changed();
+  }
+};
+$("#journeyTitle").onchange = (e) => {
+  if (project) {
+    snapshot();
+    project.title = e.target.value.trim() || "Untitled journey";
+    e.target.value = project.title;
+    textChanged();
+  }
+};
+for (const key of ["startDate", "endDate"])
+  $("#" + key).onchange = (e) => {
+    if (!e.target.value) return;
+    const start = key === "startDate" ? e.target.value : project.startDate,
+      end = key === "endDate" ? e.target.value : project.endDate;
+    if (start > end) {
+      toast("The last day must be on or after the first day.");
+      render();
+      return;
+    }
+    snapshot();
+    project[key] = e.target.value;
+    changed();
+  };
+// Recording gaps: opt-in road routing. Only the two coordinates around each
+// gap are sent, and only after the person confirms.
+let gapCache = { project: null, key: "", gaps: [] },
+  gapFilling = null;
+function currentGaps() {
+  const key = filmDays(project)
+    .map((d) => d.date)
+    .join();
+  if (gapCache.project !== project || gapCache.key !== key)
+    gapCache = { project, key, gaps: fillableGaps(project) };
+  return gapCache.gaps;
+}
+/** Router from the `roamframe-routing` meta tag, else the public default. */
+function router() {
+  // A missing tag uses the default router; content "" or "off" disables
+  // road filling for this installation.
+  const meta = document.querySelector('meta[name="roamframe-routing"]'),
+    candidate = meta
+      ? meta.getAttribute("content")?.trim()
+      : DEFAULT_ROUTER.endpoint;
+  if (!candidate || candidate.toLowerCase() === "off") return null;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol === "https:" || url.hostname === "localhost")
+      return { endpoint: url.href.replace(/\/+$/, ""), host: url.host };
+  } catch {}
+  return null;
+}
+function updateGapControls() {
+  const has = !!project,
+    gaps = has ? currentGaps() : [],
+    fills = has && hasRoadFills(project),
+    target = router();
+  $("#fillGapsBtn").disabled = !has || !gaps.length || !!gapFilling || !target;
+  $("#fillGapsBtn").textContent = gaps.length
+    ? `Fill ${gaps.length} ${gaps.length === 1 ? "gap" : "gaps"} along roads`
+    : "Fill gaps along roads";
+  $("#removeFillsBtn").hidden = !fills;
+  if (gapFilling) return;
+  const longest = Math.round(Math.max(0, ...gaps.map((gap) => gap.km)));
+  $("#gapSummary").textContent = !has
+    ? "Import a journey to check its recording gaps."
+    : gaps.length
+      ? `${gaps.length} driving ${gaps.length === 1 ? "gap" : "gaps"} on included days would be drawn as dashed straight lines (longest ${longest} km). ${target ? `Filling asks ${target.host} for the roads between the two recorded points of each gap.` : "Road filling is turned off for this installation."}`
+      : fills
+        ? "Recording gaps follow roads. Route data © OpenStreetMap contributors; the film credits it with the closing recap."
+        : "No driving gaps on included days. Walks, flights, trains and ferries are never routed by road.";
+}
+$("#fillGapsBtn").onclick = async () => {
+  const gaps = project ? currentGaps() : [],
+    target = router();
+  if (!gaps.length || gapFilling || !target) return;
+  if (
+    !(await confirmAction(
+      "Fill gaps along roads?",
+      `Roamframe will send ${gaps.length} coordinate ${gaps.length === 1 ? "pair" : "pairs"}, only the start and end of each gap, to ${target.host}. No times, names or other journey data are sent. The road routes are saved in this journey and its backup, and can be removed again. Route data © OpenStreetMap contributors; the film shows this credit with its closing recap.`,
+    ))
+  )
+    return;
+  const source = project;
+  gapFilling = new AbortController();
+  render();
+  try {
+    const result = await fillRoadGaps(source, {
+      endpoint: target.endpoint,
+      signal: gapFilling.signal,
+      onProgress: ({ done, total }) => {
+        $("#gapSummary").textContent =
+          `Routing gap ${Math.min(done + 1, total)} of ${total}…`;
+      },
+    });
+    if (project !== source) return;
+    if (result.filled) {
+      snapshot();
+      project = validateProject(result.project);
+      changed();
+    }
+    const skipped = result.skipped.length
+      ? ` ${result.skipped.length} stay dashed: ${result.skipped[0].reason}.`
+      : "";
+    toast(
+      result.filled
+        ? `${result.filled} ${result.filled === 1 ? "gap now follows" : "gaps now follow"} roads.${skipped}`
+        : `No gap could be routed.${skipped}`,
+    );
+  } catch (e) {
+    if (e?.name !== "AbortError") error(e);
+  } finally {
+    gapFilling = null;
+    render();
+  }
+};
+$("#removeFillsBtn").onclick = () => {
+  if (!project || !hasRoadFills(project)) return;
+  snapshot();
+  project = removeRoadFills(project);
+  changed();
+  toast("Road fills removed. The recorded route is unchanged.");
+};
+$("#undoBtn").onclick = () => {
+  if (undo.length) {
+    project = undo.pop();
+    changed();
+  }
+};
+$("#playBtn").onclick = () => {
+  if (!project) return;
+  if (seconds >= project.settings.duration) seconds = 0;
+  playing = !playing;
+  last = performance.now();
+  paint();
+};
+$("#seek").oninput = (e) => {
+  seconds = +e.target.value;
+  paint();
+};
+function tick(t) {
+  if (playing && project) {
+    seconds = Math.min(project.settings.duration, seconds + (t - last) / 1000);
+    if (seconds >= project.settings.duration) playing = false;
+    paint();
+  }
+  last = t;
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+$("#expandBtn").onclick = () => {
+  const on = $("#previewWrap").classList.toggle("expanded");
+  $("#expandBtn").setAttribute(
+    "aria-label",
+    on ? "Close expanded preview" : "Expand preview",
+  );
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") $("#previewWrap").classList.remove("expanded");
+});
+$$("[data-tab]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      $$("[data-tab]").forEach((t) => t.setAttribute("aria-selected", t === b));
+      $$("[role=tabpanel]").forEach(
+        (p) => (p.hidden = p.id !== "panel-" + b.dataset.tab),
+      );
+      if (b.dataset.tab === "film") updateCloseUpExample();
+    }),
+);
+$$("[role=tablist]").forEach((list) =>
+  list.addEventListener("keydown", (e) => {
+    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) {
+      e.preventDefault();
+      const tabs = [...list.querySelectorAll("[role=tab]")],
+        i = tabs.indexOf(document.activeElement),
+        next =
+          e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? tabs.length - 1
+              : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) %
+                tabs.length;
+      tabs[next].focus();
+      tabs[next].click();
+    }
+  }),
+);
+$("#importBtn").onclick = () => modal("#importDialog");
+$("#firstRunBtn").onclick = () => modal("#welcomeDialog");
+async function importFiles(files) {
+  if (!files.length) return;
+  const feedback = $("#importFeedback");
+  feedback.className = "";
+  feedback.textContent = "Reading and organizing your Timeline…";
+  $("#timelineFiles").disabled = true;
+  try {
+    if (files.reduce((s, f) => s + f.size, 0) > 50 * 1024 * 1024)
+      throw new Error("The import batch exceeds 50 MiB. Select fewer files.");
+    let days = [],
+      warnings = [],
+      records = 0;
+    for (const f of files) {
+      if (!/\.json$/i.test(f.name))
+        throw new Error("Choose JSON files. Extract Takeout ZIPs first.");
+      const parsed = parseTimeline(await f.text());
+      days = mergeDays(days, parsed.days);
+      warnings.push(...parsed.warnings);
+      records += parsed.days.reduce(
+        (n, d) => n + d.trace.length + d.stops.length,
+        0,
+      );
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    if (!days.length)
+      throw new Error(
+        "No valid Timeline records were found. Check the device export and JSON format.",
+      );
+    try {
+      // Offline: the bundled atlas place list, never an online geocoder.
+      const named = nameStops(days, await loadPlaceIndex());
+      days = named.days;
+      if (named.renamed)
+        warnings.push(
+          `${named.renamed} unnamed stops were named after a town within ${PLACE_NAME_RADIUS_KM} km, using the bundled offline atlas. Edit any name in the stop list.`,
+        );
+    } catch {
+      // Without the place list, stops keep their neutral editable names.
+    }
+    const merged = project && $("#mergeImport").checked;
+    if (merged) {
+      const proposed = { ...project, days: mergeDays(project.days, days) };
+      proposed.startDate = proposed.days[0].date;
+      proposed.endDate = proposed.days.at(-1).date;
+      validateProject(proposed);
+      snapshot();
+      project = proposed;
+      changed();
+    } else {
+      if (
+        project &&
+        dirty &&
+        !(await confirmAction(
+          "Replace this edit?",
+          "The current journey has unsaved changes. Download a backup before replacing it if you need to keep them.",
+        ))
+      )
+        return;
+      setProject(preferred(createProject(days)));
+    }
+    feedback.className = warnings.length ? "warning" : "success";
+    feedback.replaceChildren();
+    const p = document.createElement("p");
+    p.textContent = `${merged ? "Merged" : "Imported"} ${files.length} file(s); ${project.days.length} days available. Duplicate records are removed.`;
+    feedback.append(p);
+    for (const warning of [...new Set(warnings)].slice(0, 12)) {
+      const p = document.createElement("p");
+      p.textContent =
+        typeof warning === "string" ? warning : JSON.stringify(warning);
+      feedback.append(p);
+    }
+    if (!warnings.length) {
+      setTimeout(() => $("#importDialog").close(), 850);
+    }
+    toast("Your dates and story stops are ready.");
+  } catch (e) {
+    feedback.className = "warning";
+    feedback.textContent = e.message;
+  } finally {
+    $("#timelineFiles").disabled = false;
+    $("#timelineFiles").value = "";
+  }
+}
+$("#timelineFiles").onchange = (e) => importFiles([...e.target.files]);
+const drop = $("#dropzone");
+for (const type of ["dragenter", "dragover"])
+  drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.add("dragover");
+  });
+for (const type of ["dragleave", "drop"])
+  drop.addEventListener(type, (e) => {
+    e.preventDefault();
+    drop.classList.remove("dragover");
+  });
+drop.addEventListener("drop", (e) => importFiles([...e.dataTransfer.files]));
+$("#backupBtn").onclick = backup;
+$("#backupFile").onchange = async (e) => {
+  try {
+    const f = e.target.files[0];
+    if (!f) return;
+    if (f.size > 50 * 1024 * 1024) throw new Error("Backup exceeds 50 MiB.");
+    const b = JSON.parse(await f.text());
+    if (
+      !b ||
+      b.format !== "roamframe-journey" ||
+      b.version !== 1 ||
+      Object.keys(b).sort().join(",") !== "format,project,version"
+    )
+      throw new Error("This is not a supported Roamframe journey backup.");
+    const restored = validateProject(b.project);
+    if (
+      project &&
+      dirty &&
+      !(await confirmAction(
+        "Restore this backup?",
+        "This replaces the current tab edit. Download a journey backup first if you want to keep it.",
+      ))
+    )
+      return;
+    setProject(restored);
+    $("#importDialog").close();
+    toast("Journey restored in this tab. No data was uploaded.");
+  } catch (e) {
+    error(e);
+  } finally {
+    e.target.value = "";
+  }
+};
+$("#demoBtn").onclick = async () => {
+  try {
+    const r = await fetch(new URL("demo.json", import.meta.url));
+    const result = parseTimeline(await r.json());
+    setProject(
+      preferred(createProject(result.days, "DEMO · The Alpine way")),
+      true,
+    );
+    project.days.forEach((d, i) => {
+      d.title =
+        ["Into the mountains", "The lake road", "One more scenic detour"][i] ||
+        "A new horizon";
+      d.caption =
+        [
+          "Slow roads. Fresh air. A little room to wander.",
+          "Coffee by the water, then the long way around.",
+          "Some places stay with you long after you leave.",
+        ][i] || "";
+    });
+    scheduleSessionSave();
+    render();
+    invalidateFilm(project);
+    paint();
+    toast("Fictional demo loaded. This is not data retrieved from Google.");
+  } catch (e) {
+    error(e);
+  }
+};
+$("#examplesBtn").onclick = () => modal("#exampleDialog");
+$("#exampleDialog").addEventListener("close", () => $("#exampleVideo").pause());
+$("#loadExampleDemo").onclick = async () => {
+  const button = $("#loadExampleDemo");
+  try {
+    if (
+      dirty &&
+      !(await confirmAction(
+        "Open the example journey?",
+        "The current edit has unsaved changes. Download its backup first if you want to keep it.",
+      ))
+    )
+      return;
+    button.disabled = true;
+    button.textContent = "Loading the road trip…";
+    const response = await fetch(
+      new URL("examples/bordeaux-valencia.json", import.meta.url),
+    );
+    if (!response.ok)
+      throw new Error("The example could not be loaded. Please try again.");
+    const backup = await response.json();
+    if (backup.format !== "roamframe-journey" || backup.version !== 1)
+      throw new Error("The example backup has an unsupported format.");
+    setProject(validateProject(backup.project), true);
+    $("#exampleDialog").close();
+    toast(
+      "Fictional Bordeaux–Valencia example loaded locally. No personal history was retrieved.",
+    );
+  } catch (e) {
+    error(e);
+  } finally {
+    button.disabled = false;
+    button.textContent = "Open editable example";
+  }
+};
+$("#clearSessionBtn").onclick = async () => {
+  if (
+    !(await confirmAction(
+      "Clear this browser session?",
+      "This removes the journey, undo history and generated film from this tab. Download a journey backup first if you want to keep your edits. Downloaded files are yours to keep or delete.",
+    ))
+  )
+    return;
+  exportController?.abort();
+  if (project) invalidateFilm(project);
+  disposeRoadMap(canvas);
+  for (const key of Object.keys(canvas.dataset)) delete canvas.dataset[key];
+  const detail = $("#zoomExample");
+  detail.getContext("2d").clearRect(0, 0, detail.width, detail.height);
+  $("#stopForm").reset();
+  stopEditing = null;
+  $("#importFeedback").replaceChildren();
+  project = null;
+  undo = [];
+  originalStops.clear();
+  playing = false;
+  seconds = 0;
+  dirty = false;
+  if (videoURL) URL.revokeObjectURL(videoURL);
+  videoURL = null;
+  videoCreditText = "";
+  videoCreditName = "roamframe-source-notes.txt";
+  $("#downloadVideo").removeAttribute("href");
+  $("#downloadVideo").hidden = true;
+  $("#creditsBtn").hidden = true;
+  saveTabSession();
+  try {
+    await clearShares();
+  } catch {}
+  render();
+  toast("This tab’s journey and temporary shared files were cleared.");
+};
+$("#exportBtn").onclick = async () => {
+  if (!project || exportController) return;
+  playing = false;
+  const p = structuredClone(project);
+  const controller = new AbortController();
+  exportController = controller;
+  $("#exportProgress").hidden = false;
+  $("#downloadVideo").hidden = true;
+  $("#creditsBtn").hidden = true;
+  $("#exportBtn").disabled = true;
+  $("#progress").value = 0;
+  $("#progressLabel").textContent =
+    "Preparing the film… Keep this tab in the foreground.";
+  try {
+    const result = await exportVideo(p, {
+      signal: controller.signal,
+      onProgress: (value) => {
+        const f = typeof value === "number" ? value : value.progress || 0;
+        $("#progress").value = f;
+        $("#progressLabel").textContent =
+          `${value.message || "Rendering"} ${Math.round(f * 100)}% · keep this tab visible`;
+      },
+    });
+    // Clearing the session may race with the last encoder/muxer promise.
+    // Never recreate a discarded private film after cancellation.
+    if (controller.signal.aborted)
+      throw new DOMException("Export cancelled", "AbortError");
+    if (!result.blob.size)
+      throw new Error("The recorder returned an empty video.");
+    if (videoURL) URL.revokeObjectURL(videoURL);
+    videoURL = URL.createObjectURL(result.blob);
+    const a = $("#downloadVideo");
+    a.href = videoURL;
+    a.download = `${slug(p.title)}.${result.extension}`;
+    a.textContent = `Download ${result.extension.toUpperCase()} film ↓`;
+    a.hidden = false;
+    videoCreditText =
+      exportCredits(p.settings.style) +
+      (hasRoadFills(p) ? `\n\n${ROAD_FILL_NOTES}` : "") +
+      `\n\n${PLACE_NAME_NOTES}`;
+    videoCreditName = `${slug(p.title)}-sources.txt`;
+    $("#creditsBtn").hidden = false;
+    toast("Your film is ready. Download it below the film settings.");
+  } catch (e) {
+    if (e.name === "AbortError") toast("Video export cancelled.");
+    else error(e);
+  } finally {
+    exportController = null;
+    $("#exportProgress").hidden = true;
+    render();
+  }
+};
+$("#cancelExport").onclick = () => exportController?.abort();
+$("#creditsBtn").onclick = () => {
+  if (videoCreditText)
+    download(
+      new Blob([videoCreditText + "\n"], { type: "text/plain;charset=utf-8" }),
+      videoCreditName,
+    );
+};
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+$("#installBtn").onclick = async () => {
+  if (installPrompt) {
+    await installPrompt.prompt();
+    installPrompt = null;
+  } else
+    toast(
+      "Android/Chrome: browser menu → Install app. iPhone/iPad: Safari Share → Add to Home Screen. File receiving is supported only by compatible Android/Chromium installations.",
+    );
+};
+window.addEventListener("pagehide", (event) => {
+  saveTabSession();
+  if (!event.persisted && videoURL) {
+    URL.revokeObjectURL(videoURL);
+    videoURL = null;
+  }
+});
+window.addEventListener("beforeunload", (e) => {
+  saveTabSession();
+  if (dirty || memoryOnly || exportController) {
+    e.preventDefault();
+    e.returnValue = "";
+  }
+});
+const codec = supportedVideo();
+$("#codecNote").textContent = codec
+  ? `${codec.extension.toUpperCase()} preferred · 9:16 / 1080 × 1920 Instagram Story preset. Map loading and encoding may take longer than the film. Keep this tab visible.`
+  : "Video export is unsupported here. Try a current Chrome, Edge, Firefox, or Safari with Canvas capture and MediaRecorder.";
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker
+    .register(new URL("sw.js", import.meta.url))
+    .catch(() => {});
+async function sharedFiles() {
+  try {
+    const items = await takeShares();
+    if (items.length) {
+      modal("#importDialog");
+      await importFiles(
+        items.map(
+          (v) => new File([v.blob], v.name, { type: "application/json" }),
+        ),
+      );
+    }
+  } catch (e) {
+    if (location.search.includes("shared")) error(e);
+  }
+}
+cleanupLegacy();
+render();
+try {
+  const draft = readSession();
+  if (draft) {
+    setProject(draft, true);
+    toast("Your journey is back in this tab. Download its backup to keep it.");
+  }
+} catch (e) {
+  try {
+    clearSession();
+  } catch {}
+  error(e);
+}
+await sharedFiles();
+try {
+  if (!sessionStorage.getItem("roamframe-welcome") && !project) {
+    modal("#welcomeDialog");
+    sessionStorage.setItem("roamframe-welcome", "seen");
+  }
+} catch {}

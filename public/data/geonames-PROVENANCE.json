@@ -1,0 +1,26 @@
+{
+  "format": "roamframe-geonames-places",
+  "version": 1,
+  "source": {
+    "project": "GeoNames",
+    "file": "cities1000.zip",
+    "url": "https://download.geonames.org/export/dump/cities1000.zip",
+    "sha256": "b0ebcae250ab8d7601cef60d6256a06b3b388124047f6521ae2e3c9ca52fcdb9",
+    "licence": "CC BY 4.0",
+    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "GeoNames, https://www.geonames.org/"
+  },
+  "built": "2026-12-16",
+  "output": {
+    "places": 162498,
+    "bytes": 5258759,
+    "sha256": "4a71f83af24aba8e6b88297aaa56fbede2a5e0ea93459e024f084c9b46f402ee",
+    "skippedFeatureCodes": [
+      "PPLCH",
+      "PPLH",
+      "PPLQ",
+      "PPLW",
+      "PPLX"
+    ]
+  }
+}
