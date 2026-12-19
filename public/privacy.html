@@ -9,8 +9,18 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./">roamframe<span class="brand-dot">.</span></a>
-      <a href="guide.html">Field guide ↗</a>
+      <a class="brand" href="./" aria-label="Roamframe editor"
+        ><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="8" />
+          <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
+          <circle cx="8.5" cy="23.5" r="2.2" />
+          <circle cx="23.5" cy="8.5" r="2.2" /></svg
+        ><span>roamframe</span></a
+      >
+      <nav aria-label="Main navigation">
+        <a href="./">Editor</a><a href="guide.html">Field guide</a
+        ><a href="privacy.html" aria-current="page">Privacy</a>
+      </nav>
     </header>
     <main class="document">
       <p class="eyebrow">YOUR TRAVELS STAY YOURS</p>
@@ -202,8 +212,7 @@
         </p>
       </section>
       <footer>
-        <a href="./">← Back to Roamframe</a
-        ><a href="guide.html">Import guide</a>
+        <a href="./">Back to the editor</a><a href="guide.html">Import guide</a>
       </footer>
     </main>
   </body>

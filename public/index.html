@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#204b3b" />
+    <meta name="theme-color" content="#285443" />
     <!-- OSRM-compatible router for the opt-in "Fill gaps along roads" action.
          Allow its origin in the Content-Security-Policy connect-src.
          Set content="off" to turn the action off for this installation. -->
@@ -22,26 +22,129 @@
     <script type="module" src="app.js"></script>
   </head>
   <body>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-upload" viewBox="0 0 24 24">
+        <path
+          d="M12 15V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"
+        />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path
+          d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"
+        />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path d="M9 14 4 9l5-5" />
+        <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path
+          d="M8 5.5v13a.6.6 0 0 0 .9.5l10.2-6.5a.6.6 0 0 0 0-1L8.9 5a.6.6 0 0 0-.9.5Z"
+          fill="currentColor"
+        />
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <rect x="7" y="5" width="3.5" height="14" rx="1" fill="currentColor" />
+        <rect
+          x="13.5"
+          y="5"
+          width="3.5"
+          height="14"
+          rx="1"
+          fill="currentColor"
+        />
+      </symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24">
+        <path d="M15 4h5v5M9 20H4v-5M20 4l-6.5 6.5M4 20l6.5-6.5" />
+      </symbol>
+      <symbol id="i-collapse" viewBox="0 0 24 24">
+        <path d="M14 10h5M14 10V5M10 14H5M10 14v5M14 10l6-6M10 14l-6 6" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5" />
+      </symbol>
+      <symbol id="i-external" viewBox="0 0 24 24">
+        <path
+          d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4"
+        />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path
+          d="M14.5 5.5l4 4M4 20l1-5L15.5 4.5a1.4 1.4 0 0 1 2 0l2 2a1.4 1.4 0 0 1 0 2L9 19l-5 1Z"
+        />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-film" viewBox="0 0 24 24">
+        <rect x="3.5" y="5" width="17" height="14" rx="2.5" />
+        <path
+          d="M3.5 9.5h17M3.5 14.5h17M8 5v4.5M16 5v4.5M8 14.5V19M16 14.5V19"
+        />
+      </symbol>
+      <symbol id="i-route" viewBox="0 0 24 24">
+        <circle cx="6" cy="18" r="2.2" />
+        <path d="M8.2 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.8" />
+        <path
+          d="M18 3.5c-1.7 0-3 1.3-3 2.9 0 2 3 5.1 3 5.1s3-3.1 3-5.1c0-1.6-1.3-2.9-3-2.9Z"
+        />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+        <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+      </symbol>
+      <symbol id="i-target" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="7" />
+        <circle cx="12" cy="12" r="2.4" />
+        <path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <path
+          d="M12 6.5C10 5 7.5 4.5 4 4.5v13c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2v-13c-3.5 0-6 .5-8 2Zm0 0v13"
+        />
+      </symbol>
+    </svg>
     <header class="topbar">
       <a class="brand" href="./" aria-label="Roamframe home"
-        ><span class="brand-mark">r<span>↗</span></span
-        >roamframe<span class="brand-dot">.</span></a
+        ><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="8" />
+          <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
+          <circle cx="8.5" cy="23.5" r="2.2" />
+          <circle cx="23.5" cy="8.5" r="2.2" /></svg
+        ><span>roamframe</span></a
       >
       <nav aria-label="Main navigation">
-        <span class="session-badge">Private browser session</span>
-        <a href="guide.html">Field guide ↗</a>
+        <span class="session-badge"
+          ><svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg
+          ><span>Private browser session</span></span
+        >
+        <a href="guide.html">Field guide</a>
+        <a href="privacy.html">Privacy</a>
       </nav>
     </header>
     <main>
       <div class="heading">
         <div>
-          <p class="eyebrow">YOUR MILES. YOUR MEMORIES.</p>
+          <p class="eyebrow">Your miles · your memories</p>
           <h1>A journey worth <em>replaying.</em></h1>
           <p class="subhead">
-            Turn the places you’ve been into an illustrated road movie.
+            Turn a Google Maps Timeline export into a short road-map film for
+            your Story. Everything happens in this browser tab.
           </p>
         </div>
-        <button id="importBtn" class="primary">+ Import Timeline</button>
+        <div class="heading-actions">
+          <button id="examplesBtn" class="soft">
+            <svg class="icon" aria-hidden="true"><use href="#i-play" /></svg
+            >Watch the example
+          </button>
+          <button id="importBtn" class="primary">
+            <svg class="icon" aria-hidden="true"><use href="#i-upload" /></svg
+            >Import Timeline
+          </button>
+        </div>
       </div>
       <section class="workspace" aria-label="Journey film editor">
         <div class="stage-column">
@@ -63,9 +166,13 @@
                 aria-label="Undo latest edit"
                 disabled
               >
-                ↶</button
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-undo" />
+                </svg></button
               ><button id="backupBtn" class="soft" disabled>
-                ↓ Download journey
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-download" /></svg
+                >Download journey
               </button>
             </div>
           </div>
@@ -77,33 +184,31 @@
               aria-label="Animated map film preview"
             ></canvas>
             <div id="emptyPreview" class="empty-preview">
-              <span class="pill">A LITTLE FILM. A BIG ADVENTURE.</span>
-              <h2>Your travels,<br />with a little more wonder.</h2>
+              <h2>Every route deserves<br />a little film.</h2>
               <p>
-                Import a Timeline JSON to find your route.<br />Or take the
-                scenic route with our demo.
+                Import your Timeline to draw your own route, or try a short demo
+                journey first.
               </p>
               <button id="demoBtn" class="primary">
-                Explore a demo journey <span>→</span></button
-              ><small>Illustration · no personal history loaded</small>
+                Explore a demo journey<svg class="icon" aria-hidden="true">
+                  <use href="#i-arrow" />
+                </svg>
+              </button>
             </div>
-            <button id="expandBtn" class="expand" aria-label="Expand preview">
-              ↗
+            <button
+              id="expandBtn"
+              class="expand"
+              aria-label="Expand preview"
+              title="Expand preview"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-expand" />
+              </svg>
             </button>
           </div>
           <div id="mapStatus" class="map-status" role="status" hidden>
             <span id="mapStatusText">Loading map…</span
             ><button id="retryMap" class="quiet" hidden>Retry map</button>
-          </div>
-          <div class="film-format">
-            <span>INSTAGRAM STORY</span
-            ><span id="formatDetails">9:16 · 1080 × 1920 · 30 fps default</span>
-          </div>
-          <div class="example-link">
-            <button id="examplesBtn" class="quiet">
-              Try Bordeaux → Valencia ↗
-            </button>
-            <span>Fictional road trip · three hotel nights</span>
           </div>
           <div class="playback">
             <button
@@ -112,7 +217,9 @@
               aria-label="Play preview"
               disabled
             >
-              ▶</button
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-play" />
+              </svg></button
             ><span id="currentTime">0:00</span
             ><input
               id="seek"
@@ -123,14 +230,18 @@
               value="0"
               aria-label="Seek film preview"
               disabled
-            /><span id="totalTime">0:30</span
-            ><span class="preview-label">FILM PREVIEW</span>
+            /><span id="totalTime">0:30</span>
           </div>
           <div class="route-info">
             <span id="dayCount">0 days</span
             ><span id="stopCount">0 story stops</span
             ><span id="distance">0 km · estimate</span
-            ><span class="route-note">Your journey, traced on the map.</span>
+            ><span class="film-format"
+              ><span>Instagram Story</span
+              ><span id="formatDetails"
+                >9:16 · 1080 × 1920 · 30 fps default</span
+              ></span
+            >
           </div>
           <section class="chapters">
             <div class="section-top">
@@ -145,7 +256,9 @@
             <div id="dayNav" class="day-nav" aria-label="Choose a day"></div>
             <div id="dayEditor" class="day-editor">
               <div class="blank-state">
-                <span>⌁</span>
+                <svg class="blank-icon" aria-hidden="true">
+                  <use href="#i-route" />
+                </svg>
                 <p>Good stories start somewhere.</p>
                 <small
                   >Your days and stops will appear here after import.</small
@@ -154,7 +267,7 @@
             </div>
           </section>
           <aside class="privacy-note">
-            <span>⌂</span>
+            <svg class="icon" aria-hidden="true"><use href="#i-lock" /></svg>
             <p>
               <strong>Your travels stay in this tab.</strong> Import, editing
               and video rendering happen in your browser, with no account or
@@ -165,7 +278,7 @@
         </div>
         <aside class="settings-panel">
           <div class="panel-heading">
-            <span class="eyebrow">MAKE IT YOURS</span>
+            <span class="eyebrow">Make it yours</span>
             <h2>The finishing touches</h2>
           </div>
           <div class="tabs" role="tablist" aria-label="Editor settings">
@@ -262,10 +375,7 @@
             class="settings-content"
             hidden
           >
-            <h3>A look of your own</h3>
-            <button id="reelPreset" class="soft full">
-              Story insert · 8s · 1080 × 1920 · silent
-            </button>
+            <h3>Map</h3>
             <label
               >Map style<select data-setting="style">
                 <option value="road-clean">
@@ -294,6 +404,10 @@
               including the overview. Fewer small roads and less close-up
               detail; your imported red GPS trace stays unchanged.
             </p>
+            <h3>Format</h3>
+            <button id="reelPreset" class="preset-button">
+              <span>Story insert</span><small>8 s · 1080 × 1920 · silent</small>
+            </button>
             <label
               >Frame<select data-setting="aspect">
                 <option value="landscape">Landscape · 16:9</option>
@@ -318,6 +432,7 @@
               days share the available time; the opening and closing zooms are
               brief.
             </p>
+            <h3>Close-ups</h3>
             <div class="zoom-control">
               <label for="stopZoom" class="zoom-label">
                 <span>Close-up zoom</span>
@@ -349,7 +464,9 @@
                 type="button"
                 aria-controls="preview"
               >
-                Preview at a stop ↗
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-target" /></svg
+                >Preview at a stop
               </button>
               <div id="zoomExampleWrap" class="zoom-example" hidden>
                 <canvas
@@ -362,6 +479,7 @@
                 <p id="zoomExampleCredit" class="zoom-credit"></p>
               </div>
             </div>
+            <h3>Output</h3>
             <div class="two-col">
               <label
                 >Resolution<select data-setting="resolution">
@@ -376,6 +494,7 @@
                 </select></label
               >
             </div>
+            <h3>Route &amp; labels</h3>
             <label
               >Driven trail color<input
                 type="color"
@@ -407,6 +526,7 @@
               ><input type="checkbox" data-setting="showOdometer" />Date &amp;
               distance counter</label
             >
+            <h3>Countries</h3>
             <label id="countryContextControl" class="switch-line">
               <input
                 type="checkbox"
@@ -475,6 +595,7 @@
               of the film length. Each stop can have its own timing in its
               editor.
             </p>
+            <h3>Camera, opening &amp; ending</h3>
             <label
               >Camera<select data-setting="camera">
                 <option value="smooth">Smooth glide</option>
@@ -516,6 +637,7 @@
                 maxlength="80"
                 placeholder="Automatic: departure → destination"
             /></label>
+            <h3>Credits &amp; defaults</h3>
             <label class="switch-line"
               ><input type="checkbox" data-setting="showCredits" checked />Map
               credits in the film</label
@@ -603,17 +725,11 @@
                 data-setting="paint"
                 value="#165c45"
             /></label>
-            <div class="small-card">
-              <strong>Made for your route</strong>
-              <p>
-                Your selected car and paint appear in the preview and the
-                exported film.
-              </p>
-            </div>
           </div>
           <div class="export-area">
             <button id="exportBtn" class="primary full" disabled>
-              Make my film <span>↗</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg
+              >Make my film
             </button>
             <p id="codecNote" class="hint">Checking video support…</p>
             <div id="exportProgress" hidden>
@@ -627,7 +743,9 @@
               ><button id="cancelExport" class="quiet">Cancel export</button>
             </div>
             <a id="downloadVideo" class="download-link" hidden
-              >↓ Download your film</a
+              ><svg class="icon" aria-hidden="true">
+                <use href="#i-download" /></svg
+              >Download your film</a
             >
             <button id="creditsBtn" class="quiet full" hidden>
               Download source acknowledgments (.txt)
@@ -637,14 +755,19 @@
       </section>
       <footer>
         <span class="brand-small"
-          >roamframe.
-          <span>A little further, a little more memorable.</span></span
+          ><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="1.5" y="1.5" width="29" height="29" rx="8" />
+            <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
+            <circle cx="8.5" cy="23.5" r="2.2" />
+            <circle cx="23.5" cy="8.5" r="2.2" /></svg
+          ><span>Roamframe · open source, runs in your browser</span></span
         >
         <div>
-          <button id="firstRunBtn" class="quiet">Getting started</button
-          ><a href="guide.html">Help</a
-          ><a href="privacy.html">Privacy & legal</a
-          ><button id="installBtn" class="quiet">Install app</button>
+          <button id="firstRunBtn" class="text-button">Getting started</button
+          ><a href="guide.html">Field guide</a
+          ><a href="privacy.html">Privacy &amp; legal</a
+          ><a href="https://github.com/drlocke/roamframe">Source code</a
+          ><button id="installBtn" class="text-button">Install app</button>
         </div>
       </footer>
     </main>
@@ -652,7 +775,7 @@
       <div class="dialog-top">
         <h2>Bring your journey along.</h2>
         <button data-close class="icon-button" aria-label="Close import">
-          ×
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
       </div>
       <p>
@@ -660,9 +783,12 @@
         choose its JSON here. No Google sign-in is needed; your journey is never
         uploaded to this server.
       </p>
-      <a href="guide.html" class="text-link">Show me how to export →</a
+      <a href="guide.html" class="text-link"
+        >Show me how to export<svg class="icon" aria-hidden="true">
+          <use href="#i-arrow" /></svg></a
       ><label id="dropzone" class="dropzone"
-        ><span>↥</span><strong>Choose Timeline JSON files</strong
+        ><svg class="drop-icon" aria-hidden="true"><use href="#i-upload" /></svg
+        ><strong>Choose Timeline JSON files</strong
         ><small>or drop them here · multiple monthly files welcome</small
         ><input
           id="timelineFiles"
@@ -688,17 +814,19 @@
           accept=".json,application/json"
       /></label>
     </dialog>
-    <dialog id="welcomeDialog">
+    <dialog id="welcomeDialog" aria-labelledby="welcomeTitle">
       <div class="dialog-top">
-        <span class="eyebrow">WELCOME TO ROAMFRAME</span
+        <span class="eyebrow">Welcome to Roamframe</span
         ><button data-close class="icon-button" aria-label="Close welcome">
-          ×
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
       </div>
-      <h2>A road movie,<br />already in your pocket.</h2>
+      <h2 id="welcomeTitle" tabindex="-1" autofocus>
+        A road movie,<br />already in your pocket.
+      </h2>
       <div class="welcome-steps">
         <p>
-          <b>01</b
+          <b aria-hidden="true">01</b
           ><span
             ><strong>Start privately.</strong> No sign-in or account. Your
             journey stays in this browser tab; download a backup to keep
@@ -706,7 +834,7 @@
           >
         </p>
         <p>
-          <b>02</b
+          <b aria-hidden="true">02</b
           ><span
             ><strong>Export on your phone.</strong> Google keeps Timeline on
             your device. A website cannot retrieve it or trigger an
@@ -714,7 +842,7 @@
           >
         </p>
         <p>
-          <b>03</b
+          <b aria-hidden="true">03</b
           ><span
             ><strong>Make it a story.</strong> Import the JSON, choose your
             days, edit the stops, and download your film.</span
@@ -726,8 +854,11 @@
         recorded travel history. Roamframe imports exported Timeline JSON only.
       </p>
       <div class="button-row">
-        <a class="primary button" href="guide.html">Open the field guide ↗</a
-        ><button data-close class="soft">Let’s explore</button>
+        <button data-close class="primary">Let’s explore</button
+        ><a class="soft button" href="guide.html"
+          ><svg class="icon" aria-hidden="true"><use href="#i-book" /></svg>Read
+          the field guide</a
+        >
       </div>
     </dialog>
     <dialog
@@ -738,7 +869,7 @@
       <div class="dialog-top">
         <h2 id="exampleTitle">From the Atlantic to the Mediterranean</h2>
         <button data-close class="icon-button" aria-label="Close example">
-          ×
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
       </div>
       <p>
@@ -768,16 +899,19 @@
       </p>
       <div class="button-row">
         <button id="loadExampleDemo" class="primary">
-          Open editable example
+          <svg class="icon" aria-hidden="true"><use href="#i-edit" /></svg>Open
+          editable example
         </button>
         <a
           class="soft button"
           href="examples/bordeaux-valencia.mp4?v=1.7.0"
           download
-          >Download MP4</a
+          ><svg class="icon" aria-hidden="true"><use href="#i-download" /></svg
+          >MP4</a
         >
-        <a class="quiet button" href="examples/bordeaux-valencia.json" download
-          >Download journey JSON</a
+        <a class="soft button" href="examples/bordeaux-valencia.json" download
+          ><svg class="icon" aria-hidden="true"><use href="#i-download" /></svg
+          >Journey JSON</a
         >
       </div>
     </dialog>
@@ -791,7 +925,7 @@
             class="icon-button"
             aria-label="Close stop editor"
           >
-            ×
+            <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
           </button>
         </div>
         <label>Stop name<input id="stopName" required maxlength="160" /></label

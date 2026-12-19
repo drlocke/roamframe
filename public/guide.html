@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#204b3b" />
+    <meta name="theme-color" content="#285443" />
     <title>The field guide — Roamframe</title>
     <link rel="icon" href="icons/icon.svg" />
     <link rel="stylesheet" href="app.css" />
@@ -11,9 +11,18 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./">roamframe<span class="brand-dot">.</span></a>
-      <nav>
-        <a href="./">Back to the editor ↗</a><a href="privacy.html">Privacy</a>
+      <a class="brand" href="./" aria-label="Roamframe editor"
+        ><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="8" />
+          <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
+          <circle cx="8.5" cy="23.5" r="2.2" />
+          <circle cx="23.5" cy="8.5" r="2.2" /></svg
+        ><span>roamframe</span></a
+      >
+      <nav aria-label="Main navigation">
+        <a href="./">Editor</a
+        ><a href="guide.html" aria-current="page">Field guide</a
+        ><a href="privacy.html">Privacy</a>
       </nav>
     </header>
     <main class="document">
@@ -96,7 +105,7 @@
                 href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DAndroid&amp;hl=en"
                 target="_blank"
                 rel="noopener"
-                >Google’s official Android instructions ↗</a
+                >Google’s official Android instructions</a
               >
             </p>
           </div>
@@ -106,7 +115,7 @@
               <div class="phone-menu">Location</div>
               <div class="phone-menu">Location services</div>
               <div class="phone-menu">Timeline</div>
-              <div class="phone-menu highlight">Export Timeline data ↗</div>
+              <div class="phone-menu highlight">Export Timeline data</div>
             </div>
             <p class="illustration-note">
               Illustration — menus may vary.<br />Original Roamframe menu
@@ -156,7 +165,7 @@
                 href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DiOS&amp;hl=en"
                 target="_blank"
                 rel="noopener"
-                >Google’s official iPhone / iPad instructions ↗</a
+                >Google’s official iPhone / iPad instructions</a
               >
             </p>
           </div>
@@ -165,7 +174,7 @@
               <div class="phone-title">Google Maps</div>
               <div class="phone-menu">Profile → Settings</div>
               <div class="phone-menu">Location &amp; Privacy</div>
-              <div class="phone-menu highlight">Export Timeline data ↗</div>
+              <div class="phone-menu highlight">Export Timeline data</div>
               <div class="phone-menu">Save to Files</div>
             </div>
             <p class="illustration-note">
@@ -219,7 +228,7 @@
             href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DDesktop&amp;hl=en"
             target="_blank"
             rel="noopener"
-            >Google’s desktop Timeline explanation ↗</a
+            >Google’s desktop Timeline explanation</a
           >
         </p>
       </section>
@@ -283,7 +292,7 @@
           Actual application screenshot captured during browser testing. The
           route shown is fictional demo data.
         </p>
-        <a href="./" class="primary button">Make your film →</a>
+        <a href="./" class="primary button">Open the editor</a>
       </section>
       <section class="doc-card">
         <h2>A quick clip for your Story.</h2>
@@ -320,7 +329,7 @@
             href="https://help.instagram.com/1038071743007909"
             target="_blank"
             rel="noopener"
-            >Instagram’s official Reel size and aspect-ratio guide ↗</a
+            >Instagram’s official Reel size and aspect-ratio guide</a
           >
         </p>
       </section>
@@ -428,32 +437,32 @@
             href="https://www.naturalearthdata.com/about/terms-of-use/"
             target="_blank"
             rel="noopener"
-            >Natural Earth public-domain terms ↗</a
+            >Natural Earth public-domain terms</a
           >
           ·
           <a
             href="https://nasa-gibs.github.io/gibs-api-docs/#data-use-guidance-and-acknowledgements"
             target="_blank"
             rel="noopener"
-            >NASA GIBS source guidance ↗</a
+            >NASA GIBS source guidance</a
           >
           ·
           <a
             href="https://www.usgs.gov/faqs/are-landsat-data-cloud-still-considered-be-within-public-domain"
             target="_blank"
             rel="noopener"
-            >USGS Landsat use ↗</a
+            >USGS Landsat use</a
           >
           ·
           <a
             href="https://cloudless.eox.at/documentation/faq"
             target="_blank"
             rel="noopener"
-            >EOX imagery terms ↗</a
+            >EOX imagery terms</a
           >
           ·
           <a href="https://openfreemap.org/" target="_blank" rel="noopener"
-            >OpenFreeMap attribution ↗</a
+            >OpenFreeMap attribution</a
           >
         </p>
       </section>
@@ -601,7 +610,7 @@
         Save as PDF in your browser’s print dialog.
       </p>
       <footer>
-        <a href="./">← Back to Roamframe</a
+        <a href="./">Back to the editor</a
         ><a href="privacy.html">Privacy &amp; legal</a>
       </footer>
     </main>

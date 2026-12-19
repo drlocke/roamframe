@@ -313,69 +313,181 @@ function paint() {
     vehicleInfo[project?.settings.vehicle || "bmw"].description;
   $("#currentTime").textContent = clock(seconds);
   $("#seek").value = seconds;
-  $("#playBtn").textContent = playing ? "Ⅱ" : "▶";
+  $("#playBtn").innerHTML = icon(playing ? "pause" : "play");
   $("#playBtn").setAttribute(
     "aria-label",
     playing ? "Pause preview" : "Play preview",
   );
 }
+/** An inline icon from the page's sprite. */
+function icon(name, cls = "icon") {
+  return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+}
+const dayFormat = (date, options) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
+    timeZone: "UTC",
+    ...options,
+  });
+/** The empty-state artwork: a quiet topographic map with a road trip on it —
+ * start, two stops, the car under way and the destination pin. Beside the
+ * welcome text on wide screens, centred under it on narrow ones. */
 function drawWelcome() {
   const c = canvas.getContext("2d"),
     w = canvas.width,
-    h = canvas.height;
-  c.fillStyle = "#e7ead7";
+    h = canvas.height,
+    narrow = matchMedia("(max-width: 720px)").matches,
+    // Art occupies the right side beside the text, or the full width.
+    x0 = narrow ? w * 0.08 : w * 0.5,
+    x1 = w * 0.94,
+    at = (u, v) => [x0 + (x1 - x0) * u, h * v];
+  c.save();
+  c.fillStyle = "#eef0e4";
   c.fillRect(0, 0, w, h);
-  c.fillStyle = "#cfdbc2";
+  // Sea in the lower right corner.
+  c.fillStyle = "#d3e2de";
   c.beginPath();
-  c.moveTo(0, h * 0.75);
-  for (let x = 0; x <= w; x += 10)
-    c.lineTo(x, h * 0.62 + Math.sin(x / 140) * h * 0.12);
+  c.moveTo(w, h * 0.5);
+  c.bezierCurveTo(w * 0.9, h * 0.58, w * 0.93, h * 0.78, w * 0.8, h * 0.86);
+  c.bezierCurveTo(w * 0.72, h * 0.92, w * 0.72, h, w * 0.68, h);
   c.lineTo(w, h);
-  c.lineTo(0, h);
+  c.closePath();
   c.fill();
-  for (let i = 0; i < 5; i++) {
-    const x = w * (0.5 + i * 0.13),
-      y = h * (0.25 + (i % 2) * 0.12);
-    c.fillStyle = i % 2 ? "#b3c4a2" : "#c2ceae";
+  c.strokeStyle = "#c4d6d1";
+  c.lineWidth = 1.5;
+  c.stroke();
+  // Contour lines: a few gentle hills.
+  c.strokeStyle = "#dfe3d1";
+  c.lineWidth = 1.2;
+  for (const [cx, cy, r] of [
+    [0.62, 0.3, 120],
+    [0.86, 0.12, 90],
+    [0.2, 0.82, 110],
+    [0.38, 0.18, 70],
+  ])
+    for (let k = 1; k <= 5; k++) {
+      c.beginPath();
+      c.ellipse(
+        w * cx,
+        h * cy,
+        r * k * 0.32,
+        r * k * 0.2,
+        -0.35,
+        0,
+        Math.PI * 2,
+      );
+      c.stroke();
+    }
+  // Minor roads.
+  c.strokeStyle = "#e6dcc3";
+  c.lineWidth = 3;
+  c.lineCap = "round";
+  for (const road of [
+    [
+      [0.0, 0.2],
+      [0.4, 0.34],
+      [0.7, 0.1],
+      [1.05, 0.06],
+    ],
+    [
+      [0.1, 1.05],
+      [0.3, 0.6],
+      [0.65, 0.66],
+      [0.9, 0.4],
+    ],
+  ]) {
     c.beginPath();
-    c.moveTo(x - 100, h * 0.75);
-    c.lineTo(x, y);
-    c.lineTo(x + 140, h * 0.75);
-    c.fill();
-    c.fillStyle = "#f5f4e5";
-    c.beginPath();
-    c.moveTo(x - 25, y + 45);
-    c.lineTo(x, y);
-    c.lineTo(x + 30, y + 47);
-    c.lineTo(x + 5, y + 34);
-    c.fill();
+    c.moveTo(...at(...road[0]));
+    c.bezierCurveTo(...at(...road[1]), ...at(...road[2]), ...at(...road[3]));
+    c.stroke();
   }
-  c.strokeStyle = "#f5f2df";
-  c.lineWidth = 35;
-  c.beginPath();
-  c.moveTo(w * 0.4, h);
-  c.bezierCurveTo(w * 0.5, h * 0.65, w * 0.9, h * 0.95, w * 0.85, h * 0.4);
-  c.stroke();
-  c.strokeStyle = "#b99064";
-  c.setLineDash([7, 10]);
-  c.lineWidth = 2;
-  c.stroke();
+  // The journey: one smooth route through two stops.
+  const segments = [
+    [
+      [0.06, 0.82],
+      [0.2, 0.84],
+      [0.22, 0.58],
+      [0.36, 0.56],
+    ],
+    [
+      [0.36, 0.56],
+      [0.5, 0.54],
+      [0.5, 0.36],
+      [0.64, 0.38],
+    ],
+    [
+      [0.64, 0.38],
+      [0.78, 0.4],
+      [0.76, 0.2],
+      [0.9, 0.2],
+    ],
+  ];
+  const points = [];
+  for (const [p0, p1, p2, p3] of segments)
+    for (let i = points.length ? 1 : 0; i <= 40; i++) {
+      const t = i / 40,
+        m = 1 - t,
+        u =
+          m ** 3 * p0[0] +
+          3 * m * m * t * p1[0] +
+          3 * m * t * t * p2[0] +
+          t ** 3 * p3[0],
+        v =
+          m ** 3 * p0[1] +
+          3 * m * m * t * p1[1] +
+          3 * m * t * t * p2[1] +
+          t ** 3 * p3[1];
+      points.push(at(u, v));
+    }
+  const car = Math.round(points.length * 0.58),
+    line = (from, to) => {
+      c.beginPath();
+      c.moveTo(...points[from]);
+      for (let i = from + 1; i <= to; i++) c.lineTo(...points[i]);
+      c.stroke();
+    };
+  c.lineJoin = "round";
+  c.strokeStyle = "#fbfaf3";
+  c.lineWidth = 11;
+  line(0, points.length - 1);
+  c.strokeStyle = "#a9b8a0";
+  c.lineWidth = 3;
+  c.setLineDash([2, 9]);
+  line(car, points.length - 1);
   c.setLineDash([]);
-  c.fillStyle = "#1e5942";
-  for (let i = 0; i < 9; i++) {
-    const x = w * (0.58 + (i % 4) * 0.11),
-      y = h * (0.62 + Math.floor(i / 4) * 0.16);
+  c.strokeStyle = "#d4483b";
+  c.lineWidth = 4.5;
+  line(0, car);
+  // Stops: start, two stays, destination pin.
+  const dot = ([x, y], fill) => {
+    c.fillStyle = "#fffef9";
     c.beginPath();
-    c.moveTo(x, y - 35);
-    c.lineTo(x - 14, y);
-    c.lineTo(x + 14, y);
+    c.arc(x, y, 7, 0, Math.PI * 2);
     c.fill();
-    c.fillRect(x - 2, y, 4, 11);
-  }
-  c.fillStyle = "#eccba0";
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(x, y, 4, 0, Math.PI * 2);
+    c.fill();
+  };
+  dot(points[0], "#d4483b");
+  dot(points[40], "#d4483b");
+  dot(points[80], "#285443");
+  const [px, py] = points.at(-1);
+  c.fillStyle = "#285443";
   c.beginPath();
-  c.arc(w * 0.85, h * 0.2, 28, 0, Math.PI * 2);
+  c.moveTo(px, py);
+  c.bezierCurveTo(px - 4, py - 10, px - 13, py - 15, px - 13, py - 25);
+  c.arc(px, py - 25, 13, Math.PI, 0);
+  c.bezierCurveTo(px + 13, py - 15, px + 4, py - 10, px, py);
   c.fill();
+  c.fillStyle = "#edbc98";
+  c.beginPath();
+  c.arc(px, py - 25, 5, 0, Math.PI * 2);
+  c.fill();
+  // The car, along the route.
+  const [cx, cy] = points[car],
+    [nx, ny] = points[car + 2];
+  drawVehicle(c, cx, cy, Math.atan2(ny - cy, nx - cx), "bmw", "#165c45", 0.62);
+  c.restore();
 }
 function render() {
   const has = !!project;
@@ -486,7 +598,7 @@ function render() {
     $("#dayNav").innerHTML = project.days
       .map(
         (d, i) =>
-          `<button class="day-chip ${i === dayIndex ? "active" : ""} ${!d.included || d.date < project.startDate || d.date > project.endDate ? "excluded" : ""}" data-day="${i}" aria-pressed="${i === dayIndex}">${esc(new Date(d.date + "T12:00:00Z").toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }))}</button>`,
+          `<button class="day-chip ${i === dayIndex ? "active" : ""} ${!d.included || d.date < project.startDate || d.date > project.endDate ? "excluded" : ""}" data-day="${i}" aria-pressed="${i === dayIndex}"><span>${esc(dayFormat(d.date, { weekday: "short" }))}</span>${esc(dayFormat(d.date, { day: "numeric", month: "short" }))}</button>`,
       )
       .join("");
     $$("[data-day]").forEach(
@@ -518,7 +630,7 @@ function render() {
     $("#inclusionSummary").textContent = "Import a journey to begin";
     $("#dayNav").replaceChildren();
     $("#dayEditor").innerHTML =
-      '<div class="blank-state"><span>⌁</span><p>Good stories start somewhere.</p><small>Your days and stops will appear here after import.</small></div>';
+      `<div class="blank-state">${icon("route", "blank-icon")}<p>Good stories start somewhere.</p><small>Your days and stops will appear here after import.</small></div>`;
     $("#mapStatus").hidden = true;
   }
   paint();
@@ -528,14 +640,14 @@ function renderDay() {
   if (!d) return;
   const outside = d.date < project.startDate || d.date > project.endDate;
   $("#dayEditor").innerHTML =
-    `<div class="day-heading"><div><strong>${esc(d.date)}</strong><p class="muted">${outside ? "Outside selected dates" : d.included ? "Included in your film" : "Excluded from your film"} · ${d.trace.length.toLocaleString()} route points</p></div><label class="switch-line"><input id="includeDay" type="checkbox" ${d.included ? "checked" : ""}>Include day</label></div><div class="day-fields"><label>Chapter title<input id="chapterTitle" value="${esc(d.title)}" maxlength="160"></label><label>Chapter caption<input id="chapterCaption" value="${esc(d.caption)}" maxlength="500"></label></div><ul class="stop-list">${d.stops
+    `<div class="day-heading"><div><strong>${esc(dayFormat(d.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</strong><p class="muted">${outside ? "Outside selected dates" : d.included ? "Included in your film" : "Excluded from your film"} · ${d.trace.length.toLocaleString("en-GB")} route points</p></div><label class="switch-line"><input id="includeDay" type="checkbox" ${d.included ? "checked" : ""}>Include day</label></div><div class="day-fields"><label>Chapter title<input id="chapterTitle" value="${esc(d.title)}" maxlength="160"></label><label>Chapter caption<input id="chapterCaption" value="${esc(d.caption)}" maxlength="500"></label></div><ul class="stop-list">${d.stops
       .map((s, i) => {
         const on = isStopIncluded(s, i, d.stops, project.settings);
-        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="Include ${esc(s.name)}"><span><strong>${esc(s.name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${Math.round(s.durationMinutes)} min · ${on ? "In film" : "Skipped"}</small></span></label>${s.include === null ? '<span class="badge">AUTO</span>' : '<span class="badge">OVERRIDE</span>'}<button data-stop-edit="${i}" class="quiet" aria-label="Edit ${esc(s.name)}">Edit ↗</button></li>`;
+        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="Include ${esc(s.name)}"><span><strong>${esc(s.name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${Math.round(s.durationMinutes)} min · ${on ? "In film" : "Skipped"}</small></span></label>${s.include === null ? '<span class="badge" title="Chosen by the major-stop rule">Auto</span>' : '<span class="badge custom" title="You chose this stop">Custom</span>'}<button data-stop-edit="${i}" class="icon-button" aria-label="Edit ${esc(s.name)}" title="Edit stop">${icon("edit")}</button></li>`;
       })
       .join(
         "",
-      )}</ul>${!d.stops.length ? '<p class="hint">No visits detected for this day. Your recorded trace still appears in the film.</p>' : ""}<div class="button-row"><button id="addStop" class="soft">+ Add a stop</button><button id="resetSelections" class="quiet">Reset stop selection</button></div>`;
+      )}</ul>${!d.stops.length ? '<p class="hint">No visits detected for this day. Your recorded trace still appears in the film.</p>' : ""}<div class="button-row"><button id="addStop" class="soft">${icon("plus")}Add a stop</button><button id="resetSelections" class="quiet">Reset stop selection</button></div>`;
   $("#includeDay").onchange = (e) => {
     snapshot();
     d.included = e.target.checked;
@@ -1026,15 +1138,21 @@ function tick(t) {
   requestAnimationFrame(tick);
 }
 requestAnimationFrame(tick);
-$("#expandBtn").onclick = () => {
-  const on = $("#previewWrap").classList.toggle("expanded");
-  $("#expandBtn").setAttribute(
-    "aria-label",
-    on ? "Close expanded preview" : "Expand preview",
-  );
-};
+// The welcome artwork changes layout between narrow and wide screens.
+matchMedia("(max-width: 720px)").addEventListener("change", () => {
+  if (!project) paint();
+});
+function setExpanded(on) {
+  $("#previewWrap").classList.toggle("expanded", on);
+  const label = on ? "Close expanded preview" : "Expand preview";
+  $("#expandBtn").setAttribute("aria-label", label);
+  $("#expandBtn").title = label;
+  $("#expandBtn").innerHTML = icon(on ? "collapse" : "expand");
+}
+$("#expandBtn").onclick = () =>
+  setExpanded(!$("#previewWrap").classList.contains("expanded"));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") $("#previewWrap").classList.remove("expanded");
+  if (e.key === "Escape") setExpanded(false);
 });
 $$("[data-tab]").forEach(
   (b) =>
