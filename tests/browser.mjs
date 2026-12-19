@@ -457,6 +457,7 @@ try {
   });
   await page.waitForTimeout(200);
   await mkdir("public/docs", { recursive: true });
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({
     path: "public/docs/editor-desktop.png",
     fullPage: true,
@@ -591,6 +592,7 @@ try {
   await page.getByRole("tab", { name: "Android", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   assert.ok(await page.locator("#ios").isVisible());
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({
     path: "public/docs/guide-desktop.png",
     fullPage: true,
@@ -656,6 +658,7 @@ try {
       (c) => c.getBoundingClientRect().width / c.getBoundingClientRect().height,
     );
   assert.ok(Math.abs(ratio - 9 / 16) < 0.02);
+  await phone.evaluate(() => scrollTo(0, 0));
   await phone.screenshot({
     path: "public/docs/editor-mobile.png",
     fullPage: true,

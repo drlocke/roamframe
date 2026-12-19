@@ -224,6 +224,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#toast").hidden);
   await page.locator("#tab-car").click();
   await mkdir("public/docs", { recursive: true });
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({
     path: satellite
       ? "public/docs/example-satellite-editor.png"
@@ -558,6 +559,7 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth + 1,
     ),
   );
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({
     path: satellite
       ? "public/docs/example-satellite-mobile.png"

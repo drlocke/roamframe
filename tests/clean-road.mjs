@@ -108,6 +108,7 @@ try {
             }, actualTime),
           ),
         );
+        await page.evaluate(() => scrollTo(0, 0));
         await page.screenshot({
           path: "artifacts/clean-road-failure.png",
           fullPage: true,
@@ -436,6 +437,7 @@ try {
   assert(mobile.bodyWidth <= mobile.width);
   assert(mobile.previewWidth <= mobile.width);
   assert(mobile.noCredit);
+  await page.evaluate(() => scrollTo(0, 0));
   await page.screenshot({
     path: "public/docs/clean-road-mobile.png",
     fullPage: true,
