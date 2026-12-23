@@ -22,6 +22,7 @@
     <link rel="stylesheet" href="media.css" />
     <link rel="stylesheet" href="transport.css" />
     <link rel="stylesheet" href="export.css" />
+    <link rel="stylesheet" href="import.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
@@ -902,29 +903,30 @@
       </div>
       <div id="importPick">
         <p>
-          Export Timeline manually from the phone that recorded your trip, then
-          choose its JSON here. No Google sign-in is needed; your journey is
-          never uploaded to this server.
+          Choose the Timeline JSON you exported from your phone, GPX tracks from
+          Komoot, Strava, Garmin or OsmAnd, or both together. No Google sign-in
+          is needed; your journey is never uploaded to this server.
         </p>
         <a href="guide.html" class="text-link"
-          >Show me how to export<svg class="icon" aria-hidden="true">
+          >Show me how to export Timeline<svg class="icon" aria-hidden="true">
             <use href="#i-arrow" /></svg></a
         ><label id="dropzone" class="dropzone"
           ><svg class="drop-icon" aria-hidden="true">
             <use href="#i-upload" /></svg
-          ><strong>Choose Timeline JSON files</strong
-          ><small>or drop them here · multiple monthly files welcome</small
+          ><strong>Choose Timeline JSON or GPX files</strong
+          ><small>or drop them here · several files at once are welcome</small
           ><input
             id="timelineFiles"
             type="file"
-            accept=".json,application/json"
+            accept=".json,.gpx,application/json,application/gpx+xml,application/octet-stream"
             multiple
         /></label>
         <div id="importFeedback" role="status"></div>
         <p class="hint">
           You choose the dates in the next step. Up to 50 MiB per import batch;
           very large histories may need to be split. Older Takeout ZIPs must be
-          extracted first. Processing stays in your browser.
+          extracted first; export FIT, TCX or KML recordings as GPX. Processing
+          stays in your browser.
         </p>
         <hr />
         <label class="backup-picker"
@@ -936,6 +938,8 @@
       </div>
       <div id="importDates" hidden>
         <p id="importFound"></p>
+        <p id="importPlanned" class="import-planned" hidden></p>
+        <section id="importTrips" class="trips" hidden></section>
         <div id="importCalendar" class="calendar"></div>
         <label id="mergeRow" class="switch-line"
           ><input type="checkbox" id="mergeImport" checked />Merge with the
@@ -966,6 +970,7 @@
         Only days with records can be chosen. Days outside the range stay in
         your journey, but not in the film.
       </p>
+      <section id="filmTrips" class="trips" hidden></section>
       <div id="filmCalendar" class="calendar"></div>
       <div class="dialog-actions">
         <p id="filmRange" role="status"></p>
@@ -1013,7 +1018,8 @@
       </div>
       <p class="hint">
         Google’s encrypted backup and Maps searches/directions are not readable
-        recorded travel history. Roamframe imports exported Timeline JSON only.
+        recorded travel history. Roamframe imports exported Timeline JSON and
+        GPX files.
       </p>
       <div class="button-row">
         <button data-close class="primary">Let’s explore</button

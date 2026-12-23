@@ -1,0 +1,165 @@
+/* Trips found in the records, offered above the day calendar. */
+.trips {
+  margin: 0 0 16px;
+}
+.trips-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+}
+.trips h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.trips-toggle {
+  min-height: 40px;
+  white-space: nowrap;
+}
+.trips ul {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* One row that runs to the edges of the dialog. A card cut off at the edge
+   shows that there are more; its outline needs the padding around the row. */
+.trips:not(.all) .trips-long ul {
+  margin: 0 calc(-1 * var(--dialog-pad));
+  padding: 4px var(--dialog-pad);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 var(--dialog-pad);
+  scrollbar-width: none;
+}
+.trips:not(.all) .trips-long ul::-webkit-scrollbar {
+  display: none;
+}
+.trips:not(.all) li {
+  flex: none;
+  scroll-snap-align: start;
+}
+.trips:not(.all) .trips-short {
+  display: none;
+}
+.trip-card {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  min-width: 168px;
+  padding: 10px 14px 11px;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+.trip-card strong {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.trip-place {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.trip-place:empty {
+  display: none;
+}
+.trips.naming .trip-place:empty {
+  display: block;
+}
+.trips.naming .trip-place:empty::before {
+  content: "\00a0";
+}
+.trip-size {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+@media (hover: hover) {
+  .trip-card:hover {
+    border-color: var(--green);
+  }
+}
+.trip-card[aria-pressed="true"] {
+  border-color: var(--green);
+  background: var(--sage);
+  box-shadow: 0 0 0 1px var(--green);
+}
+.trip-card[aria-pressed="true"] .trip-size {
+  color: var(--ink-soft);
+}
+/* All of them, in a box of their own: the calendar stays within reach. The
+   last visible row is cut off, so that it is clear that there are more. */
+.trips.all .trips-list {
+  max-height: min(44dvh, 306px);
+  margin: 0 -4px;
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.trips.all ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+}
+.trips-short h4 {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.trips-short .trip-card {
+  border-color: var(--line);
+}
+.trips-short .trip-card strong {
+  font-weight: 500;
+}
+.dropzone strong,
+.dropzone small {
+  text-wrap: balance;
+}
+/* Reading starts right away, so "No file chosen" would never be true for long:
+   only the button is left, in the middle. */
+.dropzone input {
+  max-width: 100%;
+  font-size: 0;
+}
+.dropzone input::file-selector-button {
+  margin: 0;
+  font-size: 13px;
+}
+/* The calendar comes to rest between the bars that stay at the edges. */
+#importCalendar,
+#filmCalendar {
+  scroll-margin: 62px 0 132px;
+}
+.import-planned {
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--sand);
+  color: var(--ink);
+}
+#rangeSummary,
+#filmRange {
+  text-wrap: balance;
+}
+@media (max-width: 400px) {
+  /* Weekday, day, month and year stay on one line. */
+  .calendar .range-ends button {
+    padding-inline: 10px;
+  }
+  .calendar .range-ends strong {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}

@@ -39,6 +39,16 @@ import {
   PLACE_NAME_RADIUS_KM,
 } from "./place-names.js";
 import { dayCalendar, describeTotals, formatSpan } from "./day-calendar.js";
+import { detectTrips, nameTrips, suggestedTrip, tripList } from "./trips.js";
+import {
+  clearCovered,
+  decodeText,
+  gpxNotes,
+  isXml,
+  mergeTracks,
+  parseGpx,
+} from "./gpx.js";
+import { number, t, tn } from "./i18n.js";
 import { drawVehicle } from "./vehicles.js";
 import { garage } from "./garage.js";
 import { mediaPanel } from "./media-panel.js";
@@ -1045,15 +1055,22 @@ $("#journeyTitle").onchange = (e) => {
 };
 // The film's dates use the same calendar as the import: only recorded days can
 // be chosen, and nothing changes before the choice is confirmed.
+const filmTrips = tripList($("#filmTrips"), {
+  onChoose: (trip) => {
+    filmCalendar.select(trip);
+    showCalendar($("#filmCalendar"));
+  },
+});
 const filmCalendar = dayCalendar($("#filmCalendar"), {
   onChange: (range, totals) => {
+    filmTrips.mark(range);
     const excluded = project.days.filter(
       (d) => !d.included && d.date >= range.start && d.date <= range.end,
     ).length;
     $("#filmRange").textContent =
       `${formatSpan(range.start, range.end)}: ${describeTotals(totals, project.settings.units)}` +
       (excluded
-        ? ` · ${excluded} ${excluded === 1 ? "day" : "days"} excluded in the editor`
+        ? ` · ${tn(excluded, "{n} day excluded in the editor", "{n} days excluded in the editor")}`
         : "");
   },
 });
@@ -1067,6 +1084,16 @@ for (const [key, active] of [
       range: { start: project.startDate, end: project.endDate, active },
     });
     modal("#datesDialog");
+    // One trip is the journey itself; several can be told apart here.
+    const trips = findTrips(project.days),
+      shown = project;
+    showTrips(
+      filmTrips,
+      trips.length > 1 ? trips : [],
+      project.settings.units,
+      () => shown === project && $("#datesDialog").open,
+    );
+    filmTrips.mark(filmCalendar.range);
   };
 $("#applyDates").onclick = () => {
   const { start, end } = filmCalendar.range;
@@ -1079,6 +1106,7 @@ $("#applyDates").onclick = () => {
 };
 $("#datesDialog").addEventListener("close", () => {
   filmCalendar.clear();
+  filmTrips.clear();
   $("#filmRange").textContent = "";
 });
 // Recording gaps: opt-in road routing. Only the two coordinates around each
@@ -1260,33 +1288,79 @@ let pendingImport = null,
   // Closing the dialog starts a new run, so late results of an old one are
   // dropped instead of reappearing.
   importRun = 0;
+const importTrips = tripList($("#importTrips"), {
+  onChoose: (trip) => {
+    calendar.select(trip);
+    showCalendar($("#importCalendar"));
+  },
+});
 const calendar = dayCalendar($("#importCalendar"), {
   onChange: (range, totals) => {
+    importTrips.mark(range);
     $("#importContinue").disabled = !totals.days;
     $("#importContinue").textContent = totals.days
-      ? `Continue with ${totals.days.toLocaleString("en-GB")} ${totals.days === 1 ? "day" : "days"}`
-      : "Continue";
+      ? tn(totals.days, "Continue with {n} day", "Continue with {n} days")
+      : t("Continue");
     $("#rangeSummary").className = "";
     $("#rangeSummary").textContent = totals.days
       ? `${formatSpan(range.start, range.end)}: ${describeTotals(totals, importUnits())}`
-      : "Choose the first and last day of your trip.";
+      : t("Choose the first and last day of your trip.");
   },
 });
 const importUnits = () =>
   project?.settings.units ?? readPreferences()?.units ?? defaults.units;
+/** The trips worth offering for these days. A problem in finding them must
+ * never stand in the way of choosing the dates by hand. */
+function findTrips(days) {
+  try {
+    const trips = detectTrips(days);
+    return trips.length === 1 &&
+      trips[0].start === days[0].date &&
+      trips[0].end === days.at(-1).date
+      ? []
+      : trips;
+  } catch {
+    return [];
+  }
+}
+/** Show `trips` in `list`, and their names once the bundled list of towns is
+ * there. `current` tells whether the dialog still shows the same days. */
+async function showTrips(list, trips, units, current) {
+  if (!trips.length) return list.clear();
+  list.setTrips(trips, { units, naming: true });
+  try {
+    const named = nameTrips(trips, await loadPlaceIndex());
+    if (current()) list.setTrips(named, { units });
+  } catch {
+    // Without the place list, the dates and distances say enough.
+    if (current()) list.setTrips(trips, { units });
+  }
+}
+/** Bring a calendar into view after a trip was chosen above it. */
+function showCalendar(element) {
+  element.scrollIntoView({
+    block: "nearest",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth",
+  });
+}
 function showImportStep(dates) {
   $("#importPick").hidden = dates;
   $("#importDates").hidden = !dates;
   $("#importTitle").textContent = dates
-    ? "Choose your dates."
-    : "Bring your journey along.";
+    ? t("Choose your dates.")
+    : t("Bring your journey along.");
   $("#importDialog").scrollTop = 0;
 }
 function resetImport() {
   importRun++;
   pendingImport = null;
   calendar.clear();
+  importTrips.clear();
   $("#importFound").textContent = "";
+  $("#importPlanned").textContent = "";
+  $("#importPlanned").hidden = true;
   $("#rangeSummary").textContent = "";
   $("#importNotes ul").replaceChildren();
   $("#importNotes").open = false;
@@ -1306,31 +1380,94 @@ async function importFiles(files) {
   const run = ++importRun,
     feedback = $("#importFeedback");
   feedback.className = "";
-  feedback.textContent = "Reading your Timeline…";
+  feedback.textContent = t("Reading your files…");
   $("#timelineFiles").disabled = true;
+  // Trips and unnamed stops are named from it; loading it now saves the wait.
+  loadPlaceIndex().catch(() => {});
+  let reading = "";
   try {
     if (files.reduce((s, f) => s + f.size, 0) > 50 * 1024 * 1024)
-      throw new Error("The import batch exceeds 50 MiB. Select fewer files.");
+      throw new Error(
+        t("The import batch exceeds 50 MiB. Select fewer files."),
+      );
     let days = [],
-      warnings = [];
+      tracks = [];
+    const warnings = [],
+      recordings = [],
+      plans = [],
+      planned = [];
     for (const f of files) {
-      if (!/\.json$/i.test(f.name))
-        throw new Error("Choose JSON files. Extract Takeout ZIPs first.");
-      const parsed = parseTimeline(await f.text());
-      days = mergeDays(days, parsed.days);
-      warnings.push(...parsed.warnings);
+      reading = f.name;
+      const type = f.name.match(/\.(\w+)$/)?.[1].toLowerCase();
+      if (type === "zip")
+        throw new Error(
+          t("Extract the ZIP first, then choose the JSON or GPX files in it."),
+        );
+      if (["fit", "tcx", "kml", "kmz"].includes(type))
+        throw new Error(
+          t(
+            "{format} files cannot be read. Choose Google Timeline JSON or GPX; Garmin Connect, Strava, Komoot and OsmAnd can export the same recording as GPX.",
+            { format: type.toUpperCase() },
+          ),
+        );
+      const text = decodeText(await f.arrayBuffer());
+      if (isXml(text)) {
+        const parsed = parseGpx(text);
+        // Planned routes have no days of their own. They take free ones once
+        // all recorded days are known.
+        if (parsed.stats.planned) plans.push(text);
+        else {
+          // Two devices may have recorded the same way: the first one counts.
+          tracks = mergeTracks(parsed.days, tracks);
+          recordings.push(parsed.stats);
+        }
+      } else if (type && type !== "json")
+        throw new Error(
+          t("Choose Google Timeline JSON or GPX files. “{name}” is neither.", {
+            name: f.name,
+          }),
+        );
+      else {
+        const parsed = parseTimeline(text);
+        days = mergeDays(days, parsed.days);
+        warnings.push(...parsed.warnings);
+      }
       await new Promise((r) => setTimeout(r, 0));
       if (run !== importRun) return;
     }
+    reading = "";
+    if (tracks.length) days = mergeTracks(days, tracks);
+    for (const text of plans) {
+      const taken = new Set(
+          [...days, ...(project?.days ?? [])].map((d) => d.date),
+        ),
+        parsed = parseGpx(text, { taken });
+      days = mergeDays(days, parsed.days);
+      planned.push(parsed.stats.planned);
+      recordings.push(parsed.stats);
+    }
+    if (recordings.length) warnings.push(...gpxNotes(recordings));
     if (!days.length)
       throw new Error(
-        "No valid Timeline records were found. Check the device export and JSON format.",
+        t(
+          "No recorded days were found. Check that the files are Timeline exports or GPX tracks.",
+        ),
       );
-    chooseDates(days, [...new Set(warnings)], files.length);
+    chooseDates({
+      days,
+      tracks,
+      planned,
+      warnings: [...new Set(warnings)],
+      fileCount: files.length,
+    });
   } catch (e) {
     if (run !== importRun) return;
     feedback.className = "warning";
-    feedback.textContent = e.message;
+    // Among several files, say which one it was.
+    feedback.textContent =
+      files.length > 1 && reading && !e.message.includes(reading)
+        ? t("{name}: {problem}", { name: reading, problem: e.message })
+        : e.message;
   } finally {
     if (run === importRun) {
       $("#timelineFiles").disabled = false;
@@ -1338,15 +1475,45 @@ async function importFiles(files) {
     }
   }
 }
-function chooseDates(days, warnings, fileCount) {
-  pendingImport = days;
+function chooseDates({ days, tracks, planned, warnings, fileCount }) {
+  const run = importRun,
+    trips = findTrips(days),
+    dates = formatSpan(days[0].date, days.at(-1).date);
+  pendingImport = { days, tracks };
   $("#importFeedback").replaceChildren();
-  $("#importFound").textContent =
-    `${fileCount === 1 ? "Your file has" : `Your ${fileCount} files have`} records on ${days.length.toLocaleString("en-GB")} ${days.length === 1 ? "day" : "days"}, ${formatSpan(days[0].date, days.at(-1).date)}. Only these days can be chosen.`;
+  $("#importFound").textContent = [
+    fileCount === 1
+      ? tn(
+          days.length,
+          "Your file has records on {n} day, {dates}.",
+          "Your file has records on {n} days, {dates}.",
+          { dates },
+        )
+      : tn(
+          days.length,
+          "Your {files} files have records on {n} day, {dates}.",
+          "Your {files} files have records on {n} days, {dates}.",
+          { files: number(fileCount), dates },
+        ),
+    trips.length
+      ? t("Choose a trip, or the first and last day yourself.")
+      : t("Only these days can be chosen."),
+  ].join(" ");
+  $("#importPlanned").hidden = !planned.length;
+  if (planned.length)
+    $("#importPlanned").textContent = tn(
+      planned.length,
+      "This planned route has no recording times. It was placed on {date} with evenly spaced times.",
+      "{n} planned routes have no recording times. Each was placed on a day of its own, from {date}, with evenly spaced times.",
+      { date: formatSpan(planned[0], planned[0]) },
+    );
   $("#mergeRow").hidden = !project;
   $("#importNotes").hidden = !warnings.length;
-  $("#importNotes summary").textContent =
-    `${warnings.length} import ${warnings.length === 1 ? "note" : "notes"}`;
+  $("#importNotes summary").textContent = tn(
+    warnings.length,
+    "{n} import note",
+    "{n} import notes",
+  );
   $("#importNotes ul").replaceChildren(
     ...warnings.map((warning) => {
       const item = document.createElement("li");
@@ -1354,8 +1521,14 @@ function chooseDates(days, warnings, fileCount) {
       return item;
     }),
   );
-  calendar.setDays(days, { units: importUnits() });
   showImportStep(true);
+  showTrips(importTrips, trips, importUnits(), () => run === importRun);
+  // The latest trip is what most people come for; it is only a selection.
+  const { start, end } = suggestedTrip(trips, days) ?? {};
+  calendar.setDays(days, {
+    units: importUnits(),
+    ...(start && { range: { start, end } }),
+  });
   $("#importTitle").focus();
 }
 $("#importContinue").onclick = async () => {
@@ -1365,9 +1538,11 @@ $("#importContinue").onclick = async () => {
     label = button.textContent;
   if (!pendingImport || !start) return;
   button.disabled = true;
-  button.textContent = "Preparing your days…";
+  button.textContent = t("Preparing your days…");
   try {
-    let days = pendingImport.filter((d) => d.date >= start && d.date <= end),
+    const chosen = (d) => d.date >= start && d.date <= end,
+      { tracks } = pendingImport;
+    let days = pendingImport.days.filter(chosen),
       renamed = 0;
     try {
       // Offline: the bundled atlas place list, never an online geocoder.
@@ -1382,7 +1557,11 @@ $("#importContinue").onclick = async () => {
     if (merged) {
       const proposed = {
         ...project,
-        days: mergeDays(project.days, days),
+        // A track replaces what Timeline recorded of the same walk.
+        days: mergeDays(
+          clearCovered(project.days, tracks.filter(chosen)),
+          days,
+        ),
         // Keep the film's own dates and extend them to the added days.
         startDate:
           project.startDate && project.startDate < days[0].date
@@ -1402,8 +1581,10 @@ $("#importContinue").onclick = async () => {
         project &&
         dirty &&
         !(await confirmAction(
-          "Replace this edit?",
-          "The current journey has unsaved changes. Download a backup before replacing it if you need to keep them.",
+          t("Replace this edit?"),
+          t(
+            "The current journey has unsaved changes. Download a backup before replacing it if you need to keep them.",
+          ),
         ))
       )
         return;
@@ -1413,12 +1594,24 @@ $("#importContinue").onclick = async () => {
     // On narrow screens the journey starts below the introduction.
     if (matchMedia("(max-width: 980px)").matches)
       $(".project-bar").scrollIntoView();
-    toast(
-      `${days.length.toLocaleString("en-GB")} ${days.length === 1 ? "day is" : "days are"} ${merged ? "merged into your journey" : "ready to edit"}.` +
-        (renamed
-          ? ` ${renamed} unnamed ${renamed === 1 ? "stop was" : "stops were"} named after a town within ${PLACE_NAME_RADIUS_KM} km; edit any name in the stop list.`
-          : ""),
-    );
+    const ready = merged
+        ? tn(
+            days.length,
+            "{n} day is merged into your journey.",
+            "{n} days are merged into your journey.",
+          )
+        : tn(
+            days.length,
+            "{n} day is ready to edit.",
+            "{n} days are ready to edit.",
+          ),
+      names = tn(
+        renamed,
+        "{n} unnamed stop was named after a town within {km} km; edit any name in the stop list.",
+        "{n} unnamed stops were named after a town within {km} km; edit any name in the stop list.",
+        { km: number(PLACE_NAME_RADIUS_KM) },
+      );
+    toast(renamed ? `${ready} ${names}` : ready);
   } catch (e) {
     $("#rangeSummary").className = "warning";
     $("#rangeSummary").textContent = e.message;
@@ -1677,9 +1870,7 @@ async function sharedFiles() {
     if (items.length) {
       modal("#importDialog");
       await importFiles(
-        items.map(
-          (v) => new File([v.blob], v.name, { type: "application/json" }),
-        ),
+        items.map((v) => new File([v.blob], v.name, { type: v.blob.type })),
       );
     }
   } catch (e) {

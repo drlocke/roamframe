@@ -5,6 +5,7 @@
  * from the parsed days; nothing here changes them.
  */
 import { activityIndex, haversineKm, withoutSpikes } from "./journey.js";
+import { locale, number, t, tn } from "./i18n.js";
 
 /** Up to this many recorded days, the whole file is selected to begin with.
  * A longer history starts without a selection, so that years of records are
@@ -121,8 +122,15 @@ export function monthDates(month) {
   return { lead: (new Date(toMs(first)).getUTCDay() + 6) % 7, dates };
 }
 
-const format = (options) =>
-  new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", ...options });
+/** One formatter per interface language, made when it is first needed. */
+const format = (options) => {
+  const made = {};
+  return () =>
+    (made[locale()] ??= new Intl.DateTimeFormat(locale(), {
+      timeZone: "UTC",
+      ...options,
+    }));
+};
 const longDay = format({
     weekday: "long",
     day: "numeric",
@@ -139,40 +147,49 @@ const longDay = format({
   span = format({ day: "numeric", month: "short", year: "numeric" });
 export const formatSpan = (start, end) =>
   start === end
-    ? span.format(toMs(start))
-    : span.formatRange(toMs(start), toMs(end));
-const count = (n, one, many = `${one}s`) =>
-  `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
-const MODE_WORDS = {
-  drive: "driving",
-  walk: "walking",
-  cycle: "cycling",
-  rail: "train",
-  boat: "boat",
-  flight: "flight",
-};
+    ? span().format(toMs(start))
+    : span().formatRange(toMs(start), toMs(end));
+const modeWord = (mode) =>
+  ({
+    drive: t("driving"),
+    walk: t("walking"),
+    cycle: t("cycling"),
+    rail: t("train"),
+    boat: t("boat"),
+    flight: t("flight"),
+    bus: t("bus"),
+    motorcycle: t("motorcycle"),
+    tram: t("tram"),
+  })[mode] ?? mode;
 export function formatDistance(km, units = "km") {
   const value = units === "mi" ? km * 0.621371 : km;
   return value < 1
-    ? `under 1 ${units}`
-    : `about ${Math.round(value).toLocaleString("en-GB")} ${units}`;
+    ? t("under 1 {units}", { units })
+    : t("about {distance} {units}", {
+        distance: number(Math.round(value)),
+        units,
+      });
 }
 export function describeDay(summary, units) {
   return [
     formatDistance(summary.km, units),
-    count(summary.visits, "visit"),
-    summary.modes.map((mode) => MODE_WORDS[mode] ?? mode).join(", "),
+    tn(summary.visits, "{n} visit", "{n} visits"),
+    summary.modes.map(modeWord).join(", "),
   ]
     .filter(Boolean)
     .join(" · ");
 }
 export function describeTotals(totals, units) {
   return [
-    count(totals.days, "day"),
+    tn(totals.days, "{n} day", "{n} days"),
     formatDistance(totals.km, units),
-    count(totals.visits, "visit"),
+    tn(totals.visits, "{n} visit", "{n} visits"),
     totals.emptyDays
-      ? `${count(totals.emptyDays, "day")} without records skipped`
+      ? tn(
+          totals.emptyDays,
+          "{n} day without records skipped",
+          "{n} days without records skipped",
+        )
       : "",
   ]
     .filter(Boolean)
@@ -204,8 +221,8 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
   function showDetail(date) {
     const summary = byDate.get(date);
     detail.textContent = summary
-      ? `${shortDay.format(toMs(date))}: ${describeDay(summary, units)}`
-      : "Tap a day to see what was recorded.";
+      ? `${shortDay().format(toMs(date))}: ${describeDay(summary, units)}`
+      : t("Tap a day to see what was recorded.");
   }
   function paintRange() {
     for (const button of cells()) {
@@ -225,8 +242,8 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
         range.active === button.dataset.rangeEnd,
       );
       button.querySelector("strong").textContent = date
-        ? shortDay.format(toMs(date))
-        : "Choose a day";
+        ? shortDay().format(toMs(date))
+        : t("Choose a day");
     }
   }
   /** One day per month is in the tab order; arrow keys reach the others. */
@@ -255,7 +272,7 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
         if (summary) button.style.setProperty("--level", summary.level);
         button.setAttribute(
           "aria-label",
-          `${longDay.format(toMs(date))}, ${summary ? describeDay(summary, units) : "no records"}`,
+          `${longDay().format(toMs(date))}, ${summary ? describeDay(summary, units) : t("no records")}`,
         );
         return button;
       }),
@@ -351,7 +368,7 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
         ...months.map(({ month, days }) => {
           const option = document.createElement("option");
           option.value = month;
-          option.textContent = `${monthName.format(toMs(`${month}-01`))} · ${count(days, "day")}`;
+          option.textContent = `${monthName().format(toMs(`${month}-01`))} · ${tn(days, "{n} day", "{n} days")}`;
           return option;
         }),
       );
@@ -370,6 +387,13 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
       // A long history opens at its latest month: recent trips come first.
       showMonth(range[range.active]?.slice(0, 7) || months.at(-1).month);
       showDetail(null);
+      setRange(range);
+    },
+    /** Choose a range from outside, and show where it begins. */
+    select(next) {
+      const { start, end } = snapRange(summaries, next);
+      range = { start, end, active: "start" };
+      showMonth(start.slice(0, 7));
       setRange(range);
     },
     /** Forget the days, including every date in the markup. */
