@@ -10,7 +10,7 @@
  * filled gaps show ROAD_FILL_CREDIT with the closing recap.
  */
 import { filmDays } from "./model.js";
-import { haversineKm, roadGaps } from "./journey.js";
+import { haversineKm, localTime, roadGaps } from "./journey.js";
 
 /** Default router. Operators may set another OSRM-compatible base URL in the
  * `roamframe-routing` meta tag of index.html; its origin must also be allowed
@@ -34,23 +34,10 @@ export const hasRoadFills = (project) =>
     day.trace.some((point) => point.source === "road"),
   );
 
-/** Gaps a road route could bridge on the film's included days. */
+/** Gaps a road route could bridge on the film's included days: by car, bus or
+ * motorcycle, whether recorded or chosen in the editor. */
 export function fillableGaps(project) {
   return roadGaps(filmDays(project));
-}
-
-function offsetMinutes(time) {
-  const match = /([+-])(\d{2}):(\d{2})$/.exec(time);
-  return match ? (match[1] === "+" ? 1 : -1) * (+match[2] * 60 + +match[3]) : 0;
-}
-/** ISO time in the local offset of `reference`, as the importer writes it. */
-function localTime(ms, reference) {
-  const offset = offsetMinutes(reference),
-    local = new Date(ms + offset * 60000).toISOString().slice(0, 23),
-    a = Math.abs(offset);
-  return offset === 0 && reference.endsWith("Z")
-    ? `${local}Z`
-    : `${local}${offset < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
 }
 
 /** Douglas–Peucker in local metres; keeps the first and last vertex. */

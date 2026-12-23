@@ -87,14 +87,14 @@ test("Only driving gaps are offered for road routing", () => {
   const drive = [
       { start: at(0, 0, 0).time, end: at(27, 0, 0).time, mode: "drive" },
     ],
-    walk = [{ start: at(0, 0, 0).time, end: at(27, 0, 0).time, mode: "walk" }];
+    rail = [{ start: at(0, 0, 0).time, end: at(27, 0, 0).time, mode: "rail" }];
   assert.equal(roadGaps([day(drive)]).length, 1);
-  assert.equal(roadGaps([day(walk)]).length, 0);
+  assert.equal(roadGaps([day(rail)]).length, 0);
   // Unlabelled travel at road speed counts as driving.
   assert.equal(roadGaps([day([])]).length, 1);
   assert.equal(
-    activityIndex([day(walk)]).modeAt(Date.parse(at(10, 0, 0).time)),
-    "walk",
+    activityIndex([day(rail)]).modeAt(Date.parse(at(10, 0, 0).time)),
+    "rail",
   );
 });
 
