@@ -24,9 +24,10 @@ import {
   customLabelOpacity,
   labelsOverlap,
 } from "./label-layout.js";
-import { getTripStats, odometerText } from "./trip-stats.js";
+import { getTripStats } from "./trip-stats.js";
 import { isNeutralStopName } from "./model.js";
 import { drawOverview, overviewContent } from "./overview-card.js";
+import { drawChapter } from "./film-titles.js";
 import { endingLayout } from "./trip-stats.js";
 import { CountryContext } from "./country-context.js";
 import { atlasPlaceFilter } from "./atlas-style.js";
@@ -68,31 +69,11 @@ const views = new WeakMap(),
   statsCache = new WeakMap(),
   countryContexts = new WeakMap();
 export { MAP_CREDITS };
-function rect(c, x, y, w, h, r, fill) {
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fillStyle = fill;
-  c.fill();
-}
 function label(c, text, x, y, size, color = "#244439", weight = "600", max) {
   c.font = `${weight} ${size}px Arial,sans-serif`;
   c.fillStyle = color;
   c.textAlign = "left";
   c.fillText(String(text), x, y, max);
-}
-function lines(c, text, max, size, limit = 2) {
-  c.font = `600 ${size}px Arial,sans-serif`;
-  let row = "",
-    out = [];
-  for (const word of String(text || "").split(/\s+/)) {
-    const next = row ? row + " " + word : word;
-    if (row && c.measureText(next).width > max) {
-      out.push(row);
-      row = word;
-    } else row = next;
-  }
-  if (row) out.push(row);
-  return out.slice(0, limit);
 }
 function getGeometry(day) {
   let g = geometry.get(day.coordinates);
@@ -358,8 +339,7 @@ export function composeRoadFrame(
     u = Math.min(w, h),
     s = plan.project.settings,
     night = s.style === "night" || isSatelliteStyle(s.style),
-    ink = night ? "#f6f4eb" : "#244439",
-    paper = night ? "rgba(22,40,40,.93)" : "rgba(255,254,249,.94)";
+    ink = night ? "#f6f4eb" : "#244439";
   c.clearRect(0, 0, w, h);
   if (mapTransform)
     c.drawImage(
@@ -559,77 +539,10 @@ export function composeRoadFrame(
   // Keep the film clean. Editorial text is opt-in; operational metadata stays
   // in the editor. Public-domain atlas/imagery has no in-film source text.
   // Other sources retain the attribution required by their own licences.
-  const inset = storyInsets(w, h),
-    cardWidth = w - inset.x * 2;
-  const day = state.day;
-  if (state.phase === "empty") {
+  const inset = storyInsets(w, h);
+  if (state.phase === "empty")
     label(c, "Include a day to preview.", inset.x, inset.top, u * 0.03, ink);
-  } else if (s.showCaptions && day && state.phase !== "outro") {
-    const title = state.phase === "intro" ? plan.project.title : day.title;
-    const text = lines(c, title, cardWidth - u * 0.055, u * 0.032, 2);
-    rect(
-      c,
-      inset.x,
-      inset.top,
-      cardWidth,
-      u * (0.04 + text.length * 0.041),
-      u * 0.014,
-      paper,
-    );
-    text.forEach((row, i) =>
-      label(
-        c,
-        row,
-        inset.x + u * 0.025,
-        inset.top + u * (0.045 + i * 0.041),
-        u * 0.032,
-        ink,
-        "600",
-        cardWidth - u * 0.05,
-      ),
-    );
-    if (day.caption) {
-      const caption = lines(c, day.caption, cardWidth - u * 0.05, u * 0.025, 2);
-      rect(
-        c,
-        inset.x,
-        inset.caption,
-        cardWidth,
-        u * (0.025 + caption.length * 0.034),
-        u * 0.012,
-        paper,
-      );
-      caption.forEach((row, i) =>
-        label(
-          c,
-          row,
-          inset.x + u * 0.025,
-          inset.caption + u * (0.033 + i * 0.034),
-          u * 0.025,
-          ink,
-          "500",
-          cardWidth - u * 0.05,
-        ),
-      );
-    }
-  }
-  if (s.showOdometer && day && state.phase !== "empty") {
-    const reading = odometerText(plan, state),
-      opacity = 1 - (state.statsOpacity ?? 0);
-    if (reading && opacity > 0) {
-      const size = u * 0.024;
-      c.save();
-      c.globalAlpha = opacity;
-      c.font = `600 ${size}px Arial,sans-serif`;
-      const width = c.measureText(reading).width + u * 0.05,
-        top = inset.caption + u * 0.12;
-      rect(c, (w - width) / 2, top, width, size * 1.9, size * 0.95, paper);
-      c.fillStyle = ink;
-      c.textAlign = "center";
-      c.fillText(reading, w / 2, top + size * 1.3);
-      c.restore();
-    }
-  }
+  else drawChapter(c, plan, state, w, h);
   if (state.statsOpacity > 0) {
     let stats = statsCache.get(plan);
     if (!stats) {

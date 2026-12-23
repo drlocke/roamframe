@@ -92,6 +92,9 @@ export const defaults = Object.freeze({
   textStyle: "editorial",
   textMotion: "rise",
   statsMotion: "count",
+  // Extra seconds the finished recap stays, and what came by plane or train.
+  recapSeconds: 0,
+  showModes: true,
   filmStart: "none",
   filmEnd: "none",
   routeWidth: 100,
@@ -152,6 +155,8 @@ const NEWER_SETTINGS = Object.freeze([
   "textStyle",
   "textMotion",
   "statsMotion",
+  "recapSeconds",
+  "showModes",
   "filmStart",
   "filmEnd",
   "routeWidth",
@@ -238,6 +243,7 @@ export const SETTING_RANGES = Object.freeze({
   videoSeconds: [1, 20],
   mediaTransitionSeconds: [0, 1.5],
   openingSeconds: [1, 5],
+  recapSeconds: [0, 5],
   routeWidth: [50, 250],
 });
 /** The longest film the encoder accepts, photos and videos included. */
@@ -1303,6 +1309,7 @@ export function validateProject(v) {
     "showPhotos",
     "showVideos",
     "showOpening",
+    "showModes",
   ])
     assert(typeof s[k] === "boolean", `${k} must be boolean.`);
   for (const [k, allowed] of Object.entries(SETTING_CHOICES))

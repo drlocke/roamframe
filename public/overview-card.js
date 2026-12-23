@@ -1,48 +1,43 @@
 /** Canvas-native closing composition shared by preview and video export. */
-import { endingLayout } from "./trip-stats.js";
+import { distanceByMode, endingLayout, MILES_PER_KM } from "./trip-stats.js";
 import { isNeutralStopName } from "./model.js";
+import {
+  capitalDates,
+  dateRange,
+  estimatedWord,
+  filmNumber,
+  journeyWord,
+  travelledText,
+} from "./film-text.js";
+import {
+  drawCounting,
+  drawMoved,
+  drawVeil,
+  entrance,
+  filmColors,
+  fitText,
+  inReference,
+  leftEdge,
+  setFace,
+  settle,
+  textStyle,
+  textWidth,
+} from "./film-type.js";
 
-const MONTHS = [
-  "JANUARY",
-  "FEBRUARY",
-  "MARCH",
-  "APRIL",
-  "MAY",
-  "JUNE",
-  "JULY",
-  "AUGUST",
-  "SEPTEMBER",
-  "OCTOBER",
-  "NOVEMBER",
-  "DECEMBER",
-];
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const cleanName = (value) =>
   String(value || "")
     .trim()
     .replace(/\s+/g, " ");
-function calendarParts(value) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ""));
-  if (!match || !MONTHS[+match[2] - 1]) return null;
-  return { year: match[1], month: +match[2], day: match[3] };
-}
 /** Display source calendar dates without parsing them in the viewer's timezone. */
-export function overviewDates(start, end) {
-  const a = calendarParts(start),
-    b = calendarParts(end);
-  if (!a || !b) return "";
-  const month = (p) => MONTHS[p.month - 1];
-  if (start === end) return `${a.day} ${month(a)} ${a.year}`;
-  if (a.year === b.year && a.month === b.month)
-    return `${a.day}–${b.day} ${month(a)} ${a.year}`;
-  if (a.year === b.year)
-    return `${a.day} ${month(a)} — ${b.day} ${month(b)} ${b.year}`;
-  return `${a.day} ${month(a)} ${a.year} — ${b.day} ${month(b)} ${b.year}`;
-}
+export const overviewDates = (start, end, language = "en") =>
+  capitalDates(start, end, language);
 
 /** Endpoints are the story's named included places; no reverse-geocoding,
  * country guesses or inferred hotel bookings are introduced by the design. */
 export function overviewContent(project, plan, stats) {
   const days = plan?.days || [],
+    language = project.settings?.countryLanguage,
     named = days
       .flatMap((day) => day.storyStops || [])
       .map(({ stop }) => stop)
@@ -55,243 +50,314 @@ export function overviewContent(project, plan, stats) {
     distanceMetric = stats.metrics.find((metric) => metric.key === "distance");
   return {
     origin: custom ? "" : origin,
-    destination: custom || destination || title || "Your journey",
-    dateRange: overviewDates(days[0]?.date, days.at(-1)?.date),
+    destination: custom || destination || title || journeyWord(language),
+    dateRange: overviewDates(days[0]?.date, days.at(-1)?.date, language),
     distance: distanceMetric?.value ?? String(Math.round(stats.distance || 0)),
     distanceUnit: stats.distanceUnit,
-    estimateLabel: "estimated",
+    estimateLabel: estimatedWord(language),
     secondary: stats.metrics.filter((metric) => metric.key !== "distance"),
     samePlace: !custom && !!origin && origin === destination,
   };
 }
-
-function fittedLines(c, text, width, size, minSize, maxLines = 2) {
-  const words = cleanName(text).split(" ");
-  let rows = [];
-  for (let fontSize = size; fontSize >= minSize; fontSize -= 1) {
-    c.font = `400 ${fontSize}px Georgia,serif`;
-    rows = [];
-    let row = "";
-    for (const word of words) {
-      const next = row ? `${row} ${word}` : word;
-      if (row && c.measureText(next).width > width) {
-        rows.push(row);
-        row = word;
-      } else row = next;
-    }
-    if (row) rows.push(row);
-    if (
-      rows.length <= maxLines &&
-      rows.every((line) => c.measureText(line).width <= width)
+/** "640 km by plane · 120 km by train", when the recorded travel says so. */
+export function travelledContent(plan, unit) {
+  const { settings } = plan.project;
+  if (settings.showModes === false) return "";
+  return distanceByMode(plan)
+    .slice(0, 2)
+    .map(({ mode, km }) =>
+      travelledText(
+        mode,
+        `${filmNumber(unit === "mi" ? km * MILES_PER_KM : km, settings.countryLanguage)} ${unit}`,
+        settings.countryLanguage,
+      ),
     )
-      return { rows, size: fontSize };
-  }
-  // Extremely long unbroken names stay inside the composition, without
-  // compressing their letter shapes or running off the exported frame.
-  c.font = `400 ${minSize}px Georgia,serif`;
-  const visible = rows.slice(0, maxLines);
-  for (let i = 0; i < visible.length; i++) {
-    let value = visible[i];
-    const shortened = i === maxLines - 1 && rows.length > maxLines;
-    while (
-      value &&
-      c.measureText(value + (shortened || value !== visible[i] ? "…" : ""))
-        .width > width
-    )
-      value = value.slice(0, -1);
-    visible[i] = value + (shortened || value !== visible[i] ? "…" : "");
-  }
-  return { rows: visible, size: minSize };
-}
-function fitText(c, text, width, size, minSize, weight = 500) {
-  let value = size;
-  do {
-    c.font = `${weight} ${value}px Arial,sans-serif`;
-    value -= 1;
-  } while (c.measureText(text).width > width && value >= minSize);
-  return value + 1;
-}
-function tracked(c, text, x, y, spacing) {
-  c.save();
-  // Modern Canvas can track a complete text run. Older engines keep the same
-  // readable words at normal spacing rather than painting single characters.
-  if ("letterSpacing" in c) c.letterSpacing = `${spacing}px`;
-  c.fillText(text, x, y);
-  c.restore();
+    .join(" · ");
 }
 
-function fade(c, x, y, width, height, start, end, color, opacity) {
-  const gradient = c.createLinearGradient(0, start, 0, end);
-  gradient.addColorStop(0, `${color},${opacity})`);
-  gradient.addColorStop(1, `${color},0)`);
-  c.fillStyle = gradient;
-  c.fillRect(x, y, width, height);
+/** The least time the finished recap stands still before the film ends. */
+const REST = 1.2;
+/** Seconds the numbers take to count up, out of what the recap has. */
+export function countSeconds(plan) {
+  const { settings } = plan.project,
+    shown =
+      plan.outro -
+      plan.endingZoomDuration +
+      (plan.film ? (settings.recapSeconds ?? 0) : 0);
+  return clamp(shown - REST, 0.35, 0.9);
+}
+/** The number shown `share` of the way through counting up to `text`. Large
+ * numbers begin at their own length, so no digit is added on the way. */
+export function countedFigure(text, share, language) {
+  const digits = text.replace(/\D/g, ""),
+    final = Number(digits),
+    first = digits.length > 2 ? 10 ** (digits.length - 1) : 0;
+  return share >= 1
+    ? text
+    : filmNumber(final - (final - first) * (1 - share) ** 3, language);
 }
 
-export function drawOverview(c, plan, state, width, height, stats) {
-  const opacity = Math.max(0, Math.min(1, state.statsOpacity || 0));
-  if (!opacity) return;
-  const { header, recap, map } = endingLayout(width, height),
-    u = Math.min(width, height),
+const layouts = new WeakMap();
+/** The composition of one film and shape, in reference units. */
+function overviewLayout(c, plan, width, height, stats) {
+  const key = `${width.toFixed(1)}x${height.toFixed(1)}`,
+    cached = layouts.get(plan);
+  if (cached?.key === key && cached.stats === stats) return cached;
+  const { settings } = plan.project,
+    style = textStyle(settings),
+    { header, recap, map } = endingLayout(width, height),
     content = overviewContent(plan.project, plan, stats),
-    dark = ["satellite", "satellite-clean", "night"].includes(
-      plan.project.settings.style,
+    travelled = travelledContent(plan, content.distanceUnit),
+    // The header is set from its last line upwards: the dates keep their place
+    // above the map, the name grows into the room that is left.
+    dates = style.detail.caps
+      ? content.dateRange
+      : dateRange(
+          plan.days[0]?.date,
+          plan.days.at(-1)?.date,
+          settings.countryLanguage,
+        ),
+    dateBase = header.y + header.height,
+    dateFit = fitText(c, dates || " ", style.detail, {
+      width: header.width,
+      size: Math.min(style.sizes.detail, header.height * 0.16),
+      min: 16,
+      lines: 1,
+    }),
+    nameBase = dates
+      ? dateBase - dateFit.height - Math.min(34, header.height * 0.165)
+      : dateBase,
+    originSize = content.origin && !content.samePlace ? 34 : 0,
+    originCap = originSize * style.label.cap,
+    room = nameBase - header.y - (originSize ? originCap + 24 : 0),
+    name = fitText(
+      c,
+      content.samePlace ? content.origin : content.destination,
+      style.headline,
+      {
+        width: header.width,
+        height: room,
+        size: style.sizes.name[0],
+        min: style.sizes.name[1] * 0.8,
+        lines: originSize ? 2 : 3,
+      },
     ),
-    ink = dark ? "#fffdf5" : "#173b30",
-    muted = dark ? "#d9e4d6" : "#5d7164",
-    hairline = dark ? "rgba(231,236,217,.3)" : "rgba(46,79,60,.23)",
-    base = dark ? "rgba(13,32,28" : "rgba(248,247,239",
-    accent = plan.project.settings.routeColor || "#dc3545";
-  c.save();
-  c.globalAlpha = opacity;
-  c.textAlign = "left";
-  c.textBaseline = "alphabetic";
+    leading = name.size * style.headline.leading,
+    nameFirst = nameBase - (name.rows.length - 1) * leading,
+    heroSize = Math.min(126, recap.height * 0.46),
+    heroBase = recap.y + heroSize * 0.94,
+    unitSize = Math.min(38, heroSize * 0.32),
+    heroEdge = leftEdge(c, style.figure, heroSize, content.distance[0]),
+    heroWidth = textWidth(c, style.figure, heroSize, content.distance),
+    ruleY = recap.y + recap.height * (travelled ? 0.7 : 0.645),
+    column = recap.width / Math.max(1, content.secondary.length),
+    numberSize = Math.min(40, recap.height * 0.16),
+    labelSize = numberSize * 0.68;
+  const value = {
+    key,
+    stats,
+    style,
+    colors: filmColors(settings),
+    header,
+    recap,
+    map,
+    dates,
+    dateBase,
+    dateSize: dateFit.size,
+    name,
+    leading,
+    nameFirst,
+    nameTop: nameFirst - name.size * style.headline.cap,
+    origin: originSize
+      ? {
+          text: fitText(c, content.origin, style.label, {
+            width: header.width - 90,
+            size: originSize,
+            min: 26,
+            lines: 1,
+          }),
+          baseline: nameFirst - name.size * style.headline.cap - 24,
+        }
+      : null,
+    hero: {
+      text: content.distance,
+      size: heroSize,
+      baseline: heroBase,
+      x: recap.x + heroEdge,
+      width: heroWidth,
+      unit: content.distanceUnit,
+      unitSize,
+      unitX: recap.x + heroEdge + heroWidth + 20,
+      estimate: content.estimateLabel,
+    },
+    travelled: travelled
+      ? {
+          fit: fitText(c, travelled, style.label, {
+            width: recap.width,
+            size: 25,
+            min: 19,
+            lines: 1,
+          }),
+          baseline: heroBase + (ruleY - heroBase) * 0.62,
+        }
+      : null,
+    ruleY,
+    numberSize,
+    labelSize,
+    statBase: recap.y + recap.height * (travelled ? 0.92 : 0.89),
+    metrics: content.secondary.map((metric, i) => ({
+      ...metric,
+      x: recap.x + column * i,
+      width: textWidth(c, style.figure, numberSize, metric.value),
+      labelWidth: textWidth(c, style.label, labelSize, metric.label),
+    })),
+  };
+  layouts.set(plan, value);
+  return value;
+}
+
+export function drawOverview(context, plan, state, width, height, stats) {
+  const opacity = clamp(state.statsOpacity || 0, 0, 1);
+  if (!opacity) return;
+  inReference(context, width, height, (c, W, H) =>
+    paintOverview(c, plan, state, W, H, opacity, stats),
+  );
+}
+
+function paintOverview(c, plan, state, width, height, opacity, stats) {
+  const { settings } = plan.project,
+    layout = overviewLayout(c, plan, width, height, stats),
+    { style, colors, header, recap, map, hero } = layout,
+    // Seconds since the camera came to rest on the whole journey.
+    elapsed = state.time - plan.duration + plan.outro - plan.endingZoomDuration,
+    counting = settings.statsMotion === "count",
+    count = countSeconds(plan),
+    share = counting && elapsed < count ? elapsed / count : 1,
+    // Without counting the whole composition fades in as one picture.
+    motion =
+      settings.textMotion === "rise" && counting
+        ? "rise"
+        : counting && settings.textMotion === "fade"
+          ? "fade"
+          : "none",
+    pace = count / 0.4,
+    line = (turn, y, tall, paint) => {
+      const frame =
+        motion === "none"
+          ? { alpha: 1, shift: 0 }
+          : entrance(motion, elapsed - turn * pace, 0.3 * pace, 18);
+      drawMoved(
+        c,
+        { x: 0, y: y - tall, width, height: tall * 1.7 },
+        { alpha: Math.min(frame.alpha, opacity), shift: frame.shift },
+        paint,
+      );
+    };
   // Edge fades belong to the composition, not opaque rectangular widgets.
   // They stop at the reserved map bounds, leaving every route point visible.
-  fade(
+  c.save();
+  c.globalAlpha = opacity;
+  drawVeil(
     c,
-    0,
-    0,
     width,
+    height,
+    header.y + header.height * 0.93,
     map.top,
-    header.y + header.height * 0.9,
-    map.top,
-    base,
-    0.99,
+    colors.base,
+    0.985,
   );
-  fade(
-    c,
-    0,
-    map.bottom,
-    width,
-    height - map.bottom,
-    recap.y,
-    map.bottom,
-    base,
-    0.99,
-  );
-
-  const originSize = Math.min(u * 0.032, header.height * 0.18),
-    originBaseline = header.y + originSize;
-  c.fillStyle = muted;
-  if (content.origin && !content.samePlace) {
-    const textWidth = header.width - u * 0.075;
-    fitText(c, content.origin, textWidth, originSize, originSize * 0.72, 500);
-    c.fillText(content.origin, header.x, originBaseline, textWidth);
-    const end = Math.min(
-        header.x + c.measureText(content.origin).width + u * 0.023,
-        header.x + header.width - u * 0.046,
-      ),
-      arrowY = originBaseline - originSize * 0.3,
-      arrowWidth = u * 0.031;
-    c.beginPath();
-    c.moveTo(end, arrowY);
-    c.lineTo(end + arrowWidth, arrowY);
-    c.moveTo(end + arrowWidth - u * 0.007, arrowY - u * 0.005);
-    c.lineTo(end + arrowWidth, arrowY);
-    c.lineTo(end + arrowWidth - u * 0.007, arrowY + u * 0.005);
-    c.strokeStyle = accent;
-    c.lineWidth = Math.max(1, u * 0.0015);
-    c.stroke();
-  }
-  const name = content.samePlace ? content.origin : content.destination,
-    nameHeight = header.height * 0.58,
-    target = Math.min(u * 0.069, nameHeight * 0.72),
-    minName = Math.min(u * 0.043, nameHeight / 2.1),
-    fitted = fittedLines(c, name, header.width, target, minName),
-    nameTop = header.y + header.height * 0.25;
-  c.font = `400 ${fitted.size}px Georgia,serif`;
-  c.fillStyle = ink;
-  const lineHeight = Math.min(
-    fitted.size * 1.08,
-    nameHeight / fitted.rows.length,
-  );
-  fitted.rows.forEach((line, i) =>
-    c.fillText(line, header.x, nameTop + fitted.size * 0.88 + i * lineHeight),
-  );
-
-  const dateSize = Math.min(u * 0.022, header.height * 0.125),
-    dateSpacing = u * 0.0016;
-  c.font = `600 ${dateSize}px Arial,sans-serif`;
-  c.fillStyle = muted;
-  if (content.dateRange) {
-    if (
-      c.measureText(content.dateRange).width +
-        dateSpacing * content.dateRange.length <=
-      header.width
-    )
-      tracked(
-        c,
-        content.dateRange,
-        header.x,
-        header.y + header.height,
-        dateSpacing,
-      );
-    else {
-      fitText(
-        c,
-        content.dateRange,
-        header.width,
-        dateSize,
-        dateSize * 0.7,
-        600,
-      );
-      c.fillText(
-        content.dateRange,
-        header.x,
-        header.y + header.height,
-        header.width,
-      );
-    }
-  }
-
-  const heroSize = Math.min(u * 0.115, recap.height * 0.45),
-    heroBaseline = recap.y + heroSize * 0.94;
-  c.fillStyle = ink;
-  fitText(
-    c,
-    content.distance,
-    recap.width * 0.67,
-    heroSize,
-    heroSize * 0.6,
-    700,
-  );
-  c.fillText(content.distance, recap.x, heroBaseline);
-  const distanceWidth = c.measureText(content.distance).width,
-    unitsX = recap.x + distanceWidth + u * 0.02,
-    unitSize = Math.min(u * 0.035, heroSize * 0.32);
-  c.font = `500 ${unitSize}px Arial,sans-serif`;
-  c.fillStyle = ink;
-  c.fillText(content.distanceUnit, unitsX, heroBaseline - unitSize * 0.55);
-  c.font = `500 ${u * 0.022}px Arial,sans-serif`;
-  c.fillStyle = muted;
-  c.fillText(content.estimateLabel, unitsX, heroBaseline + u * 0.008);
-
-  const ruleY = recap.y + recap.height * 0.64;
-  c.beginPath();
-  c.moveTo(recap.x, ruleY);
-  c.lineTo(recap.x + recap.width, ruleY);
-  c.strokeStyle = hairline;
-  c.lineWidth = Math.max(1, u * 0.001);
-  c.stroke();
-  const column = recap.width / Math.max(1, content.secondary.length),
-    statY = recap.y + recap.height * 0.88,
-    numberSize = Math.min(u * 0.034, recap.height * 0.14),
-    labelSize = Math.min(u * 0.024, numberSize * 0.7);
-  content.secondary.forEach((metric, i) => {
-    const x = recap.x + column * i;
-    c.font = `600 ${numberSize}px Arial,sans-serif`;
-    c.fillStyle = ink;
-    c.fillText(metric.value, x, statY);
-    const size = c.measureText(metric.value).width;
-    c.font = `500 ${labelSize}px Arial,sans-serif`;
-    c.fillStyle = muted;
-    c.fillText(
-      metric.label,
-      x + size + u * 0.008,
-      statY,
-      column - size - u * 0.014,
-    );
-  });
+  drawVeil(c, width, height, recap.y - 6, map.bottom, colors.base, 0.985);
   c.restore();
+
+  const { origin, name } = layout;
+  if (origin)
+    line(0, origin.baseline, 40, (c) => {
+      const [text] = origin.text.rows,
+        { size } = origin.text;
+      setFace(c, style.label, size);
+      c.fillStyle = colors.muted;
+      c.fillText(text, header.x, origin.baseline);
+      const x = header.x + c.measureText(text).width + 24,
+        y = origin.baseline - size * 0.31;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 34, y);
+      c.moveTo(x + 26, y - 6);
+      c.lineTo(x + 34, y);
+      c.lineTo(x + 26, y + 6);
+      c.strokeStyle = colors.accent;
+      c.lineWidth = 2;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      c.stroke();
+    });
+  name.rows.forEach((row, i) => {
+    const y = layout.nameFirst + i * layout.leading;
+    line(0.04 + i * 0.03, y, name.size, (c) => {
+      const x = header.x + leftEdge(c, style.headline, name.size, row);
+      c.fillStyle = colors.ink;
+      c.fillText(row, x, y);
+    });
+  });
+  if (layout.dates)
+    line(0.09, layout.dateBase, 34, (c) => {
+      setFace(c, style.detail, layout.dateSize);
+      c.fillStyle = colors.muted;
+      c.fillText(layout.dates, header.x, layout.dateBase);
+    });
+
+  line(0, hero.baseline, hero.size, (c) => {
+    const text = countedFigure(hero.text, share, settings.countryLanguage);
+    c.fillStyle = colors.ink;
+    drawCounting(
+      c,
+      style.figure,
+      hero.size,
+      text,
+      hero.text,
+      hero.x,
+      hero.baseline,
+    );
+    setFace(c, style.label, hero.unitSize);
+    c.fillStyle = colors.ink;
+    c.fillText(hero.unit, hero.unitX, hero.baseline - 33);
+    setFace(c, style.label, 24);
+    c.fillStyle = colors.muted;
+    c.fillText(hero.estimate, hero.unitX, hero.baseline);
+  });
+  if (layout.travelled)
+    line(0.06, layout.travelled.baseline, 30, (c) => {
+      setFace(c, style.label, layout.travelled.fit.size);
+      c.fillStyle = colors.muted;
+      c.fillText(
+        layout.travelled.fit.rows[0],
+        recap.x,
+        layout.travelled.baseline,
+      );
+    });
+  const grown =
+    motion === "none" ? 1 : settle((elapsed - 0.05 * pace) / (0.42 * pace));
+  c.save();
+  c.globalAlpha = opacity;
+  c.fillStyle = colors.hairline;
+  c.fillRect(recap.x, layout.ruleY - 0.75, recap.width * grown, 1.5);
+  c.restore();
+  layout.metrics.forEach((metric, i) =>
+    line(0.08 + i * 0.04, layout.statBase, 44, (c) => {
+      const text = countedFigure(metric.value, share, settings.countryLanguage);
+      c.fillStyle = colors.ink;
+      drawCounting(
+        c,
+        style.figure,
+        layout.numberSize,
+        text,
+        metric.value,
+        metric.x,
+        layout.statBase,
+      );
+      setFace(c, style.label, layout.labelSize);
+      c.fillStyle = colors.muted;
+      c.fillText(metric.label, metric.x + metric.width + 11, layout.statBase);
+    }),
+  );
 }

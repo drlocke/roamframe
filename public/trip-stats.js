@@ -1,4 +1,12 @@
 import { distanceKm, filmDays, isStopIncluded } from "./model.js";
+import {
+  countedWord,
+  estimatedShort,
+  filmNumber,
+  shortDate,
+} from "./film-text.js";
+
+export const MILES_PER_KM = 0.621371192237334;
 
 /** Shared editorial layout. Map bounds leave room for Story-safe type above
  * and a compact distance-led recap below; no opaque statistics panel is needed. */
@@ -174,31 +182,24 @@ export function getTripStats(project, plan) {
     for (const stop of stops) places.getOrAdd(stop);
   }
   const miles = ["mi", "miles"].includes(project.settings.units),
-    distance = estimatedDistance * (miles ? 0.621371192237334 : 1),
+    language = project.settings.countryLanguage,
+    distance = estimatedDistance * (miles ? MILES_PER_KM : 1),
     overnightStays = recordedNights(days),
+    counted = (key, n) => ({
+      key,
+      value: filmNumber(n, language),
+      label: countedWord(key, n, language),
+    }),
     metrics = [
       {
         key: "distance",
-        value: Math.round(distance).toLocaleString("en-US"),
-        label: miles ? "mi · est." : "km · est.",
+        value: filmNumber(distance, language),
+        label: `${miles ? "mi" : "km"} · ${estimatedShort(language)}`,
       },
-      {
-        key: "days",
-        value: String(days.length),
-        label: days.length === 1 ? "day" : "days",
-      },
-      {
-        key: "places",
-        value: String(places.size),
-        label: places.size === 1 ? "place" : "places",
-      },
+      counted("days", days.length),
+      counted("places", places.size),
     ];
-  if (overnightStays)
-    metrics.push({
-      key: "nights",
-      value: String(overnightStays),
-      label: overnightStays === 1 ? "night" : "nights",
-    });
+  if (overnightStays) metrics.push(counted("nights", overnightStays));
   return {
     distanceKm: estimatedDistance,
     distance,
@@ -211,24 +212,45 @@ export function getTripStats(project, plan) {
   };
 }
 
-/** "12 Oct · 1,234 km": the day's date and the distance driven so far, in the
- * country-name language and the film's distance unit. */
+/** Kilometres covered by plane, train or boat, the longest first: only what the
+ * data says, and only where it is a real part of the way. A flight counts the
+ * great circle between its airports, not the arc drawn for it. */
+export function distanceByMode(plan) {
+  const sums = { flight: 0, rail: 0, boat: 0 };
+  let total = 0;
+  for (const day of plan.days) {
+    total += day.travelKm;
+    sums.flight += day.flightKm ?? 0;
+    for (let i = 1; i < day.coordinates.length; i++) {
+      const mode = day.modes?.[i - 1];
+      if (mode === "rail" || mode === "boat")
+        sums[mode] += day.travelled[i] - day.travelled[i - 1];
+    }
+  }
+  return Object.entries(sums)
+    .map(([mode, km]) => ({ mode, km }))
+    .filter(({ km }) => km >= 10 && km >= total * 0.02)
+    .sort((a, b) => b.km - a.km);
+}
+
+/** What the counter shows: the day's date and the distance covered so far, in
+ * the film's language and distance unit; null outside a dated day. */
+export function odometerReading(plan, state) {
+  const index = plan.days.indexOf(state.day),
+    { countryLanguage: language, units } = plan.project.settings,
+    date = index < 0 ? "" : shortDate(state.day.date, language);
+  if (!date) return null;
+  const km =
+    plan.days.slice(0, index).reduce((sum, day) => sum + day.travelKm, 0) +
+    (state.travelledKm ?? 0);
+  return {
+    date,
+    distance: filmNumber(units === "mi" ? km * MILES_PER_KM : km, language),
+    unit: units === "mi" ? "mi" : "km",
+  };
+}
+/** "Sep 1 · 1,234 km" */
 export function odometerText(plan, state) {
-  const index = plan.days.indexOf(state.day);
-  if (index < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(state.day.date ?? "")) return "";
-  const settings = plan.project.settings,
-    locale = settings.countryLanguage || "en",
-    miles = settings.units === "mi",
-    km =
-      plan.days
-        .slice(0, index)
-        .reduce((sum, day) => sum + (day.travelKm ?? day.distanceKm), 0) +
-      (state.travelledKm ?? state.routeKm ?? 0),
-    date = new Date(`${state.day.date}T12:00:00Z`).toLocaleDateString(locale, {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    }),
-    distance = Math.round(miles ? km * 0.621371 : km).toLocaleString(locale);
-  return `${date} · ${distance} ${miles ? "mi" : "km"}`;
+  const reading = odometerReading(plan, state);
+  return reading ? `${reading.date} · ${reading.distance} ${reading.unit}` : "";
 }
