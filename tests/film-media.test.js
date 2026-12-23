@@ -58,9 +58,24 @@ function journey(places, settings = {}, fields = () => ({})) {
   setMediaSource({ has: () => true });
   return validateProject(project);
 }
+/** Lets the matching find the places: photos taken minutes apart, so that none
+ * is a duplicate of another, and as many per stop as there are. */
 const automatic = (project) => {
-  for (const item of project.media) item.place = { kind: "auto" };
+  project.settings.mediaPerStop = 12;
+  const taken = new Map();
+  for (const item of project.media) {
+    const before = taken.get(item.takenAt) ?? 0;
+    taken.set(item.takenAt, before + 1);
+    item.place = { kind: "auto" };
+    item.takenAt = later(item.takenAt, before);
+  }
   return project;
+};
+/** The same timestamp some minutes later on the same clock. */
+const later = (time, minutes) => {
+  const zone = time.match(/(Z|[+-]\d{2}:\d{2})$/)[0],
+    local = Date.parse(time.replace(zone, "Z")) + minutes * 60000;
+  return new Date(local).toISOString().replace(".000Z", zone);
 };
 
 test("a film without photos is the map's film, unchanged", () => {
@@ -185,8 +200,10 @@ test("what does not fit is shortened first, then left out evenly, never the user
   for (const id of ["p4", "p7"]) assert.ok(cues.some((cue) => cue.id === id));
   // Every stop keeps about as many as any other.
   const perStop = new Map();
-  for (const cue of cues)
-    perStop.set(cue.item.takenAt, (perStop.get(cue.item.takenAt) ?? 0) + 1);
+  for (const { item } of cues) {
+    const stop = stops[Number(item.id.slice(1))];
+    perStop.set(stop, (perStop.get(stop) ?? 0) + 1);
+  }
   assert.ok(Math.max(...perStop.values()) - Math.min(...perStop.values()) <= 1);
   assert.ok(perStop.size >= 4);
   // A little shortening alone suffices for fewer photos.

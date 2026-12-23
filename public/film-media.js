@@ -181,7 +181,10 @@ function anchor(plan, place) {
     at: within(passTime(plan, day, momentProgress(day, place))),
     // The car itself is the marker of a moment on the road.
     point: null,
-    name: "",
+    // A moment at a place the film knows carries its name.
+    name: Number.isFinite(place.lat)
+      ? placeName(plan, { lat: place.lat, lng: place.lng, name: "" })
+      : "",
     date: day.date,
   };
 }
