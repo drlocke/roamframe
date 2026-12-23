@@ -1,8 +1,8 @@
-/** The import calendar: which days a Timeline holds, how much was recorded on
- * each of them, and the from–to range chosen before anything is evaluated.
+/** The calendar of the import and the editor: which days hold records, how much
+ * was recorded on each of them, and the chosen from–to range.
  *
  * Only days with records can be chosen. Everything is computed in the browser
- * from the parsed file; nothing here changes the imported days.
+ * from the parsed days; nothing here changes them.
  */
 import { activityIndex, haversineKm, withoutSpikes } from "./journey.js";
 
@@ -80,6 +80,14 @@ export function pickDay({ start, end, active }, date) {
 
 export const inRange = (date, { start, end }) =>
   !!start && date >= start && date <= end;
+
+/** The range narrowed to its first and last recorded day. A range without any
+ * records gives way to all days. */
+export function snapRange(summaries, range) {
+  const inside = summaries.filter((s) => inRange(s.date, range)),
+    days = inside.length ? inside : summaries;
+  return { start: days[0].date, end: days.at(-1).date };
+}
 
 /** What the chosen range contains. */
 export function rangeTotals(summaries, range) {
@@ -171,9 +179,12 @@ export function describeTotals(totals, units) {
     .join(" · ");
 }
 
-/** Connect the calendar markup inside `root`. `onChange` runs whenever the
- * range changes, with the range and its totals. */
+/** Fill `root` with a copy of the calendar template and connect it. `onChange`
+ * runs whenever the range changes, with the range and its totals. */
 export function dayCalendar(root, { onChange = () => {} } = {}) {
+  root.replaceChildren(
+    document.querySelector("#calendarTemplate").content.cloneNode(true),
+  );
   const $ = (selector) => root.querySelector(selector),
     grid = $("[data-calendar-days]"),
     select = $("[data-calendar-month]"),
@@ -329,7 +340,8 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
     get range() {
       return { ...range };
     },
-    /** Show a parsed file. */
+    /** Show these days. `options.range` is a range to start from, with its
+     * `active` end; without one, a short history starts fully selected. */
     setDays(days, options = {}) {
       units = options.units ?? "km";
       summaries = summarizeDays(days);
@@ -343,20 +355,24 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
           return option;
         }),
       );
-      const all = summaries.length <= PRESELECT_DAYS;
-      range = all
-        ? {
-            start: summaries[0].date,
-            end: summaries.at(-1).date,
-            active: "start",
-          }
-        : noRange;
+      if (options.range)
+        range = {
+          ...snapRange(summaries, options.range),
+          active: options.range.active ?? "start",
+        };
+      else if (summaries.length <= PRESELECT_DAYS)
+        range = {
+          start: summaries[0].date,
+          end: summaries.at(-1).date,
+          active: "start",
+        };
+      else range = noRange;
       // A long history opens at its latest month: recent trips come first.
-      showMonth((all ? months[0] : months.at(-1)).month);
+      showMonth(range[range.active]?.slice(0, 7) || months.at(-1).month);
       showDetail(null);
       setRange(range);
     },
-    /** Forget the file, including every date in the markup. */
+    /** Forget the days, including every date in the markup. */
     clear() {
       summaries = [];
       byDate = new Map();

@@ -14,6 +14,7 @@ import {
   rangeTotals,
   recordedMonths,
   shiftDate,
+  snapRange,
   summarizeDays,
 } from "../public/day-calendar.js";
 
@@ -175,6 +176,25 @@ test("Range totals count recorded days and the empty ones between them", () => {
     emptyDays: 0,
   });
   assert.equal(inRange("2026-06-01", { start: "", end: "" }), false);
+});
+
+test("A saved range is narrowed to the recorded days inside it", () => {
+  const days = ["2026-05-02", "2026-05-03", "2026-05-09"].map((date) => ({
+    date,
+  }));
+  assert.deepEqual(
+    snapRange(days, { start: "2026-05-01", end: "2026-05-07" }),
+    { start: "2026-05-02", end: "2026-05-03" },
+  );
+  // Without a recorded day inside, all days are offered.
+  for (const range of [
+    { start: "2026-05-05", end: "2026-05-06" },
+    { start: "", end: "" },
+  ])
+    assert.deepEqual(snapRange(days, range), {
+      start: "2026-05-02",
+      end: "2026-05-09",
+    });
 });
 
 test("Months list only recorded ones and start their weeks on Monday", () => {

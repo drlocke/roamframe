@@ -173,8 +173,9 @@ try {
     /Edited stop/,
   );
   check("Stop edit and undo");
-  await page.locator("#startDate").fill("2026-06-13");
-  await page.locator("#startDate").dispatchEvent("change");
+  await page.locator("#startDate").click();
+  await page.locator('#filmCalendar [data-date="2026-06-13"]').click();
+  await page.locator("#applyDates").click();
   assert.equal(await page.locator("#dayCount").textContent(), "2 days");
   await page.locator('[data-day="1"]').click();
   assert.equal(

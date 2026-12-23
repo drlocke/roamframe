@@ -1,4 +1,4 @@
-/** Browser check of the two-step import: pick a file, choose recorded dates. */
+/** Browser check of choosing recorded dates, during the import and in the editor. */
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
@@ -66,7 +66,8 @@ async function choose(page, ...files) {
   await page.locator("#timelineFiles").setInputFiles(files);
   await page.locator("#importDates").waitFor({ state: "visible" });
 }
-const dayButton = (page, date) => page.locator(`[data-date="${date}"]`);
+const dayButton = (page, date) =>
+  page.locator(`dialog[open] [data-date="${date}"]`);
 const proceed = (page) => page.locator("#importContinue");
 const closed = (page) =>
   page.waitForFunction(() => !document.querySelector("#importDialog").open);
@@ -103,11 +104,11 @@ async function longHistory() {
   assert.ok(await page.locator("#mergeRow").isHidden());
   assert.deepEqual(
     await page
-      .locator(".calendar-day:enabled")
+      .locator("dialog[open] .calendar-day:enabled")
       .evaluateAll((days) => days.map((d) => d.dataset.date)),
     mayDays.map((d) => `2026-05-${pad(d)}`),
   );
-  assert.equal(await page.locator(".calendar-day").count(), 31);
+  assert.equal(await page.locator("dialog[open] .calendar-day").count(), 31);
   assert.match(
     await dayButton(page, "2026-05-06").getAttribute("aria-label"),
     /^Wednesday,? 6 May 2026, no records$/,
@@ -123,21 +124,25 @@ async function longHistory() {
   assert.ok((await level("2026-05-08")) > (await level("2026-05-09")) + 0.2);
   await dayButton(page, "2026-05-08").hover();
   assert.match(
-    await page.locator("[data-calendar-detail]").textContent(),
+    await page.locator("dialog[open] [data-calendar-detail]").textContent(),
     /8 May 2026: about \d+ km · 7 visits · driving/,
   );
   check("The fill level and details show how busy a day was");
 
   // Months without records are skipped by the arrows and the list.
   assert.deepEqual(
-    await page.locator("[data-calendar-month] option").allTextContents(),
+    await page
+      .locator("dialog[open] [data-calendar-month] option")
+      .allTextContents(),
     ["Mar 2026 · 31 days", "May 2026 · 5 days"],
   );
-  assert.ok(await page.locator("[data-calendar-next]").isDisabled());
-  await page.locator("[data-calendar-prev]").click();
+  assert.ok(
+    await page.locator("dialog[open] [data-calendar-next]").isDisabled(),
+  );
+  await page.locator("dialog[open] [data-calendar-prev]").click();
   await dayButton(page, "2026-03-30").click();
   assert.equal(await proceed(page).textContent(), "Continue with 1 day");
-  await page.locator("[data-calendar-next]").click();
+  await page.locator("dialog[open] [data-calendar-next]").click();
   await dayButton(page, "2026-05-05").click();
   assert.equal(await proceed(page).textContent(), "Continue with 4 days");
   assert.match(
@@ -145,18 +150,18 @@ async function longHistory() {
     /4 days · .*33 days without records skipped/,
   );
   // Move only the first day, then only the last one.
-  await page.locator('[data-range-end="start"]').click();
+  await page.locator('dialog[open] [data-range-end="start"]').click();
   await dayButton(page, "2026-03-31").click();
-  await page.locator('[data-range-end="end"]').click();
+  await page.locator('dialog[open] [data-range-end="end"]').click();
   assert.equal(
-    await page.locator("[data-calendar-month]").inputValue(),
+    await page.locator("dialog[open] [data-calendar-month]").inputValue(),
     "2026-05",
   );
   await dayButton(page, "2026-05-04").click();
   assert.equal(await proceed(page).textContent(), "Continue with 2 days");
-  await page.locator("[data-range-month]").click();
+  await page.locator("dialog[open] [data-range-month]").click();
   assert.equal(await proceed(page).textContent(), "Continue with 5 days");
-  await page.locator("[data-range-all]").click();
+  await page.locator("dialog[open] [data-range-all]").click();
   assert.equal(await proceed(page).textContent(), "Continue with 36 days");
   check("Ranges span months, and either end can be changed on its own");
 
@@ -173,7 +178,10 @@ async function longHistory() {
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   assert.equal(await proceed(page).textContent(), "Continue with 2 days");
-  assert.equal(await page.locator('.calendar-day[tabindex="0"]').count(), 1);
+  assert.equal(
+    await page.locator('dialog[open] .calendar-day[tabindex="0"]').count(),
+    1,
+  );
   const a11y = await new AxeBuilder({ page })
     .include("#importDialog")
     .withTags(["wcag2a", "wcag2aa"])
@@ -274,6 +282,77 @@ async function leaving() {
   await page.context().close();
 }
 
+async function filmDates() {
+  const page = await open({ viewport: { width: 1280, height: 900 } });
+  assert.ok(await page.locator("#startDate").isDisabled());
+  await choose(page, file(history));
+  await dayButton(page, "2026-05-04").click();
+  await dayButton(page, "2026-05-20").click();
+  await proceed(page).click();
+  await closed(page);
+  const film = async () => [
+    await page.locator("#startDate strong").textContent(),
+    await page.locator("#endDate strong").textContent(),
+    await page.locator("#dayCount").textContent(),
+  ];
+  assert.deepEqual(await film(), ["4 May 2026", "20 May 2026", "5 days"]);
+
+  // The last day alone, from its own button.
+  await page.locator("#endDate").click();
+  assert.equal(
+    await page
+      .locator('#filmCalendar [data-range-end="end"]')
+      .getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.ok(await dayButton(page, "2026-05-06").isDisabled());
+  await dayButton(page, "2026-05-08").click();
+  assert.match(
+    await page.locator("#filmRange").textContent(),
+    /3 days · .*2 days without records skipped$/,
+  );
+  // Nothing changes before the choice is confirmed.
+  assert.deepEqual(await film(), ["4 May 2026", "20 May 2026", "5 days"]);
+  await page.locator("#datesDialog .soft").click();
+  assert.deepEqual(await film(), ["4 May 2026", "20 May 2026", "5 days"]);
+  assert.ok(await page.locator("#undoBtn").isDisabled());
+
+  await page.locator("#endDate").click();
+  await dayButton(page, "2026-05-08").click();
+  const a11y = await new AxeBuilder({ page })
+    .include("#datesDialog")
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  assert.deepEqual(
+    a11y.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+    [],
+  );
+  await page.locator("#applyDates").click();
+  assert.deepEqual(await film(), ["4 May 2026", "8 May 2026", "3 days"]);
+  // Days outside the range stay in the journey and can be chosen again.
+  assert.equal(await page.locator(".day-chip").count(), 5);
+  await page.locator("#undoBtn").click();
+  assert.deepEqual(await film(), ["4 May 2026", "20 May 2026", "5 days"]);
+
+  // An unchanged range adds no undo step; excluded days are pointed out.
+  await page.locator("#startDate").click();
+  await page.locator("#applyDates").click();
+  assert.ok(await page.locator("#undoBtn").isDisabled());
+  await page.locator('[data-day="1"]').click();
+  await page.locator("#includeDay").uncheck();
+  await page.locator("#startDate").click();
+  assert.match(
+    await page.locator("#filmRange").textContent(),
+    /1 day excluded in the editor$/,
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(
+    () => !document.querySelector("#filmCalendar [data-date]"),
+  );
+  check("The editor's film dates use the same calendar, with cancel and undo");
+  await page.context().close();
+}
+
 async function phone(width, height) {
   const page = await open({
     viewport: { width, height },
@@ -304,7 +383,9 @@ async function phone(width, height) {
   }
   const layout = await page.evaluate(() => {
     const dialog = document.querySelector("#importDialog"),
-      day = document.querySelector(".calendar-day").getBoundingClientRect();
+      day = document
+        .querySelector("dialog[open] .calendar-day")
+        .getBoundingClientRect();
     return {
       sideways: dialog.scrollWidth - dialog.clientWidth,
       day: [day.width, day.height],
@@ -321,6 +402,15 @@ async function phone(width, height) {
       .getBoundingClientRect().top;
     return top > 0 && top < innerHeight / 2;
   });
+  await page.locator("#startDate").tap();
+  await dayButton(page, "2026-05-05").tap();
+  assert.ok(
+    await page
+      .locator("#applyDates")
+      .evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight),
+  );
+  await page.locator("#applyDates").tap();
+  assert.equal(await page.locator("#dayCount").textContent(), "3 days");
   check(`Choosing dates and continuing on a ${width}×${height} phone`);
   await page.context().close();
 }
@@ -360,6 +450,7 @@ try {
   await Promise.all([
     longHistory(),
     leaving(),
+    filmDates(),
     phone(390, 844),
     phone(360, 640),
     sharedFile(),

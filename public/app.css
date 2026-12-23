@@ -1235,7 +1235,7 @@ dialog {
 dialog:has(.dialog-top) {
   padding-top: 0;
 }
-#importDialog {
+dialog:has(.dialog-actions) {
   padding-bottom: 0;
 }
 #importPick {
@@ -1332,7 +1332,7 @@ dialog p {
   background: none;
   box-shadow: none;
 }
-/* Import calendar: the fill of a day shows how much was recorded on it. */
+/* Day calendar: the fill of a day shows how much was recorded on it. */
 .range-ends {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1357,6 +1357,12 @@ dialog p {
   font-size: 14px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.film-dates {
+  margin: 14px 0;
+}
+.film-dates button:hover:not(:disabled) {
+  border-color: var(--green);
 }
 .calendar-bar {
   display: flex;

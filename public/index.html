@@ -318,11 +318,27 @@
             class="settings-content"
           >
             <h3>Set the scene</h3>
-            <label>First day<input type="date" id="startDate" /></label
-            ><label
-              >Last day <span class="muted">(included)</span
-              ><input type="date" id="endDate"
-            /></label>
+            <div
+              class="range-ends film-dates"
+              role="group"
+              aria-label="Dates in the film"
+            >
+              <button
+                type="button"
+                id="startDate"
+                aria-haspopup="dialog"
+                disabled
+              >
+                <span>First day</span><strong>–</strong></button
+              ><button
+                type="button"
+                id="endDate"
+                aria-haspopup="dialog"
+                disabled
+              >
+                <span>Last day</span><strong>–</strong>
+              </button>
+            </div>
             <hr />
             <label
               >Distance units<select data-setting="units">
@@ -774,6 +790,64 @@
         </div>
       </footer>
     </main>
+    <!-- Shared by the import and the editor; see day-calendar.js. -->
+    <template id="calendarTemplate">
+      <div class="range-ends" role="group" aria-label="Date range">
+        <button type="button" data-range-end="start" aria-pressed="true">
+          <span>From</span><strong>Choose a day</strong></button
+        ><button type="button" data-range-end="end" aria-pressed="false">
+          <span>To</span><strong>Choose a day</strong>
+        </button>
+      </div>
+      <div class="calendar-bar">
+        <button
+          type="button"
+          data-calendar-prev
+          class="icon-button"
+          aria-label="Previous month with records"
+        >
+          <svg class="icon flip" aria-hidden="true">
+            <use href="#i-chevron" />
+          </svg></button
+        ><select data-calendar-month aria-label="Month"></select
+        ><button
+          type="button"
+          data-calendar-next
+          class="icon-button"
+          aria-label="Next month with records"
+        >
+          <svg class="icon" aria-hidden="true">
+            <use href="#i-chevron" />
+          </svg>
+        </button>
+      </div>
+      <div class="calendar-week" aria-hidden="true">
+        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span
+        ><span>Fri</span><span>Sat</span><span>Sun</span>
+      </div>
+      <div
+        data-calendar-days
+        class="calendar-days"
+        role="group"
+        aria-label="Days with records"
+      ></div>
+      <p data-calendar-detail class="calendar-detail"></p>
+      <div class="calendar-legend">
+        <span><i class="legend-day none"></i>No records</span
+        ><span
+          ><i class="legend-day low"></i><i class="legend-day mid"></i
+          ><i class="legend-day high"></i>Quiet to busy, by distance and
+          visits</span
+        >
+      </div>
+      <div class="calendar-quick">
+        <button type="button" data-range-month class="quiet">
+          Select this month</button
+        ><button type="button" data-range-all class="quiet">
+          Select all days
+        </button>
+      </div>
+    </template>
     <dialog id="importDialog" aria-labelledby="importTitle">
       <div class="dialog-top">
         <h2 id="importTitle" tabindex="-1">Bring your journey along.</h2>
@@ -817,63 +891,7 @@
       </div>
       <div id="importDates" hidden>
         <p id="importFound"></p>
-        <div id="importCalendar" class="calendar">
-          <div class="range-ends" role="group" aria-label="Date range">
-            <button type="button" data-range-end="start" aria-pressed="true">
-              <span>From</span><strong>Choose a day</strong></button
-            ><button type="button" data-range-end="end" aria-pressed="false">
-              <span>To</span><strong>Choose a day</strong>
-            </button>
-          </div>
-          <div class="calendar-bar">
-            <button
-              type="button"
-              data-calendar-prev
-              class="icon-button"
-              aria-label="Previous month with records"
-            >
-              <svg class="icon flip" aria-hidden="true">
-                <use href="#i-chevron" />
-              </svg></button
-            ><select data-calendar-month aria-label="Month"></select
-            ><button
-              type="button"
-              data-calendar-next
-              class="icon-button"
-              aria-label="Next month with records"
-            >
-              <svg class="icon" aria-hidden="true">
-                <use href="#i-chevron" />
-              </svg>
-            </button>
-          </div>
-          <div class="calendar-week" aria-hidden="true">
-            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span
-            ><span>Fri</span><span>Sat</span><span>Sun</span>
-          </div>
-          <div
-            data-calendar-days
-            class="calendar-days"
-            role="group"
-            aria-label="Days with records"
-          ></div>
-          <p data-calendar-detail class="calendar-detail"></p>
-          <div class="calendar-legend">
-            <span><i class="legend-day none"></i>No records</span
-            ><span
-              ><i class="legend-day low"></i><i class="legend-day mid"></i
-              ><i class="legend-day high"></i>Quiet to busy, by distance and
-              visits</span
-            >
-          </div>
-          <div class="calendar-quick">
-            <button type="button" data-range-month class="quiet">
-              Select this month</button
-            ><button type="button" data-range-all class="quiet">
-              Select all days
-            </button>
-          </div>
-        </div>
+        <div id="importCalendar" class="calendar"></div>
         <label id="mergeRow" class="switch-line"
           ><input type="checkbox" id="mergeImport" checked />Merge with the
           current journey and remove duplicates</label
@@ -889,6 +907,27 @@
               Continue</button
             ><button id="importBack" type="button" class="soft">Back</button>
           </div>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="datesDialog" aria-labelledby="datesTitle">
+      <div class="dialog-top">
+        <h2 id="datesTitle">Choose your dates.</h2>
+        <button data-close class="icon-button" aria-label="Close dates">
+          <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+      <p>
+        Only days with records can be chosen. Days outside the range stay in
+        your journey, but not in the film.
+      </p>
+      <div id="filmCalendar" class="calendar"></div>
+      <div class="dialog-actions">
+        <p id="filmRange" role="status"></p>
+        <div class="button-row">
+          <button id="applyDates" type="button" class="primary">
+            Use these dates</button
+          ><button data-close type="button" class="soft">Cancel</button>
         </div>
       </div>
     </dialog>

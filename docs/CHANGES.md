@@ -1,6 +1,7 @@
 # Roamframe 1.8
 
 - **Choose the dates while importing.** After reading the files, the import dialog shows a calendar. Only days with records can be chosen as the first and last day; all others are visibly unavailable. Each day fills up according to the distance and visits recorded on it, so trips stand out, and its details name the distance, visits and travel modes. Stops are named and the journey is built only from the chosen days. Files with up to 31 recorded days start fully selected.
+- **The same calendar in the editor.** **First day** and **Last day** in the Journey panel open it instead of plain date fields, so the film's range can no longer start or end on a day without records.
 - **The import dialog no longer gets stuck.** It stayed open without a way forward whenever an import produced notes, which most real exports do. **Continue** now closes it and leads to the journey, and the close button and actions stay on screen on small phones. Import notes are available in the date step.
 - **Merging** is offered only when there is a journey to merge with, and keeps the film's own dates while extending them to the added days.
 - **Travel modes.** Google activity labels are imported and decide how each leg is drawn: drives solid, walks dotted with a walker badge, flights as a dashed arc with an aircraft that stays readable at continental zoom. Unlabelled legs of at least 100 km at 250 km/h or more count as flights. Backups store the activities; older backups without them remain valid.

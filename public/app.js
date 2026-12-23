@@ -568,13 +568,12 @@ function render() {
           isStopIncluded(stop, i, d.stops, project.settings),
         ),
     );
-  for (const id of ["#startDate", "#endDate"]) {
-    $(id).disabled = !has;
-    $(id).value = project?.[id.slice(1)] || "";
-    if (has) {
-      $(id).min = project.days[0]?.date || "";
-      $(id).max = project.days.at(-1)?.date || "";
-    }
+  for (const key of ["startDate", "endDate"]) {
+    const date = project?.[key];
+    $("#" + key).disabled = !project?.days.length;
+    $("#" + key + " strong").textContent = date
+      ? dayFormat(date, { day: "numeric", month: "short", year: "numeric" })
+      : "–";
   }
   $("#seek").max = project?.settings.duration || 8;
   $("#totalTime").textContent = clock(project?.settings.duration || 8);
@@ -999,20 +998,44 @@ $("#journeyTitle").onchange = (e) => {
     textChanged();
   }
 };
-for (const key of ["startDate", "endDate"])
-  $("#" + key).onchange = (e) => {
-    if (!e.target.value) return;
-    const start = key === "startDate" ? e.target.value : project.startDate,
-      end = key === "endDate" ? e.target.value : project.endDate;
-    if (start > end) {
-      toast("The last day must be on or after the first day.");
-      render();
-      return;
-    }
-    snapshot();
-    project[key] = e.target.value;
-    changed();
+// The film's dates use the same calendar as the import: only recorded days can
+// be chosen, and nothing changes before the choice is confirmed.
+const filmCalendar = dayCalendar($("#filmCalendar"), {
+  onChange: (range, totals) => {
+    const excluded = project.days.filter(
+      (d) => !d.included && d.date >= range.start && d.date <= range.end,
+    ).length;
+    $("#filmRange").textContent =
+      `${formatSpan(range.start, range.end)}: ${describeTotals(totals, project.settings.units)}` +
+      (excluded
+        ? ` · ${excluded} ${excluded === 1 ? "day" : "days"} excluded in the editor`
+        : "");
+  },
+});
+for (const [key, active] of [
+  ["startDate", "start"],
+  ["endDate", "end"],
+])
+  $("#" + key).onclick = () => {
+    filmCalendar.setDays(project.days, {
+      units: project.settings.units,
+      range: { start: project.startDate, end: project.endDate, active },
+    });
+    modal("#datesDialog");
   };
+$("#applyDates").onclick = () => {
+  const { start, end } = filmCalendar.range;
+  $("#datesDialog").close();
+  if (start === project.startDate && end === project.endDate) return;
+  snapshot();
+  project.startDate = start;
+  project.endDate = end;
+  changed();
+};
+$("#datesDialog").addEventListener("close", () => {
+  filmCalendar.clear();
+  $("#filmRange").textContent = "";
+});
 // Recording gaps: opt-in road routing. Only the two coordinates around each
 // gap are sent, and only after the person confirms.
 let gapCache = { project: null, key: "", gaps: [] },
