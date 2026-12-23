@@ -220,8 +220,10 @@ export function odometerText(plan, state) {
     locale = settings.countryLanguage || "en",
     miles = settings.units === "mi",
     km =
-      plan.days.slice(0, index).reduce((sum, day) => sum + day.distanceKm, 0) +
-      (state.routeKm ?? 0),
+      plan.days
+        .slice(0, index)
+        .reduce((sum, day) => sum + (day.travelKm ?? day.distanceKm), 0) +
+      (state.travelledKm ?? state.routeKm ?? 0),
     date = new Date(`${state.day.date}T12:00:00Z`).toLocaleDateString(locale, {
       day: "numeric",
       month: "short",
