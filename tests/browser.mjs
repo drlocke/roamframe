@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
@@ -8,7 +9,17 @@ import AxeBuilder from "@axe-core/playwright";
 import { Input, BufferSource, ALL_FORMATS } from "mediabunny";
 const uiOnly = process.argv.includes("--ui-only");
 const temp = await mkdtemp(path.join(tmpdir(), "roamframe-browser-"));
-const port = Number(process.env.BROWSER_TEST_PORT || 3199),
+/** A port nothing else uses, so suites can run side by side. */
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once("error", reject);
+    probe.listen(0, () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+const port = Number(process.env.BROWSER_TEST_PORT) || (await freePort()),
   base = `http://localhost:${port}`;
 const server = spawn(process.execPath, ["server.js"], {
   env: {

@@ -7,7 +7,6 @@ import { createApp } from "../server.js";
 
 const temp = await mkdtemp(path.join(os.tmpdir(), "roamframe-mp4-"));
 const app = await createApp({
-  baseUrl: "http://localhost:3202",
   production: false,
 });
 const server = app.listen(0);

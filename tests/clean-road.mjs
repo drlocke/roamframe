@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
 
-const server = (await createApp({ production: false })).listen(3227);
+const server = (await createApp({ production: false })).listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
 const results = [];
 let browser;
@@ -45,7 +45,7 @@ try {
       };
     }
   });
-  await page.goto("http://localhost:3227");
+  await page.goto(`http://localhost:${server.address().port}`);
   await page.locator("#examplesBtn").click();
   await page.locator("#loadExampleDemo").click();
   await page.waitForFunction(() =>

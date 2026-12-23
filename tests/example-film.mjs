@@ -26,10 +26,9 @@ const shotPrefix = satellite
   : "public/docs/example-frame";
 const temp = await mkdtemp(path.join(os.tmpdir(), "roamframe-example-film-"));
 const app = await createApp({
-  baseUrl: "http://localhost:3204",
   production: false,
 });
-const server = app.listen(3204);
+const server = app.listen(0);
 await new Promise((r) => server.once("listening", r));
 let browser, progressTimer;
 try {
@@ -103,7 +102,7 @@ try {
       return original.call(this, text, ...args);
     };
   });
-  await page.goto("http://localhost:3204");
+  await page.goto(`http://localhost:${server.address().port}`);
   await page.locator("#examplesBtn").click();
   assert.ok(await page.locator("#exampleDialog").isVisible());
   await page.locator("#loadExampleDemo").click();

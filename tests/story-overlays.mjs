@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
 const app = await createApp({ production: false });
-const server = app.listen(3206);
+const server = app.listen(0);
 await new Promise((r) => server.once("listening", r));
 let browser;
 const results = [];
@@ -18,7 +18,7 @@ try {
   await page.addInitScript(() =>
     sessionStorage.setItem("roamframe-welcome", "seen"),
   );
-  await page.goto("http://localhost:3206");
+  await page.goto(`http://localhost:${server.address().port}`);
   await page.locator("#examplesBtn").click();
   await page.locator("#loadExampleDemo").click();
   await page.waitForFunction(() =>
