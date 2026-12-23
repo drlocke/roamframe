@@ -13,7 +13,7 @@
  *   film, clip, Story  Film, Clip, Story     look            Look
  *   opening            Auftakt               ending          Schluss
  *   recap              Rückblick             close-up        Nahaufnahme
- *   preview            Vorschau              caption         Beschreibung
+ *   preview            Vorschau              caption         Bildtext
  *   Garage             Garage                vehicle         Fahrzeug
  *   route, trace       Route, Aufzeichnung   trail           gefahrene Strecke
  *   recording gap      Aufzeichnungslücke    marker          Markierung
@@ -167,7 +167,6 @@ export default {
   "{n} min": "{n} Min.",
   "In film": "Im Film",
   Skipped: "Ausgelassen",
-  Auto: "Automatisch",
   "Chosen by the major-stop rule": "Nach der Regel für wichtige Halte gewählt",
   Custom: "Eigene Wahl",
   "You chose this stop": "Von dir gewählt",
@@ -286,27 +285,19 @@ export default {
     "Gemeinfreie Landsat-Bilder aus der Zeit um 2000 mit rund 30 m Auflösung. Älter und weniger detailliert als die Quelle von 2016; die Antarktis fehlt. Im Video steht keine Bildquelle. Quellenhinweise bekommst du beim Herunterladen. Mehr Zoom bringt keine zusätzlichen Details.",
   "A public-domain regional atlas with no credits inside your video, including the overview. Fewer small roads and less close-up detail; your imported red GPS trace stays unchanged.":
     "Ein gemeinfreier Regionalatlas ohne Quellenangaben im Video, auch in der Übersicht. Er zeigt weniger kleine Straßen und weniger Details in der Nähe. Deine importierte rote GPS-Route bleibt unverändert.",
-  Format: "Format",
-  "Story insert": "Story-Clip",
-  "8 s · 1080 × 1920 · silent": "8 s · 1080 × 1920 · ohne Ton",
   Frame: "Bildformat",
   "Landscape · 16:9": "Querformat · 16:9",
   "Instagram Story · 9:16": "Instagram-Story · 9:16",
   "Square · 1:1": "Quadrat · 1:1",
-  "Total film length": "Länge des Films",
   "6 seconds · quick transition": "6 Sekunden · schneller Übergang",
-  "8 seconds · Story insert": "8 Sekunden · Story-Clip",
   "10 seconds · a little longer": "10 Sekunden · etwas länger",
   "15 seconds · short chapter": "15 Sekunden · kurzes Kapitel",
   "30 seconds · full journey": "30 Sekunden · ganze Reise",
   "60 seconds · extended": "60 Sekunden · ausführlich",
   "90 seconds · extended": "90 Sekunden · ausführlich",
-  "A short, silent insert between your photos and videos. Included days share the available time; the opening and closing zooms are brief.":
-    "Ein kurzer Clip ohne Ton zwischen deinen Fotos und Videos. Die gewählten Tage teilen sich die Zeit; die Zooms am Anfang und am Schluss sind kurz.",
   "Import a journey first.": "Importiere zuerst eine Reise.",
 
   // Film tab: close-ups and output
-  "Close-ups": "Nahaufnahmen",
   "Close-up zoom": "Zoom der Nahaufnahmen",
   Regional: "Region",
   City: "Stadt",
@@ -327,10 +318,8 @@ export default {
     "{provider} · Stand {year} · {metres} m",
   "Include a story stop to preview a close-up.":
     "Nimm einen Halt in den Film auf, um eine Nahaufnahme zu sehen.",
-  Output: "Ausgabe",
   Resolution: "Auflösung",
   "720p": "720p",
-  "1080p · full HD": "1080p",
   "Target frame rate": "Bildrate",
   "24 fps": "24 fps",
   "30 fps": "30 fps",
@@ -353,7 +342,6 @@ export default {
   Countries: "Länder",
   "Country borders, names & flags": "Ländergrenzen, Namen & Flaggen",
   "Tint countries in their flag colours": "Länder in ihren Flaggenfarben tönen",
-  "Country name language": "Sprache der Ländernamen",
   "Country name style": "Stil der Ländernamen",
   "Spaced capitals": "Gesperrte Großbuchstaben",
   "Like place names": "Wie Ortsnamen",
@@ -373,9 +361,8 @@ export default {
   Abrupt: "Abrupt",
   "Automatic pauses briefly where the film has time and otherwise drives through. With a pause the car comes to a halt; without one it slows down to the chosen share around the stop. Pauses come out of the film length. Each stop can have its own timing in its editor.":
     "„Automatisch“ macht eine kurze Pause, wo der Film Zeit hat, und fährt sonst durch. Mit Pause bleibt das Auto stehen; ohne Pause bremst es rund um den Halt um den gewählten Anteil ab. Pausen gehen von der Filmlänge ab. Jeder Halt kann beim Bearbeiten ein eigenes Timing bekommen.",
-  "Camera, opening & ending": "Kamera, Auftakt & Schluss",
   Camera: "Kamera",
-  "Smooth glide": "Sanftes Gleiten",
+  "Smooth glide": "Gleitend",
   "Close follow": "Dicht dran",
   Opening: "Auftakt",
   "Opening zoom": "Zoom zum Auftakt",
@@ -411,7 +398,480 @@ export default {
   "Film settings are remembered in this browser as the defaults for your next journey. They contain no places, dates, routes or titles.":
     "Dieser Browser merkt sich die Filmeinstellungen als Standard für deine nächste Reise. Sie enthalten keine Orte, Daten, Routen oder Titel.",
 
-  // Photos and garage
+  // Film tab: looks
+  Look: "Look",
+  "Look of the film": "Look des Films",
+  "Quick insert": "Kurzclip",
+  "8 s, silent": "8 s, ohne Ton",
+  "Photo story": "Fotostory",
+  "Title and pictures": "Mit Titel und Bildern",
+  Cinematic: "Kino",
+  "Satellite, slow fades": "Satellit, ruhig",
+  "Day by day": "Tag für Tag",
+  "Day cards, distance": "Tagestitel, Strecke",
+  Bold: "Kräftig",
+  "Loud type, thick line": "Dicke Schrift und Linie",
+  "Night drive": "Nachtfahrt",
+  "Dark, credit required": "Dunkel, mit Quelle",
+  "A look sets many film settings at once. You can change all of them.":
+    "Ein Look stellt viele Filmeinstellungen auf einmal ein. Du kannst sie alle ändern.",
+  "“{name}” applied. Undo brings your settings back.":
+    "„{name}“ ist eingestellt. Mit „Rückgängig“ bekommst du deine Einstellungen zurück.",
+  "Your film uses “{name}”. Every setting can still be changed.":
+    "Dein Film nutzt „{name}“. Alle Einstellungen lassen sich weiter ändern.",
+  "Your film is a mix of your own. A look replaces these settings.":
+    "Dein Film ist eine eigene Mischung. Ein Look ersetzt diese Einstellungen.",
+  On: "An",
+  Off: "Aus",
+
+  // Film tab: length, titles, opening and ending
+  "Format & length": "Format & Länge",
+  "Time for the journey": "Zeit für die Reise",
+  "8 seconds · quick insert": "8 Sekunden · Kurzclip",
+  "Longest film": "Maximale Filmlänge",
+  "60 seconds · one Story": "60 Sekunden · eine Story",
+  "90 seconds": "90 Sekunden",
+  "Included days share the time for the journey. A title, photos and videos add to it, up to the longest film. The time beside the preview counts everything.":
+    "Alle Tage im Film teilen sich die Zeit für die Reise. Titel, Fotos und Videos kommen dazu, bis zur maximalen Filmlänge. Die Zeit neben der Vorschau zählt alles mit.",
+  "Titles & text": "Titel & Text",
+  "Text style": "Schriftstil",
+  "Editorial · classic serif": "Magazin · klassisch mit Serifen",
+  "Bold · large and heavy": "Plakat · groß und fett",
+  "Minimal · small and light": "Schlicht · klein und leicht",
+  "Text animation": "Textanimation",
+  None: "Keine",
+  "Fade in": "Einblenden",
+  "Fade in and rise": "Aufsteigen",
+  "Language in the film": "Sprache im Film",
+  "Opening title": "Titel zum Auftakt",
+  "Opening text": "Text zum Auftakt",
+  "Automatic: journey title or month": "Automatisch: Reisetitel oder Monat",
+  "Opening title stays (seconds)": "Titel bleibt stehen (Sekunden)",
+  "The title comes before the drive and makes the film longer. Without a text of your own it shows the journey’s title, or the month when that title would give a destination away.":
+    "Der Titel kommt vor der Fahrt und verlängert den Film. Ohne eigenen Text zeigt er den Titel der Reise, oder den Monat, falls der Titel ein Ziel verraten würde.",
+  "Day cards": "Tagestitel",
+  "Date · Tue 9 June": "Datum · Di., 9. Juni",
+  "Number · Day 3": "Nummer · Tag 3",
+  "Opening & ending": "Auftakt & Schluss",
+  "The film starts": "Der Film beginnt",
+  "Right away": "Sofort",
+  "From black": "Aus Schwarz",
+  "From white": "Aus Weiß",
+  "Out of a blur": "Aus der Unschärfe",
+  "The film ends": "Der Film endet",
+  "Into black": "In Schwarz",
+  "Into white": "In Weiß",
+  "Into a blur": "In Unschärfe",
+  "A soft start and end suit a film that stands alone. Between your own photos and videos, “Right away” cuts cleanly.":
+    "Ein weicher Anfang und Schluss passen zu einem Film, der für sich steht. Zwischen eigenen Fotos und Videos gibt „Sofort“ einen sauberen Schnitt.",
+  "Recap numbers": "Zahlen im Rückblick",
+  "Count up": "Hochzählen",
+  "Extra recap time (s)": "Rückblick länger (s)",
+  "Distance by plane, train and boat in the recap":
+    "Strecke mit Flugzeug, Bahn und Schiff im Rückblick",
+  "Camera & close-ups": "Kamera & Nahaufnahmen",
+  "Size of names on the map": "Größe der Namen auf der Karte",
+  Small: "Klein",
+  Medium: "Mittel",
+  Large: "Groß",
+  "Very large": "Sehr groß",
+  "1080p": "1080p",
+
+  // Photos and videos: the panel
+  "Add photos & videos": "Fotos & Videos hinzufügen",
+  "Each one finds its place on your route by the time and position in its file. Your files stay in this browser and are never uploaded.":
+    "Zeit und Position in der Datei verraten, wohin jede Aufnahme auf deiner Route gehört. Deine Dateien bleiben in diesem Browser und werden nie hochgeladen.",
+  "Reading your files": "Dateien lesen",
+  "Reading {n} of {total}…": "{n} von {total} wird gelesen…",
+  "Stop reading": "Lesen abbrechen",
+  "Import a journey first. Photos find their place on it.":
+    "Importiere zuerst eine Reise. Deine Fotos finden darauf ihren Platz.",
+  "Photos and videos": "Fotos und Videos",
+  "Your pictures": "Deine Bilder",
+  Settings: "Einstellungen",
+  "Show what it was like.": "Zeig, wie es war.",
+  "Your pictures appear here, sorted by the places of your trip.":
+    "Hier erscheinen deine Bilder, sortiert nach den Orten deiner Reise.",
+  "Photo {name}": "Foto {name}",
+  "Photo of {date}, {name}": "Foto vom {date}, {name}",
+  "Video {name}": "Video {name}",
+  "Video of {date}, {name}": "Video vom {date}, {name}",
+  "{name}, date uncertain": "{name}, Datum unsicher",
+  "In the film": "Im Film",
+  "Not in the film": "Nicht im Film",
+  "Edit: {name}": "Bearbeiten: {name}",
+  "{n} of {total} in the film": "{n} von {total} im Film",
+  "Use all": "Alle verwenden",
+  "Use none": "Keine verwenden",
+  "At the opening": "Beim Auftakt",
+  "Before the recap": "Vor dem Rückblick",
+  Stop: "Halt",
+  "On the road": "Unterwegs",
+  "Files not in this browser": "Dateien nicht in diesem Browser",
+  "Add the same files again and they return to their places.":
+    "Füge dieselben Dateien noch einmal hinzu, dann kehren sie an ihren Platz zurück.",
+  "Find the files": "Dateien suchen",
+  "Outside the film": "Außerhalb des Films",
+  "Taken on other dates or away from the route. Tap one to choose a place for it.":
+    "An anderen Tagen oder abseits der Route aufgenommen. Tippe auf ein Bild und wähle einen Platz dafür.",
+  "Remove these": "Diese entfernen",
+  "Without date and place": "Ohne Datum und Ort",
+  "Tap one to choose where it appears.":
+    "Tippe auf ein Bild und wähle, wo es erscheint.",
+  "Show all photos and videos": "Alle Fotos und Videos zeigen",
+  "Remove all photos and videos": "Alle Fotos und Videos entfernen",
+  "Remove all photos and videos?": "Alle Fotos und Videos entfernen?",
+  "They disappear from this film and this browser. The originals on your device stay as they are.":
+    "Sie verschwinden aus diesem Film und diesem Browser. Die Originale auf deinem Gerät bleiben, wie sie sind.",
+  "Removed. Undo brings it back.":
+    "Entfernt. Mit „Rückgängig“ holst du es zurück.",
+  "Removed. Undo brings them back.":
+    "Entfernt. Mit „Rückgängig“ holst du sie zurück.",
+
+  // Photos and videos: after adding some
+  "{n} photo added": "{n} Foto hinzugefügt",
+  "{n} photos added": "{n} Fotos hinzugefügt",
+  "{n} video added": "{n} Video hinzugefügt",
+  "{n} videos added": "{n} Videos hinzugefügt",
+  "{n} found its place": "{n} hat seinen Platz gefunden",
+  "{n} found their place": "{n} haben ihren Platz gefunden",
+  "They appear at {n} stop": "Sie erscheinen an {n} Halt",
+  "They appear at {n} stops": "Sie erscheinen an {n} Halten",
+  "{n} is left out for now: similar, or enough others there":
+    "{n} bleibt vorerst weg: zu ähnlich, oder dort gibt es schon genug",
+  "{n} are left out for now: similar, or enough others there":
+    "{n} bleiben vorerst weg: zu ähnlich, oder dort gibt es schon genug",
+  "{n} is outside your dates or route":
+    "{n} liegt außerhalb deines Zeitraums oder deiner Route",
+  "{n} are outside your dates or route":
+    "{n} liegen außerhalb deines Zeitraums oder deiner Route",
+  "{n} has no date or place": "{n} hat weder Datum noch Ort",
+  "{n} have no date or place": "{n} haben weder Datum noch Ort",
+  "{n} is back in its place": "{n} ist wieder an seinem Platz",
+  "{n} are back in their places": "{n} sind wieder an ihrem Platz",
+  "{n} was already here": "{n} war schon da",
+  "{n} were already here": "{n} waren schon da",
+  "{n} is too large to keep: it works until you close or reload this tab":
+    "{n} ist zu groß zum Aufbewahren und bleibt nur, bis du diesen Tab schließt oder neu lädst",
+  "{n} are too large to keep: they work until you close or reload this tab":
+    "{n} sind zu groß zum Aufbewahren und bleiben nur, bis du diesen Tab schließt oder neu lädst",
+  "{n} file could not be added": "{n} Datei konnte nicht hinzugefügt werden",
+  "{n} files could not be added":
+    "{n} Dateien konnten nicht hinzugefügt werden",
+  "This browser window cannot keep files, perhaps because it is private. Your pictures work until you close or reload this tab.":
+    "Dieses Browserfenster kann keine Dateien aufbewahren, vielleicht weil es privat ist. Deine Bilder bleiben nur, bis du diesen Tab schließt oder neu lädst.",
+  "Close this message": "Meldung schließen",
+
+  // Photos and videos: settings
+  "What is shown": "Was zu sehen ist",
+  Videos: "Videos",
+  "Where they appear": "Wo sie erscheinen",
+  "At the stop where they were taken": "Am Halt, wo sie entstanden sind",
+  "Where they were taken, also on the road":
+    "Wo sie entstanden sind, auch unterwegs",
+  "All together before the recap": "Alle zusammen vor dem Rückblick",
+  "At most at each stop": "Höchstens je Halt",
+  "Automatic: {n}": "Standard: {n}",
+  "With more than that, the film picks a mix that covers the whole visit. Ones you choose yourself always stay.":
+    "Gibt es mehr, wählt der Film eine Mischung aus dem ganzen Aufenthalt. Was du selbst auswählst, bleibt immer drin.",
+  Length: "Länge",
+  "Make the film longer": "Verlängern den Film",
+  "Keep the film's length": "Filmlänge bleibt gleich",
+  "Each photo": "Jedes Foto",
+  "Each video, at most": "Jedes Video, höchstens",
+  "Play the transition again": "Übergang noch einmal abspielen",
+  Style: "Stil",
+  "Full screen": "Vollbild",
+  "Card on the map": "Kärtchen auf der Karte",
+  "Instant photo": "Sofortbild",
+  Picture: "Bild",
+  "Fill the frame": "Formatfüllend",
+  "Whole picture": "Ganzes Bild",
+  "Movement within a photo": "Bewegung im Foto",
+  Still: "Unbewegt",
+  "Gentle drift": "Sanfte Bewegung",
+  "Livelier drift": "Lebhaftere Bewegung",
+  Transitions: "Übergänge",
+  Appear: "Erscheinen",
+  "From one to the next": "Von einem zum nächsten",
+  "Grow out of the place": "Aus dem Ort herauswachsen",
+  Fade: "Überblenden",
+  Blur: "Unschärfe",
+  "Opening circle": "Kreisblende",
+  "Slide up": "Von unten einschieben",
+  Push: "Schieben",
+  Wipe: "Wischen",
+  Zoom: "Zoom",
+  Cut: "Schnitt",
+  Duration: "Dauer",
+  "Map and text": "Karte und Text",
+  "Stay as it is": "Bleibt stehen",
+  "Move closer first": "Fährt erst näher",
+  Text: "Text",
+  "No text": "Kein Text",
+  Place: "Ort",
+  Date: "Datum",
+  "Place and date": "Ort und Datum",
+  "A caption you write for a single photo or video replaces this text.":
+    "Ein eigener Bildtext zu einem Foto oder Video ersetzt diesen Text.",
+  "Photos are switched off in the settings.":
+    "Fotos sind in den Einstellungen ausgeschaltet.",
+  "Videos are switched off in the settings.":
+    "Videos sind in den Einstellungen ausgeschaltet.",
+  "Your pictures ask for about {need}, but the film has {length} in all, so each is shown more briefly. Let them make the film longer, or use fewer.":
+    "Deine Bilder brauchen etwa {need}, der ganze Film dauert aber nur {length}. Deshalb ist jedes kürzer zu sehen. Lass sie den Film verlängern oder nimm weniger.",
+  "With all these pictures the film would take about {need}. A film can have up to {limit}: use fewer at each stop, or show them more briefly.":
+    "Mit all diesen Bildern würde der Film etwa {need} dauern. Möglich sind bis zu {limit}: Nimm weniger je Halt oder zeig sie kürzer.",
+  "The film is {length} long. Instagram splits Stories after {limit}.":
+    "Der Film dauert {length}. Instagram teilt Storys nach {limit}.",
+  "The film is {length} long with {n} picture.":
+    "Der Film dauert {length}, mit {n} Bild.",
+  "The film is {length} long with {n} pictures.":
+    "Der Film dauert {length}, mit {n} Bildern.",
+
+  // Photos and videos: one of them
+  Default: "Standard",
+  "Previous picture": "Vorheriges Bild",
+  "Next picture": "Nächstes Bild",
+  "Close without saving": "Schließen, ohne zu speichern",
+  "Shown part of the video": "Gezeigter Teil des Videos",
+  "Shows {from} to {to} of {all}": "Zeigt {from} bis {to} von {all}",
+  "Play the shown part": "Gezeigten Teil abspielen",
+  Pause: "Anhalten",
+  Photo: "Foto",
+  Video: "Video",
+  "{date}, date uncertain": "{date}, Datum unsicher",
+  "date unknown": "Datum unbekannt",
+  "with position": "mit Position",
+  Always: "Immer",
+  Never: "Nie",
+  Where: "Wo",
+  "Automatic: {place}": "Automatisch: {place}",
+  "Automatic: no place found": "Automatisch: kein Ort gefunden",
+  "At a stop": "An einem Halt",
+  "At a moment of the journey": "Zu einem Zeitpunkt der Reise",
+  "Date and time on the journey": "Datum und Uhrzeit auf der Reise",
+  Seconds: "Sekunden",
+  Caption: "Bildtext",
+  Optional: "Optional",
+  Save: "Speichern",
+  "Show in film": "Im Film zeigen",
+  Remove: "Entfernen",
+  "Tap what matters most in the picture: it stays visible.":
+    "Tippe auf das Wichtigste im Bild: Es bleibt sichtbar.",
+  "The whole picture is shown.": "Das ganze Bild ist zu sehen.",
+  "What stays visible: {x} % from the left, {y} % from the top. Move it with the arrow keys.":
+    "Das bleibt sichtbar: {x} % von links, {y} % von oben. Mit den Pfeiltasten verschiebst du die Stelle.",
+  "In the film at {place}.": "Im Film bei: {place}.",
+  "In the film on the road, {date}.": "Im Film unterwegs, {date}.",
+  "In the film at the opening.": "Im Film beim Auftakt.",
+  "In the film before the recap.": "Im Film vor dem Rückblick.",
+  "It stays out of the film.": "Bleibt aus dem Film draußen.",
+  "Not in the film at the moment: there are enough others at this place.":
+    "Zurzeit nicht im Film: An diesem Ort gibt es schon genug andere.",
+  "Not in the film at the moment: it is nearly the same as another one.":
+    "Zurzeit nicht im Film: Ein anderes Bild ist fast gleich.",
+  "Not on the dates or the route of the film. Choose a place below.":
+    "Passt nicht zu den Tagen oder der Route des Films. Wähle unten einen Platz.",
+  "The file has no date and no place. Choose a place below.":
+    "Die Datei enthält weder Datum noch Ort. Wähle unten einen Platz.",
+  "Left out by you": "Von dir weggelassen",
+  "Left out: there are enough others at this place":
+    "Weggelassen: An diesem Ort gibt es schon genug andere",
+  "Left out: nearly the same as another one":
+    "Weggelassen: fast gleich wie ein anderes",
+  "The file is not in this browser. Add it again.":
+    "Die Datei ist nicht in diesem Browser. Füge sie noch einmal hinzu.",
+  "Not on the dates or the route of the film. Choose a place.":
+    "Passt nicht zu den Tagen oder der Route des Films. Wähle einen Platz.",
+  "The file has no date and no place. Choose a place.":
+    "Die Datei enthält weder Datum noch Ort. Wähle einen Platz.",
+
+  // Photos and videos: files that do not work
+  "A journey can have up to {n} photos and videos.":
+    "Eine Reise kann bis zu {n} Fotos und Videos haben.",
+  "Not a photo or a video.": "Weder Foto noch Video.",
+  "Photos can have up to {size}.": "Fotos dürfen bis zu {size} groß sein.",
+  "Videos can have up to {size}.": "Videos dürfen bis zu {size} groß sein.",
+  "This browser cannot play the format of this video. Export it as MP4 (H.264) and add that file.":
+    "Dieser Browser kann das Format dieses Videos nicht abspielen. Exportiere es als MP4 (H.264) und füge diese Datei hinzu.",
+  "This browser cannot show HEIC photos. Export them as JPEG, or open this page in Safari.":
+    "Dieser Browser kann keine HEIC-Fotos anzeigen. Exportiere sie als JPEG oder öffne diese Seite in Safari.",
+  "This picture cannot be opened. The file may be damaged.":
+    "Dieses Bild lässt sich nicht öffnen. Vielleicht ist die Datei beschädigt.",
+  "The file is not in this browser.": "Die Datei ist nicht in diesem Browser.",
+  "Empty picture.": "Das Bild ist leer.",
+  "There is no picture.": "Es gibt kein Bild.",
+  "No frame at this time.": "Kein Einzelbild an dieser Stelle.",
+  "The video has no picture at this time.":
+    "Das Video hat an dieser Stelle kein Bild.",
+  "The video does not respond.": "Das Video reagiert nicht.",
+  "The video cannot be played.": "Das Video lässt sich nicht abspielen.",
+  "Outside the file.": "Stelle außerhalb der Datei.",
+  "No room": "Kein Speicherplatz",
+  "The database gave up.": "Die Datenbank hat abgebrochen.",
+  "The database is in use.": "Die Datenbank wird gerade benutzt.",
+  "WebGL 2 is unavailable.": "WebGL 2 ist nicht verfügbar.",
+  "The colour conversion could not be prepared.":
+    "Die Farbumwandlung konnte nicht vorbereitet werden.",
+  "The browser lost its graphics context.":
+    "Der Browser hat seinen Grafikkontext verloren.",
+  "“{name}” could not be read, so the film was not finished. Leave it out of the film or add the file again.":
+    "„{name}“ ließ sich nicht lesen, deshalb wurde der Film nicht fertig. Lass die Aufnahme weg oder füge die Datei noch einmal hinzu.",
+  "A photo or video": "Ein Foto oder Video",
+
+  // Garage: cars
+  Everyday: "Alltag",
+  "Small hatchback": "Kleinwagen",
+  "Saloon car": "Limousine",
+  "Family SUV": "Familien-SUV",
+  "Electric crossover": "Elektro-Crossover",
+  "Sporty & classic": "Sportlich & klassisch",
+  Convertible: "Cabrio",
+  "Classic car": "Oldtimer",
+  Adventure: "Abenteuer",
+  "Pick-up": "Pick-up",
+  "Camper van": "Campingbus",
+  Motorhome: "Wohnmobil",
+  "Vehicle pictures": "Fahrzeugbilder",
+  "Full-length estate roof and rails, rear cargo quarter windows, upright hatch, M twin-kidney nose and four exhaust outlets.":
+    "Langes Kombidach mit Reling, Seitenfenster am Laderaum, steile Heckklappe, M-Doppelniere und vier Auspuffrohre.",
+  "Rounded 911 nose, oval headlights, short coupé cabin and a wide rear engine deck.":
+    "Runde 911-Front, ovale Scheinwerfer, kurze Coupé-Kabine und breites Heck mit Motordeckel.",
+  "Upright squared body, contrast roof, round front lamps and rear-mounted spare wheel.":
+    "Hohe, kantige Karosserie, Dach in Kontrastfarbe, runde Scheinwerfer und Ersatzrad am Heck.",
+  "Short and round, with a contrasting roof and big friendly headlights.":
+    "Kurz und rund, mit Dach in Kontrastfarbe und großen, freundlichen Scheinwerfern.",
+  "Long bonnet, separate boot and slim chrome lines around the windows.":
+    "Lange Motorhaube, abgesetzter Kofferraum und schmale Chromleisten um die Fenster.",
+  "Tall family car with dark cladding, silver rails and a holiday roof box.":
+    "Hohes Familienauto mit dunkler Verkleidung, silberner Reling und Dachbox für den Urlaub.",
+  "One smooth shape with a full glass roof, closed wheels and light bars front and rear.":
+    "Glatt aus einem Guss, mit Glasdach, geschlossenen Felgen und Lichtleisten vorn und hinten.",
+  "Roof down, tan leather seats and the folded hood behind them.":
+    "Offenes Dach, hellbraune Ledersitze und dahinter das gefaltete Verdeck.",
+  "Sixties curves, chrome bumpers, whitewall tyres and a suitcase on the rack.":
+    "Rundungen der Sechziger, Chromstoßstangen, Weißwandreifen und ein Koffer auf dem Gepäckträger.",
+  "Double cab with roof lamps in front of a long open bed.":
+    "Doppelkabine mit Dachlampen vor einer langen, offenen Ladefläche.",
+  "Raised pop-top, surfboard, solar panel and a rolled-up awning.":
+    "Aufgestelltes Dach, Surfbrett, Solarmodul und eine eingerollte Markise.",
+  "Long white living box with skylights, solar panels and air conditioning.":
+    "Langer weißer Wohnaufbau mit Dachfenstern, Solarmodulen und Klimaanlage.",
+
+  // Garage: other vehicles
+  "My car": "Mein Auto",
+  Motorcycle: "Motorrad",
+  Coach: "Reisebus",
+  Bicycle: "Fahrrad",
+  Walker: "Wanderer",
+  "Regional train": "Regionalzug",
+  "High-speed train": "Schnellzug",
+  Tram: "Straßenbahn",
+  Ferry: "Fähre",
+  "Sailing boat": "Segelboot",
+  Airliner: "Flugzeug",
+  "Propeller plane": "Kleinflugzeug",
+  "Motorcycle with its rider, seen from above.":
+    "Motorrad mit Fahrer, von oben gesehen.",
+  "Touring coach with a panoramic screen and forward mirrors.":
+    "Reisebus mit Panoramascheibe und weit vorn sitzenden Spiegeln.",
+  "A cyclist on a round badge that always stays upright.":
+    "Ein Radfahrer auf einem runden Schild, das immer aufrecht bleibt.",
+  "A hiker with backpack and pole on a round badge that always stays upright.":
+    "Ein Wanderer mit Rucksack und Stock auf einem runden Schild, das immer aufrecht bleibt.",
+  "Two short carriages with a driver's cab at both ends.":
+    "Zwei kurze Wagen mit Führerstand an beiden Enden.",
+  "Sleek carriages with bullet noses, a smooth pale roof and speed stripes.":
+    "Schnittige Wagen mit spitzer Nase, glattem hellem Dach und Zierstreifen.",
+  "Three short modules with panoramic glass at both ends.":
+    "Drei kurze Wagenteile mit Panoramascheiben an beiden Enden.",
+  "Car ferry with an open vehicle deck, lifeboats and a coloured funnel.":
+    "Autofähre mit offenem Fahrzeugdeck, Rettungsbooten und farbigem Schornstein.",
+  "Yacht heeling under full sail, with a coloured band in the mainsail.":
+    "Yacht in Schräglage unter vollen Segeln, mit farbigem Streifen im Großsegel.",
+  "Twin-engined airliner with broad coloured wings and a light body.":
+    "Zweistrahliges Verkehrsflugzeug mit breiten, farbigen Flügeln und hellem Rumpf.",
+  "Small high-winged touring aeroplane with a turning propeller.":
+    "Kleines Reiseflugzeug mit hohen Flügeln und drehendem Propeller.",
+
+  // Garage: along the way
+  Cars: "Autos",
+  "Two wheels": "Zweiräder",
+  "Public transport": "Bus & Bahn",
+  "On the water": "Auf dem Wasser",
+  "In the air": "In der Luft",
+  "On foot": "Zu Fuß",
+  "Along the way": "Auf der Reise",
+  "Use what the recording says": "Der Aufzeichnung folgen",
+  "Trains, ferries, flights, walks and rides get their own vehicle. Without it, your car makes the whole journey. Single legs can be changed under each day.":
+    "Züge, Fähren, Flüge, Fußwege und Radfahrten bekommen ihr eigenes Fahrzeug. Sonst fährt dein Auto die ganze Reise. Einzelne Abschnitte änderst du beim jeweiligen Tag.",
+  "Other ways to travel": "Andere Verkehrsmittel",
+  Walks: "Fußwege",
+  "Bicycle rides": "Radfahrten",
+  "Motorcycle rides": "Motorradfahrten",
+  "Bus rides": "Busfahrten",
+  "Train rides": "Zugfahrten",
+  "Tram rides": "Tramfahrten",
+  "Ferries & boats": "Fähren & Boote",
+  Flights: "Flüge",
+  "Vehicle size": "Fahrzeuggröße",
+  Smaller: "Kleiner",
+  Larger: "Größer",
+  "{n} %": "{n} %",
+  "Applies to every vehicle. Trains, ferries and aircraft stay larger than the car.":
+    "Gilt für alle Fahrzeuge. Züge, Fähren und Flugzeuge bleiben größer als das Auto.",
+  "Changing vehicles": "Fahrzeugwechsel",
+  "One grows out of the other": "Eins wächst aus dem anderen",
+  Crossfade: "Ineinander überblenden",
+  Instantly: "Ohne Übergang",
+  "Flight path": "Flugbahn",
+  "Curved arc": "Bogen",
+  "Straight line": "Gerade Linie",
+  "As recorded": "Wie aufgezeichnet",
+  "Curve of the arc": "Krümmung des Bogens",
+  Straight: "Gerade",
+  "Wide arc": "Weiter Bogen",
+  "How far a flight bends away from the direct line.":
+    "Wie weit ein Flug von der direkten Linie abweicht.",
+  "Aircraft lifts off the map": "Flugzeug hebt von der Karte ab",
+  "It grows a little in the air and casts a soft shadow.":
+    "Es wird in der Luft etwas größer und wirft einen weichen Schatten.",
+  "Route line": "Routenlinie",
+  "Line width": "Linienstärke",
+  Fine: "Fein",
+  "Roads are a solid line, walks are dotted, railways have sleepers, and ferries and flights are dashed.":
+    "Straßen sind durchgezogen, Fußwege gepunktet, Bahnstrecken haben Schwellen, Fähren und Flüge sind gestrichelt.",
+
+  // Journey tab: the legs of a day
+  "How you travelled": "So warst du unterwegs",
+  "Read from your recording. Correct a vehicle or its line where it is wrong; the recording itself stays as it is.":
+    "Aus deiner Aufzeichnung gelesen. Wenn ein Fahrzeug oder seine Linie nicht stimmt, korrigiere es hier. Die Aufzeichnung selbst bleibt unverändert.",
+  "Your car makes the whole journey, because “Use what the recording says” is off in the garage. A vehicle chosen here still appears.":
+    "Dein Auto fährt die ganze Reise, weil „Der Aufzeichnung folgen“ in der Garage aus ist. Ein hier gewähltes Fahrzeug erscheint trotzdem.",
+  "Around {place}": "Rund um {place}",
+  "{from} to {to}": "{from} bis {to}",
+  "From {place}": "Ab {place}",
+  "To {place}": "Bis {place}",
+  "On the way to {place}": "Unterwegs nach {place}",
+  "On the way": "Unterwegs",
+  "{date}, {time}": "{date}, {time}",
+  "{start} – {end}": "{start} – {end}",
+  "{span} · {km} km": "{span} · {km} km",
+  "Automatic ({vehicle})": "Automatisch ({vehicle})",
+  "Show in the preview": "In der Vorschau zeigen",
+  "Line, or a change on the way": "Linie oder Wechsel unterwegs",
+  "Line on the map": "Linie auf der Karte",
+  "Change vehicle on the way": "Unterwegs das Fahrzeug wechseln",
+  At: "Um",
+  "New vehicle": "Neues Fahrzeug",
+  "Change here": "Hier wechseln",
+  "Choose a time between {start} and {end}.":
+    "Wähle eine Zeit zwischen {start} und {end}.",
+  "Use the recording for this leg": "Abschnitt wie aufgezeichnet",
+  "Use the recording for the whole day": "Ganzer Tag wie aufgezeichnet",
+
+  // Garage
   "Photos & videos": "Fotos & Videos",
   "Your road companion": "Dein Reisegefährt",
   "Selected vehicle detail": "Gewähltes Fahrzeug im Detail",
@@ -437,6 +897,130 @@ export default {
   "Paint color": "Farbton",
 
   // Export
+  "Make my clips": "Clips erstellen",
+  "Quality and clips": "Qualität und Clips",
+  "1080 × 1920 · 30 fps": "1080 × 1920 · 30 fps",
+  Quality: "Qualität",
+  High: "Hoch",
+  "Smaller file": "Kleinere Datei",
+  "Save as": "Speichern als",
+  "One film": "Ein Film",
+  "Several parts": "Mehrere Teile",
+  "Daily clips": "Tagesclips",
+  "Longest part": "Maximale Länge je Teil",
+  "15 seconds": "15 Sekunden",
+  "30 seconds": "30 Sekunden",
+  "{n} KB": "{n} KB",
+  "{n} MB": "{n} MB",
+  "{n} s": "{n} s",
+  "{n} fps": "{n} fps",
+  "up to {size} each": "je bis zu {size}",
+  "up to {size}": "bis zu {size}",
+  "Only one day has a route, so this makes one film.":
+    "Nur ein Tag hat eine Route, deshalb entsteht ein einzelner Film.",
+  "{n} clips of about {length}. The last one closes with the whole journey.":
+    "{n} Clips von etwa {length}. Der letzte endet mit der ganzen Reise.",
+  "{n} clips of about {length}.": "{n} Clips von etwa {length}.",
+  "Each one says which day it is, like “Day 1 of {n}”.":
+    "In jedem steht, welcher Tag es ist, etwa „Tag 1 von {n}“.",
+  "Turn on the opening title to number them in the film.":
+    "Schalte den Titel zum Auftakt ein, damit sie im Film nummeriert sind.",
+  "{n} files that continue each other: {lengths}. Cut between days where possible, never inside a photo.":
+    "{n} Dateien, die direkt aufeinander folgen: {lengths}. Der Schnitt liegt möglichst zwischen zwei Tagen und nie mitten in einem Foto.",
+  "The film is no longer than {length}, so this makes one file.":
+    "Der Film dauert höchstens {length}, deshalb entsteht eine einzige Datei.",
+  "Longer than 60 seconds: Instagram splits a Story there. “Several parts” cuts it at better places.":
+    "Länger als 60 Sekunden: Dort teilt Instagram eine Story. „Mehrere Teile“ schneidet an besseren Stellen.",
+  "MP4 for Instagram, without sound.": "MP4 für Instagram, ohne Ton.",
+  "This browser saves WebM in real time. Instagram needs MP4: use a current Chrome, Edge or Safari for that.":
+    "Dieser Browser speichert WebM in Echtzeit. Instagram braucht MP4: Nutze dafür eine aktuelle Version von Chrome, Edge oder Safari.",
+  "Video export is unsupported here. Try a current Chrome, Edge, Firefox or Safari.":
+    "Hier lassen sich keine Videos exportieren. Nutze eine aktuelle Version von Chrome, Edge, Firefox oder Safari.",
+
+  // Export: while it runs
+  "Making your film · {percent}%": "Film wird erstellt · {percent} %",
+  "File {n} of {count} · {percent}%": "Datei {n} von {count} · {percent} %",
+  "about {n} min left": "noch etwa {n} min",
+  "about {n} s left": "noch etwa {n} s",
+  "a few seconds left": "noch ein paar Sekunden",
+  "Keep this tab in the foreground until it is done.":
+    "Lass diesen Tab im Vordergrund, bis alles fertig ist.",
+  "Video export cancelled.": "Videoexport abgebrochen.",
+  "The film grew beyond {size} MiB, more than a browser can reliably keep. Choose standard quality, 30 fps, 720p or a shorter film.":
+    "Der Film ist größer als {size} MiB geworden, mehr als ein Browser zuverlässig halten kann. Wähle die Qualität „Standard“, 30 fps, 720p oder einen kürzeren Film.",
+  "The browser’s encoder returned an empty film. Try 720p.":
+    "Der Browser hat einen leeren Film geliefert. Versuch es mit 720p.",
+  "The film's index does not fit its file.":
+    "Das Inhaltsverzeichnis des Films passt nicht zu seiner Datei.",
+
+  // Export: the finished film
+  "Your film is ready": "Dein Film ist fertig",
+  "Your film is ready below the film settings.":
+    "Dein Film ist fertig. Du findest ihn unter den Filmeinstellungen.",
+  "Your clips are ready below the film settings.":
+    "Deine Clips sind fertig. Du findest sie unter den Filmeinstellungen.",
+  "{n} clip is ready": "{n} Clip ist fertig",
+  "{n} clips are ready": "{n} Clips sind fertig",
+  "Finished film": "Fertiger Film",
+  "Your film": "Dein Film",
+  "Day {day} of {days} · {date}": "Tag {day} von {days} · {date}",
+  "Part {part} of {parts}": "Teil {part} von {parts}",
+  "Play {name}": "Abspielen: {name}",
+  "Share {name}": "Teilen: {name}",
+  "Download {name}": "Herunterladen: {name}",
+  "Download {format}": "{format} herunterladen",
+  Download: "Herunterladen",
+  "Download all": "Alle herunterladen",
+  "Share…": "Teilen…",
+  "Share all…": "Alle teilen…",
+  "Choose Instagram and then Story. If Instagram is not listed, download the film and pick it in the Instagram app.":
+    "Wähle Instagram und dann Story. Fehlt Instagram in der Liste, lade den Film herunter und wähle ihn in der Instagram-App aus.",
+  "Send the film to your phone this way or download it. There, add it to your Story in the Instagram app.":
+    "Schick den Film so auf dein Handy oder lade ihn herunter. Dort fügst du ihn in der Instagram-App zu deiner Story hinzu.",
+  "Download the film, then pick it in the Instagram app: new Story, then your gallery.":
+    "Lade den Film herunter und wähle ihn in der Instagram-App aus: neue Story, dann deine Galerie.",
+  "Download the film and send the file to your phone, not through a messenger that shrinks videos. There, add it to your Story in the Instagram app.":
+    "Lade den Film herunter und schick die Datei auf dein Handy, aber nicht über einen Messenger, der Videos verkleinert. Dort fügst du sie in der Instagram-App zu deiner Story hinzu.",
+  "Instagram does not take WebM files. Make the film in a current Chrome, Edge or Safari to get an MP4.":
+    "Instagram nimmt keine WebM-Dateien an. Erstelle den Film in einer aktuellen Version von Chrome, Edge oder Safari, dann bekommst du ein MP4.",
+  "Instagram splits a Story after 60 seconds, wherever that falls.":
+    "Instagram teilt eine Story nach 60 Sekunden, egal an welcher Stelle.",
+  "Cut it into parts instead": "Lieber selbst in Teile schneiden",
+  "Set to several parts. Press “Make my film” again.":
+    "Mehrere Teile sind eingestellt. Tippe noch einmal auf „Film erstellen“.",
+  "You changed the journey since. Make the film again to include the changes.":
+    "Du hast die Reise seitdem geändert. Erstelle den Film noch einmal, damit die Änderungen dabei sind.",
+  "This device could not share the file. Download it instead.":
+    "Dieses Gerät konnte die Datei nicht teilen. Lade sie stattdessen herunter.",
+  "Show what Instagram covers": "Zeigen, was Instagram verdeckt",
+
+  // Export: pictures and file names
+  "Save a picture": "Bild speichern",
+  Show: "Inhalt",
+  "Route with title and numbers": "Route mit Titel und Zahlen",
+  "Route with place names": "Route mit Ortsnamen",
+  "Route only": "Nur die Route",
+  Size: "Größe",
+  Story: "Story",
+  Square: "Quadrat",
+  "Large print": "Für den Druck",
+  "File type": "Dateityp",
+  JPEG: "JPEG",
+  PNG: "PNG",
+  "Save a picture of the route": "Bild der Route speichern",
+  "Save this frame": "Diesen Moment speichern",
+  "“This frame” is where the preview stands now, in full resolution: a cover for your Story, for example.":
+    "„Dieser Moment“ ist die Stelle, an der die Vorschau gerade steht, in voller Auflösung: zum Beispiel als Titelbild für deine Story.",
+  "Drawing the picture…": "Bild wird gezeichnet…",
+  "Saved picture": "Gespeichertes Bild",
+  "The picture could not be saved. Try a smaller size or JPEG.":
+    "Das Bild konnte nicht gespeichert werden. Versuch es kleiner oder als JPEG.",
+  "Source notes (.txt)": "Quellenhinweise (.txt)",
+  "{name}-day-{n}": "{name}-tag-{n}",
+  "{name}-part-{n}": "{name}-teil-{n}",
+  "{name}-route": "{name}-route",
+  "{name}-frame": "{name}-bild",
+  "{name}-sources.txt": "{name}-quellen.txt",
   "Make my film": "Film erstellen",
   "Checking video support…": "Videoformate werden geprüft…",
   "Video export progress": "Fortschritt des Videoexports",
@@ -445,11 +1029,6 @@ export default {
   "Download your film": "Film herunterladen",
   "Download source acknowledgments (.txt)":
     "Quellenhinweise herunterladen (.txt)",
-  "Preparing your Story clip…": "Dein Story-Clip wird vorbereitet…",
-  "Rendering map and encoding MP4…":
-    "Karte wird gezeichnet, MP4 wird erstellt…",
-  "Recording WebM compatibility video…":
-    "Video wird im WebM-Format aufgenommen…",
   "Include a day with recorded route points.":
     "Nimm einen Tag mit aufgezeichneten Routenpunkten in den Film auf.",
   "Choose a film duration of up to 90 seconds.":
@@ -460,12 +1039,6 @@ export default {
     "Dieser Browser kann in der gewählten Größe kein H.264-MP4 erstellen. Nutze eine aktuelle Version von Chrome, Edge oder Safari, oder weiche auf WebM aus.",
   "H.264 MP4 encoding is unavailable here. Use current Chrome, Edge, or Safari for the Instagram preset.":
     "H.264-MP4 ist hier nicht verfügbar. Nutze für die Instagram-Vorgabe eine aktuelle Version von Chrome, Edge oder Safari.",
-  "Video exceeded the 160 MiB memory limit. Choose 720p or a shorter film.":
-    "Das Video überschreitet die Speichergrenze von 160 MiB. Wähle 720p oder einen kürzeren Film.",
-  "Video exceeded the 160 MiB memory limit. Choose a shorter film or 720p.":
-    "Das Video überschreitet die Speichergrenze von 160 MiB. Wähle einen kürzeren Film oder 720p.",
-  "The MP4 was empty or exceeded the memory limit. Try a shorter film.":
-    "Das MP4 war leer oder zu groß für den Speicher. Versuch es mit einem kürzeren Film.",
   "The recorder returned an empty video.":
     "Die Aufnahme hat ein leeres Video ergeben.",
   "The video recorder failed. Try a current browser or 720p.":
@@ -523,14 +1096,6 @@ export default {
   // Import
   "Bring your journey along.": "Nimm deine Reise mit.",
   "Close import": "Import schließen",
-  "Export Timeline manually from the phone that recorded your trip, then choose its JSON here. No Google sign-in is needed; your journey is never uploaded to this server.":
-    "Exportiere die Zeitachse von Hand auf dem Handy, das deine Reise aufgezeichnet hat, und wähle hier die JSON-Datei. Du brauchst dafür keine Google-Anmeldung, und deine Reise wird nie auf diesen Server hochgeladen.",
-  "Show me how to export": "So geht der Export",
-  "Choose Timeline JSON files": "JSON-Dateien der Zeitachse wählen",
-  "or drop them here · multiple monthly files welcome":
-    "oder hier ablegen · auch mehrere Monatsdateien",
-  "You choose the dates in the next step. Up to 50 MiB per import batch; very large histories may need to be split. Older Takeout ZIPs must be extracted first. Processing stays in your browser.":
-    "Den Zeitraum wählst du im nächsten Schritt. Pro Import sind bis zu 50 MiB möglich, sehr große Verläufe musst du eventuell aufteilen. Entpacke ältere Takeout-ZIPs vorher. Alles wird in deinem Browser verarbeitet.",
   "Restore an editable Roamframe backup":
     "Bearbeitbare Roamframe-Sicherung wiederherstellen",
   "Merge with the current journey and remove duplicates":
@@ -539,10 +1104,6 @@ export default {
   Back: "Zurück",
   "The import batch exceeds 50 MiB. Select fewer files.":
     "Die Dateien sind zusammen größer als 50 MiB. Wähle weniger Dateien.",
-  "Choose JSON files. Extract Takeout ZIPs first.":
-    "Wähle JSON-Dateien. Entpacke Takeout-ZIPs vorher.",
-  "No valid Timeline records were found. Check the device export and JSON format.":
-    "Keine gültigen Aufzeichnungen der Zeitachse gefunden. Prüfe den Export vom Gerät und das JSON-Format.",
   "This JSON exceeds the 50 MiB import limit. Use a smaller export.":
     "Diese JSON-Datei überschreitet die Importgrenze von 50 MiB. Nutze einen kleineren Export.",
   "This file is not valid JSON. Select Timeline JSON, not a ZIP, screenshot, or PDF.":
@@ -577,8 +1138,121 @@ export default {
   "This export has route points but no named visits. Add story stops manually if desired.":
     "Dieser Export enthält Routenpunkte, aber keine benannten Besuche. Halte kannst du selbst hinzufügen.",
 
+  "Choose the Timeline JSON you exported from your phone, GPX tracks from Komoot, Strava, Garmin or OsmAnd, or both together. No Google sign-in is needed; your journey is never uploaded to this server.":
+    "Wähle die JSON-Datei der Zeitachse aus deinem Handy, GPX-Tracks aus Komoot, Strava, Garmin oder OsmAnd, oder beides zusammen. Du brauchst keine Google-Anmeldung, und deine Reise wird nie auf diesen Server hochgeladen.",
+  "Show me how to export Timeline": "So exportierst du die Zeitachse",
+  "Choose Timeline JSON or GPX files": "Zeitachse (JSON) oder GPX wählen",
+  "or drop them here · several files at once are welcome":
+    "oder hier ablegen · gern mehrere auf einmal",
+  "You choose the dates in the next step. Up to 50 MiB per import batch; very large histories may need to be split. Older Takeout ZIPs must be extracted first; export FIT, TCX or KML recordings as GPX. Processing stays in your browser.":
+    "Den Zeitraum wählst du im nächsten Schritt. Pro Import sind bis zu 50 MiB möglich, sehr große Verläufe musst du eventuell aufteilen. Entpacke ältere Takeout-ZIPs vorher und exportiere Aufzeichnungen in FIT, TCX oder KML als GPX. Alles wird in deinem Browser verarbeitet.",
+  "Google’s encrypted backup and Maps searches/directions are not readable recorded travel history. Roamframe imports exported Timeline JSON and GPX files.":
+    "Googles verschlüsselte Sicherung sowie Suchanfragen und Routen aus Maps enthalten keinen lesbaren Reiseverlauf. Roamframe liest die exportierte JSON-Datei der Zeitachse und GPX-Dateien.",
+  "Reading your files…": "Dateien werden gelesen…",
+  "Preparing your days…": "Tage werden vorbereitet…",
+  "Extract the ZIP first, then choose the JSON or GPX files in it.":
+    "Entpacke das ZIP und wähle dann die JSON- oder GPX-Dateien daraus.",
+  "{format} files cannot be read. Choose Google Timeline JSON or GPX; Garmin Connect, Strava, Komoot and OsmAnd can export the same recording as GPX.":
+    "{format}-Dateien lassen sich nicht lesen. Wähle die JSON-Datei der Google-Zeitachse oder GPX; Garmin Connect, Strava, Komoot und OsmAnd können dieselbe Aufzeichnung als GPX exportieren.",
+  "Choose Google Timeline JSON or GPX files. “{name}” is neither.":
+    "Wähle JSON-Dateien der Google-Zeitachse oder GPX-Dateien. „{name}“ ist keins von beiden.",
+  "No recorded days were found. Check that the files are Timeline exports or GPX tracks.":
+    "Keine aufgezeichneten Tage gefunden. Prüfe, ob die Dateien Exporte der Zeitachse oder GPX-Tracks sind.",
+  "{name}: {problem}": "{name}: {problem}",
+
+  // Import: days and trips
+  "Your file has records on {n} day, {dates}.":
+    "Deine Datei enthält Aufzeichnungen von {n} Tag, {dates}.",
+  "Your file has records on {n} days, {dates}.":
+    "Deine Datei enthält Aufzeichnungen von {n} Tagen, {dates}.",
+  "Your {files} files have records on {n} day, {dates}.":
+    "Deine {files} Dateien enthalten Aufzeichnungen von {n} Tag, {dates}.",
+  "Your {files} files have records on {n} days, {dates}.":
+    "Deine {files} Dateien enthalten Aufzeichnungen von {n} Tagen, {dates}.",
+  "Choose a trip, or the first and last day yourself.":
+    "Wähle eine Reise, oder den ersten und letzten Tag selbst.",
+  "Choose the first and last day of your trip.":
+    "Wähle den ersten und den letzten Tag deiner Reise.",
+  "Only these days can be chosen.": "Nur diese Tage stehen zur Wahl.",
+  "Trips found": "Gefundene Reisen",
+  "Day trips found": "Gefundene Tagesausflüge",
+  "Day trips": "Tagesausflüge",
+  "{n} km": "{n} km",
+  "{n} mi": "{n} mi",
+  "Show all ({n})": "Alle zeigen ({n})",
+  "Show fewer": "Weniger zeigen",
+  "Continue with {n} day": "Weiter mit {n} Tag",
+  "Continue with {n} days": "Weiter mit {n} Tagen",
+  "Replace this edit?": "Diese Bearbeitung ersetzen?",
+  "The current journey has unsaved changes. Download a backup before replacing it if you need to keep them.":
+    "Die aktuelle Reise hat ungesicherte Änderungen. Sichere sie vorher, wenn du sie behalten willst.",
+  "My new journey": "Meine neue Reise",
+  "{n} day is ready to edit.": "{n} Tag ist bereit zum Bearbeiten.",
+  "{n} days are ready to edit.": "{n} Tage sind bereit zum Bearbeiten.",
+  "{n} day is merged into your journey.":
+    "{n} Tag ist jetzt Teil deiner Reise.",
+  "{n} days are merged into your journey.":
+    "{n} Tage sind jetzt Teil deiner Reise.",
+  "{n} import note": "{n} Hinweis zum Import",
+  "{n} import notes": "{n} Hinweise zum Import",
+  "{n} unnamed stop was named after a town within {km} km; edit any name in the stop list.":
+    "{n} Halt ohne Namen heißt jetzt nach einem Ort im Umkreis von {km} km. Alle Namen lassen sich in der Liste der Halte ändern.",
+  "{n} unnamed stops were named after a town within {km} km; edit any name in the stop list.":
+    "{n} Halte ohne Namen heißen jetzt nach Orten im Umkreis von {km} km. Alle Namen lassen sich in der Liste der Halte ändern.",
+  "This planned route has no recording times. It was placed on {date} with evenly spaced times.":
+    "Diese geplante Route hat keine Aufzeichnungszeiten. Sie liegt jetzt auf dem {date}, mit gleichmäßig verteilten Zeiten.",
+  "{n} planned routes have no recording times. Each was placed on a day of its own, from {date}, with evenly spaced times.":
+    "{n} geplante Routen haben keine Aufzeichnungszeiten. Jede hat ab dem {date} einen eigenen Tag bekommen, mit gleichmäßig verteilten Zeiten.",
+
+  // Import: GPX
+  "This file is empty or not a GPX recording.":
+    "Diese Datei ist leer oder keine GPX-Aufzeichnung.",
+  "This GPX file exceeds the 50 MiB import limit. Use a smaller file.":
+    "Diese GPX-Datei überschreitet die Importgrenze von 50 MiB. Nutze eine kleinere Datei.",
+  "This GPX file has too many points. Split it into smaller files.":
+    "Diese GPX-Datei hat zu viele Punkte. Teile sie in kleinere Dateien auf.",
+  "This GPX file is nested too deeply to be a recording.":
+    "Diese GPX-Datei ist zu tief verschachtelt für eine Aufzeichnung.",
+  "This is a {format} file. Roamframe reads GPX and Google Timeline JSON; most apps can export the same recording as GPX.":
+    "Das ist eine {format}-Datei. Roamframe liest GPX und die JSON-Datei der Google-Zeitachse; die meisten Apps können dieselbe Aufzeichnung als GPX exportieren.",
+  "This XML file is not a GPX recording. Export the activity as GPX.":
+    "Diese XML-Datei ist keine GPX-Aufzeichnung. Exportiere die Aktivität als GPX.",
+  "This GPX file holds only places without times. Export a recorded track or a route.":
+    "Diese GPX-Datei enthält nur Orte ohne Zeiten. Exportiere einen aufgezeichneten Track oder eine Route.",
+  "This GPX file contains no track, route or waypoint.":
+    "Diese GPX-Datei enthält weder Track noch Route oder Wegpunkt.",
+  "GPX files store times in UTC. Days and arrival times follow the time zone of this device.":
+    "GPX-Dateien speichern Zeiten in UTC. Tage und Ankunftszeiten richten sich nach der Zeitzone dieses Geräts.",
+  "A GPX file ends early, probably because its recording was interrupted. Everything before that was read.":
+    "Eine GPX-Datei bricht vorzeitig ab, wahrscheinlich weil die Aufzeichnung unterbrochen wurde. Alles davor wurde gelesen.",
+  "Planned routes without times were left out, because the same file holds a recording.":
+    "Geplante Routen ohne Zeiten wurden weggelassen, weil dieselbe Datei eine Aufzeichnung enthält.",
+  "Closely spaced GPX points were thinned out; every track keeps its shape within {n} metres.":
+    "Dicht liegende GPX-Punkte wurden ausgedünnt. Jeder Track behält seine Form auf {n} Meter genau.",
+  "{n} pause of ten minutes or more became an editable stop.":
+    "{n} Pause ab zehn Minuten ist jetzt ein bearbeitbarer Halt.",
+  "{n} pauses of ten minutes or more became editable stops.":
+    "{n} Pausen ab zehn Minuten sind jetzt bearbeitbare Halte.",
+  "{n} waypoint away from the track was left out.":
+    "{n} Wegpunkt abseits des Tracks wurde weggelassen.",
+  "{n} waypoints away from the track were left out.":
+    "{n} Wegpunkte abseits des Tracks wurden weggelassen.",
+  "{n} GPX point without a valid position was left out.":
+    "{n} GPX-Punkt ohne gültige Position wurde weggelassen.",
+  "{n} GPX points without a valid position were left out.":
+    "{n} GPX-Punkte ohne gültige Position wurden weggelassen.",
+  "{n} GPX point without a time was left out.":
+    "{n} GPX-Punkt ohne Zeit wurde weggelassen.",
+  "{n} GPX points without a time were left out.":
+    "{n} GPX-Punkte ohne Zeit wurden weggelassen.",
+
   // Backups and this tab's draft
   "Backup exceeds 50 MiB.": "Die Sicherung ist größer als 50 MiB.",
+  "Restore this backup?": "Diese Sicherung wiederherstellen?",
+  "This replaces the current tab edit. Download a journey backup first if you want to keep it.":
+    "Sie ersetzt die Reise in diesem Tab. Sichere die Reise vorher, wenn du sie behalten willst.",
+  "Journey restored in this tab. No data was uploaded.":
+    "Deine Reise ist wieder da, nur in diesem Tab. Es wurden keine Daten hochgeladen.",
   "This is not a supported Roamframe journey backup.":
     "Das ist keine unterstützte Roamframe-Sicherung.",
   "Your journey is back in this tab. Download its backup to keep it.":
@@ -603,7 +1277,7 @@ export default {
   day: "Tag",
   stop: "Halt",
   activity: "Aktivität",
-  settings: "Einstellungen",
+  settings: "Filmeinstellungen",
   "route point": "Routenpunkt",
   "photo or video": "Foto oder Video",
   "transport section": "Abschnitt mit eigenem Fahrzeug",
@@ -672,8 +1346,6 @@ export default {
     "<1>Exportiere auf dem Handy.</1> Google speichert die Zeitachse auf deinem Gerät. Eine Website kann sie nicht abrufen und keinen Export starten.",
   "<1>Make it a story.</1> Import the JSON, choose your days, edit the stops, and download your film.":
     "<1>Mach eine Geschichte daraus.</1> Importiere die JSON-Datei, wähle deine Tage, bearbeite die Halte und lade deinen Film herunter.",
-  "Google’s encrypted backup and Maps searches/directions are not readable recorded travel history. Roamframe imports exported Timeline JSON only.":
-    "Googles verschlüsselte Sicherung sowie Suchen und Routen in Google Maps sind kein lesbarer Reiseverlauf. Roamframe importiert nur die exportierte JSON-Datei der Zeitachse.",
   "Let’s explore": "Los geht’s",
   "Read the field guide": "Anleitung lesen",
   "DEMO · The Alpine way": "DEMO · Der Weg durch die Alpen",

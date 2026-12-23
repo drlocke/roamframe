@@ -45,6 +45,7 @@ const PLACEHOLDER_TITLES = new Set([
   "Meine neue Reise",
   "Minha nova viagem",
   "Untitled journey",
+  "Reise ohne Titel",
 ]);
 /** A card appears, stays about a second and leaves. */
 const ENTER = 0.45,

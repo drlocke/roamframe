@@ -20,7 +20,7 @@ import { STORY_SECONDS, videoBitrate } from "./video-format.js";
 import { exportCredits } from "./map-provider.js";
 import { ROAD_FILL_NOTES, hasRoadFills } from "./road-fill.js";
 import { PLACE_NAME_NOTES } from "./place-names.js";
-import { locale, number, t, tn } from "./i18n.js";
+import { language, locale, number, t, tn } from "./i18n.js";
 
 const $ = (selector) => document.querySelector(selector);
 /** Browsers drop downloads that follow each other too closely. */
@@ -74,14 +74,15 @@ export function exportPanel(editor) {
   let controller = null,
     /** A picture is being made. */
     drawing = null,
-    /** Finished films: `{ file, url, poster, seconds, width, height, title }`. */
+    /** Finished films: `{ file, url, poster, seconds, width, height, clip }`. */
     films = [],
     /** What they were made from: `{ print, credits, name, title }`. */
     source = null,
     picture = null,
     /** "mp4", "webm", "none", or null while it is not known yet. */
     format = null,
-    formatFor = "";
+    formatFor = "",
+    spoken = language();
   const urls = new Set();
   const urlFor = (blob) => {
     const url = URL.createObjectURL(blob);
@@ -206,6 +207,11 @@ export function exportPanel(editor) {
       ? t("Part {part} of {parts}", { part: index, parts: count })
       : t("Your film");
   }
+  /** Tells the files of one export apart. */
+  function fileName(name, { kind, number: n }) {
+    if (kind === "day") return t("{name}-day-{n}", { name, n });
+    return kind === "part" ? t("{name}-part-{n}", { name, n }) : name;
+  }
   function timeLeft(seconds) {
     if (seconds === null) return "";
     const rest = coarseSeconds(seconds);
@@ -269,13 +275,13 @@ export function exportPanel(editor) {
           const clip = clips[index],
             { width, height } = dimensions(project.settings);
           films.push({
-            file: new File([blob], `${name}${clip.suffix}.${extension}`, {
+            file: new File([blob], `${fileName(name, clip)}.${extension}`, {
               type: blob.type.split(";")[0],
             }),
             url: urlFor(blob),
             poster: poster && urlFor(poster),
             seconds: duration ?? clip.seconds,
-            title: clipTitle(clip),
+            clip,
             width,
             height,
           });
@@ -347,8 +353,8 @@ export function exportPanel(editor) {
       else video.removeAttribute("poster");
       video.src = film.url;
       video.style.setProperty("--shape", film.width / film.height);
-      video.setAttribute("aria-label", film.title);
     }
+    video.setAttribute("aria-label", clipTitle(film.clip));
     $("#resultFacts").textContent = facts(film);
     for (const button of $("#resultList").querySelectorAll(".result-play"))
       button.setAttribute(
@@ -381,13 +387,13 @@ export function exportPanel(editor) {
   function resultItem(film) {
     const item = document.createElement("li"),
       { esc, icon } = editor;
-    item.innerHTML = `<button type="button" class="result-play" data-url="${film.url}" aria-label="${esc(t("Play {name}", { name: film.title }))}">${film.poster ? `<img src="${film.poster}" alt="" />` : ""}${icon("play")}</button><div><strong>${esc(film.title)}</strong><span>${esc(`${length(film.seconds)} · ${fileSize(film.file.size)}`)}</span></div>${canShareFiles([film.file]) ? `<button type="button" class="soft square" data-share aria-label="${esc(t("Share {name}", { name: film.title }))}">${icon("share")}</button>` : ""}<a class="soft square" href="${film.url}" download="${esc(film.file.name)}" aria-label="${esc(t("Download {name}", { name: film.title }))}">${icon("download")}</a>`;
+    item.innerHTML = `<button type="button" class="result-play" data-url="${film.url}" aria-label="${esc(t("Play {name}", { name: clipTitle(film.clip) }))}">${film.poster ? `<img src="${film.poster}" alt="" />` : ""}${icon("play")}</button><div><strong>${esc(clipTitle(film.clip))}</strong><span>${esc(`${length(film.seconds)} · ${fileSize(film.file.size)}`)}</span></div>${canShareFiles([film.file]) ? `<button type="button" class="soft square" data-share aria-label="${esc(t("Share {name}", { name: clipTitle(film.clip) }))}">${icon("share")}</button>` : ""}<a class="soft square" href="${film.url}" download="${esc(film.file.name)}" aria-label="${esc(t("Download {name}", { name: clipTitle(film.clip) }))}">${icon("download")}</a>`;
     item.querySelector(".result-play").onclick = () => play(film, true);
     const share = item.querySelector("[data-share]");
-    if (share) share.onclick = () => send([film.file], film.title);
+    if (share) share.onclick = () => send([film.file], clipTitle(film.clip));
     return item;
   }
-  function renderFilms() {
+  function renderFilms(shown = films[0]) {
     const several = films.length > 1,
       single = films.length === 1 ? films[0] : null,
       link = $("#downloadVideo"),
@@ -428,7 +434,7 @@ export function exportPanel(editor) {
     $("#shareHint").textContent = shareHint(shareable);
     $("#longFilmHint").hidden =
       !single || single.seconds <= STORY_SECONDS + 0.5;
-    play(films[0], false);
+    play(shown, false);
     renderStale();
   }
   function renderStale() {
@@ -456,7 +462,7 @@ export function exportPanel(editor) {
     $("#pictureImage").removeAttribute("src");
     $("#downloadPicture").removeAttribute("href");
   }
-  async function makePicture(button, suffix, draw) {
+  async function makePicture(button, fileName, draw) {
     const current = editor.project();
     if (!current || controller || drawing) return;
     editor.pause();
@@ -478,7 +484,7 @@ export function exportPanel(editor) {
         });
       if (own.signal.aborted) return;
       const { blob, width, height, extension } = result,
-        name = `${editor.slug(project.title)}-${suffix}.${extension}`;
+        name = `${fileName(editor.slug(project.title))}.${extension}`;
       picture = {
         file: new File([blob], name, { type: blob.type }),
         url: urlFor(blob),
@@ -487,11 +493,13 @@ export function exportPanel(editor) {
         name: editor.slug(project.title),
       };
       $("#pictureImage").src = picture.url;
-      $("#pictureFacts").textContent = [
-        pixels(width, height),
-        extension.toUpperCase(),
-        fileSize(blob.size),
-      ].join(" · ");
+      picture.facts = () =>
+        [
+          pixels(width, height),
+          extension.toUpperCase(),
+          fileSize(blob.size),
+        ].join(" · ");
+      $("#pictureFacts").textContent = picture.facts();
       const link = $("#downloadPicture"),
         shareable = canShareFiles([picture.file]);
       link.href = picture.url;
@@ -577,22 +585,25 @@ export function exportPanel(editor) {
     if (source)
       editor.download(
         new Blob([source.credits], { type: "text/plain;charset=utf-8" }),
-        `${source.name}-sources.txt`,
+        t("{name}-sources.txt", { name: source.name }),
       );
   };
   $("#saveRoute").onclick = ({ currentTarget }) =>
-    makePicture(currentTarget, "route", ({ routePicture }, project, options) =>
-      routePicture(project, {
-        ...options,
-        content: $("#pictureContent").value,
-        size: $("#pictureSize").value,
-      }),
+    makePicture(
+      currentTarget,
+      (name) => t("{name}-route", { name }),
+      ({ routePicture }, project, options) =>
+        routePicture(project, {
+          ...options,
+          content: $("#pictureContent").value,
+          size: $("#pictureSize").value,
+        }),
     );
   $("#saveFrame").onclick = ({ currentTarget }) => {
     const seconds = editor.time();
     return makePicture(
       currentTarget,
-      "frame",
+      (name) => t("{name}-frame", { name }),
       ({ framePicture }, project, options) =>
         framePicture(project, seconds, options),
     );
@@ -602,7 +613,7 @@ export function exportPanel(editor) {
     if (picture)
       editor.download(
         new Blob([picture.credits], { type: "text/plain;charset=utf-8" }),
-        `${picture.name}-sources.txt`,
+        t("{name}-sources.txt", { name: picture.name }),
       );
   };
   $("#safeAreaBtn").onclick = () => {
@@ -636,6 +647,13 @@ export function exportPanel(editor) {
       renderButtons();
       renderStale();
       placeSafeArea();
+      // Names, dates and sizes of finished files, after a change of language.
+      if (spoken !== language()) {
+        spoken = language();
+        const playing = $("#resultVideo").getAttribute("src");
+        if (films.length) renderFilms(films.find(({ url }) => url === playing));
+        if (picture) $("#pictureFacts").textContent = picture.facts();
+      }
       void checkFormat(settings);
     },
     renderDay() {},

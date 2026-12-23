@@ -297,6 +297,10 @@ function slug(s) {
   return (
     s
       .toLowerCase()
+      .normalize("NFC")
+      .replace(/[äöüß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", ß: "ss" })[c])
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 70) || "journey"
@@ -749,7 +753,7 @@ function renderDay() {
       .map((s, i) => {
         const on = isStopIncluded(s, i, d.stops, project.settings),
           name = stopName(s.name);
-        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="${esc(t("Include {name}", { name }))}"><span><strong>${esc(name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${t("{n} min", { n: number(Math.round(s.durationMinutes)) })} · ${on ? t("In film") : t("Skipped")}</small></span></label>${s.include === null ? `<span class="badge" title="${t("Chosen by the major-stop rule")}">${t("Auto")}</span>` : `<span class="badge custom" title="${t("You chose this stop")}">${t("Custom")}</span>`}<button data-stop-edit="${i}" class="icon-button" aria-label="${esc(t("Edit {name}", { name }))}" title="${t("Edit stop")}">${icon("edit")}</button></li>`;
+        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="${esc(t("Include {name}", { name }))}"><span><strong>${esc(name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${t("{n} min", { n: number(Math.round(s.durationMinutes)) })} · ${on ? t("In film") : t("Skipped")}</small></span></label>${s.include === null ? `<span class="badge" title="${t("Chosen by the major-stop rule")}">${t("Automatic")}</span>` : `<span class="badge custom" title="${t("You chose this stop")}">${t("Custom")}</span>`}<button data-stop-edit="${i}" class="icon-button" aria-label="${esc(t("Edit {name}", { name }))}" title="${t("Edit stop")}">${icon("edit")}</button></li>`;
       })
       .join(
         "",
@@ -1559,8 +1563,11 @@ async function importFiles(files) {
     // Among several files, say which one it was.
     feedback.textContent =
       files.length > 1 && reading && !e.message.includes(reading)
-        ? t("{name}: {problem}", { name: reading, problem: e.message })
-        : e.message;
+        ? t("{name}: {problem}", {
+            name: reading,
+            problem: translateMessage(e.message),
+          })
+        : translateMessage(e.message);
   } finally {
     if (run === importRun) {
       $("#timelineFiles").disabled = false;
@@ -1610,7 +1617,7 @@ function chooseDates({ days, tracks, planned, warnings, fileCount }) {
   $("#importNotes ul").replaceChildren(
     ...warnings.map((warning) => {
       const item = document.createElement("li");
-      item.textContent = warning;
+      item.textContent = translateMessage(warning);
       return item;
     }),
   );
@@ -1681,7 +1688,7 @@ $("#importContinue").onclick = async () => {
         ))
       )
         return;
-      setProject(preferred(createProject(days)));
+      setProject(preferred(createProject(days, t("My new journey"))));
     }
     $("#importDialog").close();
     // On narrow screens the journey starts below the introduction.
@@ -1707,7 +1714,7 @@ $("#importContinue").onclick = async () => {
     toast(renamed ? `${ready} ${names}` : ready);
   } catch (e) {
     $("#rangeSummary").className = "warning";
-    $("#rangeSummary").textContent = e.message;
+    $("#rangeSummary").textContent = translateMessage(e.message);
   } finally {
     if (run === importRun) {
       button.disabled = false;
@@ -1752,14 +1759,16 @@ $("#backupFile").onchange = async (e) => {
       project &&
       dirty &&
       !(await confirmAction(
-        "Restore this backup?",
-        "This replaces the current tab edit. Download a journey backup first if you want to keep it.",
+        t("Restore this backup?"),
+        t(
+          "This replaces the current tab edit. Download a journey backup first if you want to keep it.",
+        ),
       ))
     )
       return;
     setProject(restored);
     $("#importDialog").close();
-    toast("Journey restored in this tab. No data was uploaded.");
+    toast(t("Journey restored in this tab. No data was uploaded."));
   } catch (e) {
     error(e);
   } finally {

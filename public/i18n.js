@@ -48,13 +48,21 @@ export const tn = (n, one, many, values = {}) =>
 
 const escaped = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 const NUMERIC = /^\d[\d.,]*$/;
+const PLACEHOLDER = /\{(\w+)\}/;
 /** Finds the text with placeholders that a finished sentence was made from:
- * "{n} days" for "3 days", with its values. `{n}` stands for a number. */
-function matcher(texts) {
+ * "{n} days" for "3 days", with its values. `{n}` stands for a number. Texts
+ * with too few words of their own would match too much: `least` is the number
+ * of letters that they need. */
+function matcher(texts, least) {
   const patterns = texts
-    .filter((text) => /\{\w+\}/.test(text))
+    .filter((text) => {
+      const [, ...more] = text.split(PLACEHOLDER);
+      if (!more.length) return false;
+      const letters = text.replace(/\{\w+\}|\P{L}/gu, "").length;
+      return letters >= (/^\{n\} \p{L}+$/u.test(text) ? 1 : least);
+    })
     .map((text) => {
-      const parts = text.split(/\{(\w+)\}/),
+      const parts = text.split(PLACEHOLDER),
         literal = parts.filter((_, i) => i % 2 === 0);
       return {
         text,
@@ -87,8 +95,10 @@ function lookup(words) {
       if (!reverse.has(value)) reverse.set(value, key);
     lookups.set(words, {
       reverse,
-      fromEnglish: matcher(Object.keys(words)),
-      toEnglish: matcher([...reverse.keys()]),
+      // Any English error can come along here: "Failed to fetch" is not
+      // "{from} to {to}".
+      fromEnglish: matcher(Object.keys(words), 9),
+      toEnglish: matcher([...reverse.keys()], 1),
     });
   }
   return lookups.get(words);

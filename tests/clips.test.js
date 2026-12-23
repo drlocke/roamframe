@@ -190,7 +190,6 @@ test("days without a route are left out, and one day needs no series", () => {
   assert.equal(others.length, 0);
   assert.equal(clip.kind, "film");
   assert.equal(clip.project, project);
-  assert.equal(clip.suffix, "");
 });
 
 test("photos and videos stay with their day", () => {
@@ -214,20 +213,23 @@ test("photos and videos stay with their day", () => {
   );
 });
 
-test("the planned files carry distinct names and their lengths", () => {
+test("the planned files are numbered and carry their lengths", () => {
   const project = journey(4, { duration: 60, clips: "parts", clipSeconds: 30 }),
     plan = prepareStory(project),
     parts = plannedClips(project, plan);
   assert.ok(parts.length >= 2);
   assert.ok(parts.every((part) => part.project === project));
-  assert.equal(new Set(parts.map(({ suffix }) => suffix)).size, parts.length);
+  assert.deepEqual(
+    parts.map(({ kind, number }) => [kind, number]),
+    parts.map((_, i) => ["part", i + 1]),
+  );
   assert.ok(
     Math.abs(parts.reduce((sum, { seconds }) => sum + seconds, 0) - 60) < 1e-9,
   );
   project.settings.clips = "days";
   assert.deepEqual(
-    plannedClips(project, plan).map(({ suffix }) => suffix),
-    ["-day-1", "-day-2", "-day-3", "-day-4"],
+    plannedClips(project, plan).map(({ kind, number }) => [kind, number]),
+    [1, 2, 3, 4].map((day) => ["day", day]),
   );
 });
 
