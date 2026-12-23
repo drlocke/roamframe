@@ -32,13 +32,13 @@ const PATH_LABELS = {
   arc: "Curved arc",
 };
 /** Every vehicle for a leg, by the way it travels. */
-const GROUPS = [
-  ["Cars", ["car", ...CARS]],
-  ["Two wheels", ["motorcycle", "bicycle"]],
-  ["Public transport", ["coach", "train", "highspeed", "tram"]],
-  ["On the water", ["ferry", "sailboat"]],
-  ["In the air", ["airliner", "propeller"]],
-  ["On foot", ["walker"]],
+const groups = () => [
+  [t("Cars"), ["car", ...CARS]],
+  [t("Two wheels"), ["motorcycle", "bicycle"]],
+  [t("Public transport"), ["coach", "train", "highspeed", "tram"]],
+  [t("On the water"), ["ferry", "sailboat"]],
+  [t("In the air"), ["airliner", "propeller"]],
+  [t("On foot"), ["walker"]],
 ];
 const nameOf = (id) => t(id === "car" ? "My car" : VEHICLES[id].name);
 
@@ -56,10 +56,10 @@ function node(tag, properties = {}, ...children) {
 const option = (value, text, selected = false) =>
   node("option", { value, selected, defaultSelected: selected }, text);
 const vehicleGroups = (selected) =>
-  GROUPS.map(([label, ids]) =>
+  groups().map(([label, ids]) =>
     node(
       "optgroup",
-      { label: t(label) },
+      { label },
       ...ids.map((id) => option(id, nameOf(id), id === selected)),
     ),
   );
@@ -361,7 +361,7 @@ export function transportPanel(editor) {
           { className: "leg-split" },
           node("legend", {}, t("Change vehicle on the way")),
           node("label", {}, t("At"), time),
-          node("label", {}, t("To"), next),
+          node("label", {}, t("New vehicle"), next),
           node(
             "button",
             {

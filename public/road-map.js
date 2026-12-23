@@ -31,6 +31,7 @@ import {
 } from "./label-layout.js";
 import { getTripStats } from "./trip-stats.js";
 import { isNeutralStopName } from "./model.js";
+import { t, translateMessage } from "./i18n.js";
 import { drawOverview, overviewContent } from "./overview-card.js";
 import { drawChapter } from "./film-titles.js";
 import { endingLayout } from "./trip-stats.js";
@@ -547,7 +548,7 @@ export function composeRoadFrame(
   // Other sources retain the attribution required by their own licences.
   const inset = storyInsets(w, h);
   if (state.phase === "empty")
-    label(c, "Include a day to preview.", inset.x, inset.top, u * 0.03, ink);
+    label(c, t("Include a day to preview."), inset.x, inset.top, u * 0.03, ink);
   else drawChapter(c, plan, state, w, h);
   if (state.statsOpacity > 0) {
     let stats = statsCache.get(plan);
@@ -634,13 +635,13 @@ function placeholder(canvas, message, error = false) {
   c.fillStyle = "#285443";
   c.font = `600 ${u * 0.038}px Arial`;
   c.fillText(
-    error ? "The map needs another try." : "Getting the road ready…",
+    error ? t("The map needs another try.") : t("Getting the road ready…"),
     w / 2,
     h * 0.45,
     w * 0.85,
   );
   c.font = `${u * 0.023}px Arial`;
-  c.fillText(message, w / 2, h * 0.5, w * 0.88);
+  c.fillText(translateMessage(message), w / 2, h * 0.5, w * 0.88);
   c.textAlign = "left";
 }
 class RoadMapView {
@@ -1235,7 +1236,7 @@ export function roadMapView(canvas) {
   if (!view) {
     view = new RoadMapView(canvas);
     views.set(canvas, view);
-    placeholder(canvas, "Loading the map.");
+    placeholder(canvas, "Loading the map…");
     view.status("loading", "Loading the map…");
   }
   return view;

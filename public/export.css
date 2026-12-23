@@ -275,6 +275,9 @@
   gap: 8px;
   min-width: 0;
 }
+.picture-result :is(.primary, .soft) {
+  padding-inline: 10px;
+}
 .picture-result .result-facts {
   text-align: left;
 }

@@ -202,9 +202,9 @@ export function dayClips(project) {
 }
 
 /** The files the settings ask for, ready for `exportClips` in renderer.js:
- * `{ project, from, to, ending, kind, number, count, date, seconds, suffix }`.
+ * `{ project, from, to, ending, kind, number, count, date, seconds }`.
  * `seconds` is the length before photos and videos where only the film's own
- * planning knows more; `suffix` tells the files' names apart. */
+ * planning knows more. */
 export function plannedClips(project, plan) {
   const { clips, clipSeconds, fps } = project.settings;
   if (clips === "days") {
@@ -216,7 +216,6 @@ export function plannedClips(project, plan) {
         number: day,
         count,
         seconds: project.settings.duration,
-        suffix: `-day-${day}`,
       }));
   }
   const parts =
@@ -232,7 +231,6 @@ export function plannedClips(project, plan) {
     count: parts.length,
     date: null,
     seconds: part.to - part.from,
-    suffix: parts.length > 1 ? `-part-${index + 1}` : "",
   }));
 }
 

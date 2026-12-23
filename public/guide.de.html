@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#285443" />
+    <title>Die Anleitung: Roamframe</title>
+    <link rel="icon" href="icons/icon.svg" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="alternate" hreflang="en" href="guide.html" />
+    <link rel="alternate" hreflang="de" href="guide.de.html" />
+    <script type="module" src="guide.js"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Roamframe-Editor"
+        ><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="8" />
+          <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
+          <circle cx="8.5" cy="23.5" r="2.2" />
+          <circle cx="23.5" cy="8.5" r="2.2" /></svg
+        ><span translate="no">roamframe</span></a
+      >
+      <nav aria-label="Hauptnavigation">
+        <a href="./">Editor</a
+        ><a href="guide.de.html" aria-current="page">Anleitung</a
+        ><a href="privacy.de.html">Datenschutz</a
+        ><a
+          class="language-link"
+          href="guide.html"
+          hreflang="en"
+          lang="en"
+          data-language="en"
+          >English</a
+        >
+      </nav>
+    </header>
+    <main class="document">
+      <button id="printGuide" class="print-action soft">
+        Drucken / Als PDF sichern
+      </button>
+      <p class="eyebrow">
+        EINE KLEINE ANLEITUNG FÜR DEINE NÄCHSTE GROSSE GESCHICHTE
+      </p>
+      <h1>Aus deiner Tasche<br />auf die große Karte.</h1>
+      <p class="lead">
+        Exportiere deine Zeitachse einmal. Roamframe ordnet Tage, Route und
+        Halte und macht daraus einen Kartenfilm im Hochformat. Die Geschichte
+        bestimmst du.
+      </p>
+      <p class="notice">
+        <strong>Du brauchst keine Anmeldung.</strong> Die Zeitachse liegt auf
+        deinem Handy. Exportiere sie dort und importiere die JSON-Datei; deine
+        Reise bleibt in dieser Browsersitzung. Roamframe kann den Export von
+        Google nicht starten und Googles Sicherung nicht entschlüsseln.
+        Suchanfragen, angesehene Kartenausschnitte und abgefragte Routen in
+        Google Maps sind nicht der Weg, den du gefahren bist.
+      </p>
+      <div class="guide-tabs" role="tablist" aria-label="Dein Gerät">
+        <button
+          id="android-tab"
+          role="tab"
+          aria-selected="true"
+          aria-controls="android"
+          data-guide="android"
+        >
+          Android</button
+        ><button
+          id="ios-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="ios"
+          data-guide="ios"
+        >
+          iPhone / iPad</button
+        ><button
+          id="computer-tab"
+          role="tab"
+          aria-selected="false"
+          aria-controls="computer"
+          data-guide="computer"
+        >
+          Computer
+        </button>
+      </div>
+      <section
+        id="android"
+        class="guide-section"
+        role="tabpanel"
+        aria-labelledby="android-tab"
+      >
+        <div class="guide-grid">
+          <div>
+            <h2>Los geht es in den Einstellungen deines Handys.</h2>
+            <ol class="steps">
+              <li>
+                Öffne die
+                <strong>App „Einstellungen“ auf deinem Android-Handy</strong>.
+              </li>
+              <li>
+                Gehe zu <strong>Standort → Standortdienste → Zeitachse</strong>.
+              </li>
+              <li>
+                Tippe auf <strong>Zeitachsendaten exportieren</strong> und dann
+                auf <strong>Weiter</strong>.
+              </li>
+              <li>
+                Wähle einen Ordner, den du wiederfindest, zum Beispiel
+                „Downloads“.
+              </li>
+              <li>
+                Tippe auf <strong>Speichern</strong> und warte, bis der Export
+                abgeschlossen ist.
+              </li>
+              <li>
+                Kehre zu Roamframe zurück. Tippe auf
+                <strong>Zeitachse importieren</strong> und wähle die JSON-Datei.
+              </li>
+            </ol>
+            <p>
+              <a
+                href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DAndroid&amp;hl=de"
+                target="_blank"
+                rel="noopener"
+                >Offizielle Anleitung von Google für Android</a
+              >
+            </p>
+          </div>
+          <aside>
+            <div class="phone-illustration" aria-hidden="true">
+              <div class="phone-title">Einstellungen</div>
+              <div class="phone-menu">Standort</div>
+              <div class="phone-menu">Standortdienste</div>
+              <div class="phone-menu">Zeitachse</div>
+              <div class="phone-menu highlight">
+                Zeitachsendaten exportieren
+              </div>
+            </div>
+            <p class="illustration-note">
+              Illustration, die Menüs können abweichen.<br />Eigene Zeichnung
+              von Roamframe, kein Screenshot von Google.
+            </p>
+          </aside>
+        </div>
+      </section>
+      <section
+        id="ios"
+        class="guide-section"
+        role="tabpanel"
+        aria-labelledby="ios-tab"
+        hidden
+      >
+        <div class="guide-grid">
+          <div>
+            <h2>Ein paar Fingertipps in Google Maps.</h2>
+            <ol class="steps">
+              <li>
+                Öffne <strong>Google Maps</strong> auf dem iPhone oder iPad, das
+                die Reise aufgezeichnet hat.
+              </li>
+              <li>
+                Tippe auf dein
+                <strong>Profilbild → Einstellungen → Persönliche Inhalte</strong
+                >.
+              </li>
+              <li>Tippe auf <strong>Zeitachsendaten exportieren</strong>.</li>
+              <li>Wähle im Teilen-Menü <strong>In Dateien sichern</strong>.</li>
+              <li>
+                Wähle einen Ordner und bestätige mit <strong>Sichern</strong>.
+              </li>
+              <li>
+                Kehre zu Roamframe zurück und importiere
+                <strong>location-history.json</strong> aus der App „Dateien“.
+              </li>
+            </ol>
+            <p class="hint">
+              In manchen Versionen heißt der Abschnitt in den Einstellungen
+              „Standort &amp; Datenschutz“. Sieh dort nach, wenn „Persönliche
+              Inhalte“ fehlt. Je nach iOS-Version steht statt „sichern“ auch
+              „speichern“. Aktualisiere Google Maps bei Bedarf.
+            </p>
+            <p>
+              <a
+                href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DiOS&amp;hl=de"
+                target="_blank"
+                rel="noopener"
+                >Offizielle Anleitung von Google für iPhone / iPad</a
+              >
+            </p>
+          </div>
+          <aside>
+            <div class="phone-illustration" aria-hidden="true">
+              <div class="phone-title">Google Maps</div>
+              <div class="phone-menu">Profil → Einstellungen</div>
+              <div class="phone-menu">Persönliche Inhalte</div>
+              <div class="phone-menu highlight">
+                Zeitachsendaten exportieren
+              </div>
+              <div class="phone-menu">In Dateien sichern</div>
+            </div>
+            <p class="illustration-note">
+              Illustration, die Menüs können abweichen.<br />Eigene Zeichnung
+              von Roamframe, kein Screenshot von Google.
+            </p>
+          </aside>
+        </div>
+      </section>
+      <section
+        id="computer"
+        class="guide-section"
+        role="tabpanel"
+        aria-labelledby="computer-tab"
+        hidden
+      >
+        <h2>Hol den Export auf deinen Computer.</h2>
+        <p>
+          Die heutige Zeitachse liegt auf dem Gerät und lässt sich in Google
+          Maps am Computer nicht exportieren. Beginne mit dem Handy, das du auf
+          der Reise dabeihattest.
+        </p>
+        <ol class="steps">
+          <li>
+            Exportiere deine Zeitachse nach der Anleitung für Android oder
+            iPhone.
+          </li>
+          <li>
+            Übertrage die JSON-Datei per USB, AirDrop,
+            <a
+              href="https://drive.google.com/"
+              class="text-link"
+              target="_blank"
+              rel="noopener"
+              >Google Drive</a
+            >
+            oder
+            <a
+              href="https://www.icloud.com/iclouddrive/"
+              class="text-link"
+              target="_blank"
+              rel="noopener"
+              >iCloud Drive</a
+            >. Der Anbieter, den du dafür wählst, erhält die Datei.
+          </li>
+          <li>Lade die JSON-Datei auf deinen Computer herunter.</li>
+          <li>
+            Öffne Roamframe, klicke auf
+            <strong>Zeitachse importieren</strong> und wähle die Datei. Du
+            kannst sie auch in das Importfeld ziehen.
+          </li>
+        </ol>
+        <p>
+          <a
+            href="https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DDesktop&amp;hl=de"
+            target="_blank"
+            rel="noopener"
+            >Googles Erklärung zur Zeitachse am Computer</a
+          >
+        </p>
+      </section>
+      <section class="doc-card">
+        <p class="eyebrow">ZURÜCK IN ROAMFRAME</p>
+        <h2>Ein wenig Schnitt. Viele Erinnerungen.</h2>
+        <ol>
+          <li>
+            <strong>Importieren.</strong> Wähle eine oder mehrere Dateien: JSON
+            aus der Zeitachse oder GPX. Roamframe erkennt die vorhandenen
+            Kalendertage und führt doppelte Einträge zusammen. Neue Exporte
+            kannst du später ergänzen.
+          </li>
+          <li>
+            <strong>Wähle deinen Zeitraum.</strong> In einem längeren Verlauf
+            schlägt Roamframe die Reisen vor, die es findet; wähle eine, um ihre
+            Tage zu übernehmen. Der Kalender darunter zeigt die Tage mit
+            Aufzeichnungen; je mehr aufgezeichnet wurde, desto voller ist ein
+            Tag. Du kannst den ersten und den letzten Tag auch selbst wählen.
+            Tippe dann auf <strong>Weiter</strong>. Nur diese Tage werden
+            ausgewertet.
+          </li>
+          <li>
+            <strong>Kapitel gestalten.</strong> Wähle Tage und Halte aus, ändere
+            Namen und Beschreibungen oder verschiebe Markierungen über ihre
+            Koordinaten. Halte ab 30 Minuten sowie Start und Ende jedes Tages
+            werden automatisch gewählt. Die Mindestdauer kannst du anpassen.
+          </li>
+          <li>
+            <strong>Dein Stil.</strong> Beginne mit einem der Looks oben im Tab
+            „Film“ und ändere dann, was du möchtest: Kartenstil, Länge, Titel,
+            Farben, Übergänge. Neue Filme starten als „Kurzclip“: 8 Sekunden
+            ohne Ton, im Hochformat 9:16 mit 1080 × 1920 und 30 fps. Dein Auto
+            und seine Farbe wählst du im Tab „Garage“. Eine rote Spur zeigt die
+            gefahrene Strecke. Wenn du einen Halt auslässt, verschwindet seine
+            Markierung, die Route bleibt.
+          </li>
+          <li>
+            <strong>Fotos und Videos hinzufügen.</strong> Wähle im Tab „Fotos“
+            so viele aus, wie du möchtest. Zeit und Position in der Datei
+            bestimmen, an welchem Halt sie erscheinen. Tippe auf ein Bild, um es
+            zu verschieben, den sichtbaren Ausschnitt zu wählen oder ihm einen
+            eigenen Übergang zu geben.
+          </li>
+          <li>
+            <strong>Nahaufnahme wählen.</strong> Bewege in den Filmeinstellungen
+            den Regler <strong>Zoom der Nahaufnahmen</strong>, um einen Halt in
+            der Vorschau und im kleinen Ausschnitt zu sehen. Der Bereich reicht
+            in halben Schritten von 9 bis 16; Standard ist die Stufe „Stadt“ mit
+            11,5. Der Wert gilt für den Auftakt und die Nahaufnahmen an den
+            Halten. <strong>An einem Halt ansehen</strong> bringt dich zum
+            Beispiel zurück; „Rückgängig“ nimmt die letzte Bewegung des Reglers
+            zurück.
+          </li>
+          <li>
+            <strong>Ansehen und exportieren.</strong> Spiele deinen Film ab oder
+            spule darin. Tippe auf „Film erstellen“, sobald die Karte geladen
+            ist, und lass den Tab im Vordergrund, bis der Film fertig ist. Teile
+            ihn dann direkt mit Instagram oder einer anderen App, wenn dein
+            Browser das kann, oder lade ihn herunter. Roamframe erstellt ein
+            MP4, wenn der Browser das kann; sonst ein deutlich benanntes WebM.
+            Der heruntergeladene Film hat keine Tonspur, auch wenn du eine
+            ältere Reise mit Musikeinstellungen öffnest.
+          </li>
+          <li>
+            <strong>Reise sichern.</strong> Lade eine bearbeitbare
+            JSON-Sicherung herunter, bevor du gehst. Der aktuelle Tab stellt
+            deine Reise nach Möglichkeit wieder her, ohne Upload und ohne Konto.
+            Manche Browser stellen auch geschlossene Sitzungen wieder her; nutze
+            auf einem geteilten Gerät <strong>Browsersitzung löschen</strong>,
+            bevor du es verlässt. Große Reisen können den Sitzungsspeicher
+            überschreiten, behalte deshalb eine heruntergeladene Sicherung.
+          </li>
+        </ol>
+        <img
+          class="app-screenshot"
+          src="docs/editor-desktop.png"
+          alt="Der echte Roamframe-Editor in englischer Sprache mit der gekennzeichneten, erfundenen Alpen-Demo, Routenvorschau, Tagesansicht und Filmeinstellungen"
+          loading="lazy"
+        />
+        <p class="hint">
+          Echter Screenshot der Anwendung aus einem Browsertest, hier auf
+          Englisch. Die gezeigte Route besteht aus erfundenen Demo-Daten.
+        </p>
+        <a href="./" class="primary button">Editor öffnen</a>
+      </section>
+      <section class="doc-card">
+        <h2>Bring deine Touren mit: GPX.</h2>
+        <p>
+          Touren aus Komoot, Strava, Garmin, OsmAnd und den meisten anderen Apps
+          lassen sich als GPX exportieren. Wähle die Dateien mit der Endung
+          <strong>.gpx</strong> im selben Importdialog, allein oder zusammen mit
+          der JSON-Datei der Zeitachse. FIT, TCX und KML kann Roamframe nicht
+          lesen; exportiere dieselbe Aufzeichnung als GPX.
+        </p>
+        <ul>
+          <li>
+            <strong>Komoot:</strong> Öffne die gemachte Tour auf der Website und
+            lade sie als GPX herunter.
+          </li>
+          <li>
+            <strong>Strava:</strong> Öffne deine Aktivität auf der Website, dann
+            ⋯ → GPX exportieren.
+          </li>
+          <li>
+            <strong>Garmin Connect:</strong> Öffne die Aktivität auf der
+            Website, dann das Zahnrad → Export als GPX.
+          </li>
+          <li>
+            <strong>OsmAnd:</strong> Meine Orte → Tracks, dann den Track teilen
+            oder exportieren.
+          </li>
+        </ul>
+        <p>
+          Wanderungen, Radtouren und Bootsfahrten erkennt Roamframe an der Art
+          der Aktivität. Längere Pausen und benannte Wegpunkte neben dem Track
+          werden zu Halten. Wo Track und Zeitachse dieselben Minuten abdecken,
+          gilt der genauere Track. Eine geplante Route enthält keine
+          aufgezeichneten Zeiten. Sie wird deshalb auf einen Tag gelegt, mit
+          gleichmäßig verteilten Zeiten.
+        </p>
+        <p class="hint">
+          GPX speichert Zeiten in UTC. Tage und Ankunftszeiten richten sich nach
+          der Zeitzone des Geräts, auf dem du importierst; die Ankunftszeiten
+          kannst du im Editor ändern. Die Menüs in anderen Apps können sich
+          ändern.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Fotos und Videos in deinem Film.</h2>
+        <p>
+          Ein Bild öffnet sich dort, wo es aufgenommen wurde, und schließt sich,
+          wenn die Reise weitergeht. Fotos ohne Position werden nach ihrer Zeit
+          einsortiert, Videos laufen ohne Ton, und ähnliche Bilder desselben
+          Moments bleiben von selbst draußen. Findet ein Bild keinen Platz, zum
+          Beispiel weil es über einen Messenger kam, kannst du ihm von Hand
+          einen geben.
+        </p>
+        <p>
+          <strong>Fotos → Einstellungen</strong> gilt für den ganzen Film: ob
+          Fotos und Videos erscheinen, und zwar an den Halten, am Aufnahmeort
+          oder alle zusammen vor dem Rückblick; wie viele und wie lange;
+          bildfüllend, als Karte auf der Landkarte oder als Sofortbild; mit
+          welcher Bewegung, welchem Übergang und welchem Text. Fotos verlängern
+          den Film bis zu seiner maximalen Länge oder teilen sich die gewählte
+          Zeit mit der Karte.
+        </p>
+        <p class="hint">
+          Deine Dateien bleiben in diesem Browser und werden mit der Sitzung
+          gelöscht. Eine Sicherung der Reise enthält sie nicht. Füge nach dem
+          Wiederherstellen dieselben Dateien noch einmal hinzu, dann kehren sie
+          an ihre Plätze zurück. Welche Formate sich anzeigen lassen, hängt vom
+          Browser ab; iPhone-Fotos im HEIC-Format brauchen eventuell Safari.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Autos, Züge, Fähren und Flüge.</h2>
+        <p>
+          Du fährst mit dem Auto, solange die Aufzeichnung nicht klar etwas
+          anderes zeigt. Unter jedem Tag im Tab „Reise“ listet
+          <strong>So warst du unterwegs</strong> die Etappen dieses Tages auf.
+          Wähle für eine Etappe ein anderes Fahrzeug, wechsle es unterwegs oder
+          zeichne ihre Linie gerade oder als Bogen.
+          <strong>Garage → Andere Verkehrsmittel</strong> legt fest, welcher
+          Zug, welches Boot oder welches Flugzeug zu sehen ist.
+        </p>
+        <p>
+          Ein Flug nimmt den direkten Weg als Bogen, und die Karte zeigt ihn
+          ganz. Wie stark er sich krümmt und ob das Flugzeug von der Karte
+          abhebt, stellst du in der Garage ein.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Ein Film für deine Story.</h2>
+        <p>
+          <strong>Kurzclip</strong> macht einen Kartenübergang von 8 Sekunden
+          ohne Ton, der zwischen deine anderen Fotos und Videos passt. Für eine
+          eigene Story beginnst du am besten mit <strong>Fotostory</strong>,
+          <strong>Tag für Tag</strong> oder <strong>Kino</strong>. Alle Filme
+          sind 9:16 mit 1080 × 1920, wenn du nichts anderes wählst, und bleiben
+          bei höchstens 60 Sekunden, so viel wie eine Story fasst. Erlaube unter
+          „Format“ 90 Sekunden, oder speichere eine lange Reise unter
+          <strong>Qualität und Clips</strong> in mehreren Teilen oder als
+          Tagesclips.
+        </p>
+        <p>
+          Auf dem Handy öffnet <strong>Teilen</strong> das Teilen-Menü des
+          Systems mit dem fertigen Film. Wähle dort Instagram und dann Story.
+          Bietet dein Browser kein Teilen an, lade den Film herunter und füge
+          ihn aus deiner Galerie hinzu. Sieh dir vor dem Posten die Vorschau an.
+        </p>
+        <p>
+          Am besten eignet sich für diesen Clip ein MP4 mit H.264 ohne Tonspur.
+          Halte Beschriftungen und Beschreibungen kurz oder schalte sie aus;
+          technische Hinweise bleiben im Editor. Der optionale Schluss zeigt die
+          ganze Route zwischen einer Überschrift mit Start und Ziel und einem
+          Rückblick, in dem die Strecke im Mittelpunkt steht. Die
+          aufgezeichneten Daten sowie die kleineren Zahlen zu Tagen, Orten und
+          Nächten liegen über sanften Verläufen am Rand, die Karte tritt hinter
+          der Route zurück. Ob eine Quelle genannt wird, hängt von der Karte ab:
+          Der klare Straßenatlas, der Standard ist, und der klare Satellit
+          zeigen keinen Text des Kartenanbieters, auch nicht in der Übersicht am
+          Schluss. Andere Straßenkarten und der detaillierte Satellit behalten
+          ihre vorgeschriebenen Quellenangaben. Halte Wichtiges vom Rand fern
+          und prüfe in der echten Story-Vorschau, ob etwas verdeckt oder
+          abgeschnitten wird. Wenn dein Browser eine WebM-Datei liefert, nutze
+          einen Browser, der MP4 mit H.264 erstellen kann, oder wandle die Datei
+          vor dem Hochladen um. Eine andere Dateiendung allein wandelt sie nicht
+          um. Suche in Instagram nach
+          <strong>Medienqualität → In höchster Qualität hochladen</strong>,
+          falls vorhanden. Die Menüs unterscheiden sich, und Instagram
+          komprimiert Uploads möglicherweise neu.
+        </p>
+        <p>
+          <a
+            href="https://help.instagram.com/1038071743007909"
+            target="_blank"
+            rel="noopener"
+            >Offizielle Hinweise von Instagram zu Größe und Seitenverhältnis von
+            Reels</a
+          >
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Probier Bordeaux bis Valencia aus.</h2>
+        <p>
+          Sieh dir eine erfundene viertägige Autoreise an, mit Hotelnächten in
+          Toulouse (Frankreich), Andorra la Vella (Andorra) und Barcelona
+          (Spanien). Jede Etappe geht am nächsten Morgen weiter. Das Beispiel
+          nutzt echte Straßenverläufe mit ausgedachten Daten, Zeiten und
+          allgemeinen Hotelnamen.
+        </p>
+        <p>
+          <a href="examples/bordeaux-valencia.mp4"
+            >Story-Beispiel ohne Ton ansehen</a
+          >
+          ·
+          <a href="docs/example-contact-sheet.html"
+            >Echte Einzelbilder ansehen</a
+          >.
+        </p>
+        <p>
+          <a href="examples/bordeaux-valencia.json" download
+            >Lade das bearbeitbare Beispiel herunter</a
+          >
+          und wähle dann
+          <strong
+            >Zeitachse importieren → Bearbeitbare Roamframe-Sicherung
+            wiederherstellen</strong
+          >. Sieh es dir an, wähle dein Auto und mach deine eigene Version
+          daraus. Es sind Demo-Daten, nicht der Google-Verlauf einer echten
+          Person.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Wähle Hintergrund und Länder.</h2>
+        <p>
+          Der <strong>Klare Straßenatlas</strong> ist der Standard und nutzt
+          mitgelieferte, gemeinfreie Daten von Natural Earth. Im Video steht
+          weder ein Anbietername noch eine Quellenangabe, auch nicht in der
+          Übersicht am Schluss. Die Regionalkarte im Maßstab 1:10 Millionen
+          zeigt Hauptstraßen, Stadtgebiete, Gewässer und Ortsnamen. Kleine
+          Straßen fehlen, und mehr Zoom bringt keine zusätzlichen Details. Die
+          rote GPS-Route ist davon getrennt und bleibt unverändert. Die
+          Detailkarte, die sanfte Karte und die Nachtkarte gibt es weiterhin,
+          mit Daten von OpenFreeMap/OpenStreetMap und vorgeschriebener
+          sichtbarer Quellenangabe.
+          <strong>Satellit · klar (2000 / 30 m)</strong> nutzt gemeinfreie
+          Landsat-GWELD-Bilder von NASA/USGS, ohne EOX- oder OSM-Text im Bild.
+          Sie sind älter und weniger detailliert; die Antarktis fehlt.
+          <strong
+            >Satellit · detailliert (2016 / 10 m, mit Quellenangabe)</strong
+          >
+          behält den bisherigen Hintergrund von EOX/Copernicus mit seiner
+          vorgeschriebenen sichtbaren Quellenangabe. Gespeicherte Reisen
+          behalten ihre Quelle; die App wechselt sie nicht stillschweigend.
+        </p>
+        <p>
+          Keine der beiden Satellitenquellen ist ein Foto vom Tag deiner Reise.
+          Mehr Zoom bringt keine feineren Details. Beurteile die Ansicht im
+          kleinen Ausschnitt neben dem Zoomregler, oder nutze eine detaillierte
+          Straßenkarte mit Quellenangabe, wenn du die Namen kleiner Straßen
+          brauchst. Die Namen der Halte bleiben neben ihren echten Positionen,
+          wo nötig mit einer kurzen Linie. Transparente Beschriftungen verlassen
+          das Bild, statt an seinem Rand zu kleben. Während der Fahrt treten die
+          Namen der Halte auf Straßenkarten zurück, sobald die Städtenamen der
+          Karte erscheinen; auf Satellitenbildern bleiben sie sichtbar.
+        </p>
+        <p>
+          Im klaren Straßenatlas und in beiden Satellitenansichten ergänzt
+          <strong>Ländergrenzen, Namen &amp; Flaggen</strong> eine
+          zurückhaltende Orientierung, die aus der Nähe ausgeblendet wird. Ein
+          Ländername oder eine Flagge entfällt, wenn sie die Route, einen
+          Städtenamen, das Auto oder den Rückblick berühren würde. Kleine Länder
+          oder volle Ansichten haben deshalb manchmal keine Beschriftung. Die
+          vereinfachten Umrisse von Natural Earth dienen der Übersicht; sie sind
+          keine Navigations- und keine rechtsverbindlichen Grenzkarten.
+          Länderdaten und ein gemeinsames Bild aller Flaggen sind mitgeliefert;
+          weder einzelne Flaggen noch Ortsnamen werden online abgefragt.
+        </p>
+        <p>
+          <strong>Übernachtungsorte stehen lassen</strong> ist eingeschaltet.
+          Jeder Ort, an dem die Reise eine Nacht verbracht hat, behält
+          Markierung und Namen von der Ankunft des Autos bis zum Ende des Films.
+          Ein Ort ohne Namen behält nur seine Markierung, bis du dem Halt einen
+          Namen gibst.
+        </p>
+        <p>
+          Die rote gefahrene Strecke folgt den importierten Koordinaten,
+          unabhängig vom Hintergrund. Fußwege erscheinen gepunktet, Flüge als
+          gestrichelte Bögen. Lange Fahrten ohne GPS-Punkte erscheinen als
+          gestrichelte Geraden;
+          <strong>Reise → Lücken über Straßen schließen</strong> kann sie nach
+          deiner Bestätigung durch eine wahrscheinliche Straßenroute ersetzen.
+          Nur Anfang und Ende jeder Lücke gehen an den Routendienst, der im
+          Dialog genannt wird. Das Ergebnis ist eine plausible Straße, nicht
+          unbedingt die, die du gefahren bist. Vorschau und Export der Karte
+          brauchen WebGL. Der klare Atlas lädt feste, öffentliche Weltdaten und
+          Schriften aus dieser Installation, ohne Kartenausschnitte bei externen
+          Anbietern abzufragen. Andere Stile brauchen eine Verbindung zu
+          OpenFreeMap, NASA GIBS oder EOX; diese Anbieter erhalten Anfragen für
+          Kartenausschnitte und die üblichen Verbindungsdaten. Deine
+          Zeitachsendatei, Namen und Beschreibungen werden nicht als Routendatei
+          hochgeladen. <a href="privacy.de.html">Mehr zum Datenschutz</a>.
+        </p>
+        <p class="hint">
+          Der klare Straßenatlas und der klare Landsat-Satellit zeigen in keinem
+          Bild des Videos Text des Kartenanbieters. Gespeicherte Reisen behalten
+          ihren gewählten Stil; wähle den klaren Straßenatlas, damit der
+          Hintergrund einer älteren Reise ohne Quellenangabe auskommt. Die
+          anderen Straßenkarten von OpenFreeMap behalten ihre vorgeschriebene
+          Quellenangabe gut lesbar im Rückblick am Schluss, oder oben im Bild,
+          wenn dieser Schluss ausgeschaltet oder zu kurz ist. Der detaillierte
+          EOX-Satellit verlangt weiterhin seine ursprüngliche Fußzeile. Die
+          klaren Varianten nutzen andere Daten, statt einen vorgeschriebenen
+          Hinweis zu verstecken. Nach dem Export bekommst du mit
+          <strong>Quellenhinweise herunterladen (.txt)</strong> die Quellen zu
+          diesem Film. Erhalte vorgeschriebene sichtbare Quellenangaben, wenn du
+          das Video teilst oder zuschneidest.
+        </p>
+        <p>
+          <a
+            href="https://www.naturalearthdata.com/about/terms-of-use/"
+            target="_blank"
+            rel="noopener"
+            >Bedingungen von Natural Earth (gemeinfrei)</a
+          >
+          ·
+          <a
+            href="https://nasa-gibs.github.io/gibs-api-docs/#data-use-guidance-and-acknowledgements"
+            target="_blank"
+            rel="noopener"
+            >Quellenhinweise zu NASA GIBS</a
+          >
+          ·
+          <a
+            href="https://www.usgs.gov/faqs/are-landsat-data-cloud-still-considered-be-within-public-domain"
+            target="_blank"
+            rel="noopener"
+            >Nutzung von USGS Landsat</a
+          >
+          ·
+          <a
+            href="https://cloudless.eox.at/documentation/faq"
+            target="_blank"
+            rel="noopener"
+            >Bedingungen für EOX-Bilder</a
+          >
+          ·
+          <a href="https://openfreemap.org/" target="_blank" rel="noopener"
+            >Quellenangabe für OpenFreeMap</a
+          >
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Ein Schritt weniger, wo es geht.</h2>
+        <p>
+          Installiere Roamframe auf Android über das Menü von Chrome. Auf
+          passenden Installationen mit Android / Chromium kannst du eine
+          exportierte JSON- oder GPX-Datei über „Teilen“ oder „Öffnen mit“ an
+          Roamframe senden. Die Datei wartet in einer temporären lokalen Ablage,
+          bis der Editor sie öffnet und übernimmt. Dateien, die älter als eine
+          Stunde sind, werden beim nächsten Zugriff auf diese Ablage verworfen,
+          nicht durch einen Timer im Hintergrund. Importiere die Datei wie
+          gewohnt, wenn Roamframe nicht im Teilen-Menü erscheint.
+        </p>
+        <p>
+          Auf iPhone und iPad installierst du die App über Safari → Teilen → Zum
+          Home-Bildschirm. Dateien aus dem Teilen-Menü kann sie dort nicht
+          empfangen. Nutze die Dateiauswahl.
+        </p>
+        <p class="hint">
+          Die Installation macht das Importieren einer Datei einfacher.
+          Exportieren musst du sie weiterhin selbst bei Google. Roamframe
+          zeichnet kein GPS im Hintergrund auf.
+        </p>
+      </section>
+      <section class="doc-card">
+        <h2>Was sonst noch hilft.</h2>
+        <details open>
+          <summary>Meine Reise fehlt.</summary>
+          <p>
+            Nutze das Handy, das die Reise aufgezeichnet hat, und das richtige
+            Google-Konto. Die Zeitachse muss während der Reise eingeschaltet
+            gewesen sein. Wer sie später einschaltet, kann nicht aufgezeichnete
+            Reisen nicht zurückholen. Die Daten können sich je nach Gerät
+            unterscheiden.
+          </p>
+        </details>
+        <details>
+          <summary>Eine Reise steht nicht in der Liste.</summary>
+          <p>
+            Roamframe schlägt Reisen vor, bei denen du mindestens eine Nacht
+            nicht dort warst, wo du sonst meistens bist. Regelmäßige Aufenthalte
+            an einem zweiten Ort bleiben außen vor, und eine kurze oder
+            lückenhafte Datei ergibt manchmal gar keinen Vorschlag. Wähle dann
+            den ersten und den letzten Tag im Kalender; dort ist jeder
+            aufgezeichnete Tag zu finden. Die Vorschläge werden jedes Mal in
+            diesem Browser berechnet und nie gespeichert.
+          </p>
+        </details>
+        <details>
+          <summary>Ich finde das Exportmenü nicht.</summary>
+          <p>
+            Prüfe die Schritte für dein Gerät weiter oben, aktualisiere Google
+            Maps und folge dem offiziellen Link. Die Menüs unterscheiden sich je
+            nach Gerät, Version und Region. Auf Android beginnt der Export in
+            der App „Einstellungen“ des Handys.
+          </p>
+        </details>
+        <details>
+          <summary>Ich habe ein altes ZIP aus Google Takeout.</summary>
+          <p>
+            Entpacke das ZIP zuerst auf deinem Gerät. Importiere die
+            JSON-Dateien aus den alten Ordnern „Location History“ / „Semantic
+            Location History“, gern auch mehrere Monatsdateien. Roamframe liest
+            die älteren semantischen Formate und rohe E7-Daten. ZIPs, PDFs,
+            Screenshots, Suchanfragen und Routen werden nicht als Zeitachse
+            importiert. Takeout ist ein alter Ausweg und kein verlässlicher Weg
+            für die heutige Zeitachse auf dem Gerät.
+          </p>
+        </details>
+        <details>
+          <summary>Halte oder Ortsnamen wirken unvollständig.</summary>
+          <p>
+            Exportformate unterscheiden sich. Koordinaten ohne Namen werden nach
+            einem Ort im Umkreis von 10 km benannt, aus einer mitgelieferten
+            Liste von GeoNames (CC BY 4.0) und ohne Netzwerkanfrage. Wo kein Ort
+            in der Nähe ist, bleiben es neutrale Halte, die du umbenennen
+            kannst. Aus rohen GPS-Daten erkennt Roamframe Halte daran, dass sich
+            die Position länger kaum ändert. Importhinweise nennen ungültige
+            Einträge; bloße Informationen bedeuten nicht, dass Einträge fehlen.
+            Lange Besuche werden auf Tageskapitel aufgeteilt und behalten dabei
+            ihre gesamte aufgezeichnete Dauer.
+          </p>
+        </details>
+        <details>
+          <summary>Was zeigt die Route?</summary>
+          <p>
+            Die Linie verbindet importierte Koordinaten auf einer echten
+            Straßenkarte. Sie kann Lücken in der GPS-Aufzeichnung überbrücken,
+            die dann ungefähre Verbindungen bleiben. Roamframe kann keine Punkte
+            zurückholen, die Google nicht exportiert hat, und nicht belegen,
+            welche Straße du in einer Lücke gefahren bist. Entfernungen sind
+            Schätzungen zwischen aufgezeichneten Punkten. Wenn du eine
+            Markierung änderst oder auslässt, bleibt die GPS-Aufzeichnung
+            unverändert.
+          </p>
+        </details>
+        <details>
+          <summary>
+            Kann Roamframe meinen Google-Verlauf automatisch abrufen?
+          </summary>
+          <p>
+            Nein. Exportiere die Zeitachse von Hand auf dem Handy, das sie
+            aufgezeichnet hat, und importiere die JSON-Datei. Eine
+            Google-Anmeldung brauchst du nicht. Googles verschlüsselte Sicherung
+            der Zeitachse kann Roamframe nicht als lesbaren Reiseverlauf
+            herunterladen.
+          </p>
+        </details>
+        <details>
+          <summary>Der Videoexport schlägt fehl oder wird langsam.</summary>
+          <p>
+            Lass den Tab sichtbar, schließe Apps mit hohem Speicherbedarf, nutze
+            720p und wähle einen kürzeren Film. Prüfe, ob die Karte geladen ist
+            und ob dein Browser WebGL nutzen und den gewählten Kartenanbieter
+            erreichen kann. Ein MP4 zu erstellen kann länger dauern als der Film
+            selbst; das fertige Video hat trotzdem die richtige Länge. Der
+            Ausweichexport als WebM nimmt in Echtzeit auf. Beides kannst du
+            abbrechen. Geräte und Browser unterscheiden sich bei Formaten und
+            Speicher. Am einfachsten klappt der Upload zu Instagram mit einem
+            Browser, der MP4 erstellt. Vorschau und heruntergeladener Film haben
+            keinen Ton.
+          </p>
+        </details>
+        <details>
+          <summary>Ist meine Reise später noch da?</summary>
+          <p>
+            Dieser Tab kann deine Änderungen nach dem Neuladen wiederherstellen,
+            wenn der Sitzungsspeicher reicht. Er ist kein dauerhaftes Archiv.
+            Lade für später eine bearbeitbare Sicherung herunter; große Reisen
+            bleiben bei eingeschränktem Speicher eventuell nur im
+            Arbeitsspeicher. Mit dem Tab endet in der Regel auch die Sitzung,
+            manche Browser stellen sie aber wieder her. „Browsersitzung löschen“
+            entfernt sie gezielt. Andere Tabs haben eigene, unabhängige Reisen.
+          </p>
+        </details>
+        <details>
+          <summary>Merkt sich Roamframe meine Filmeinstellungen?</summary>
+          <p>
+            Ja. Filmeinstellungen, die du änderst, etwa Kartenstil, Länge, Tempo
+            an den Halten oder Beschriftung, bleiben in diesem Browser
+            gespeichert und sind bei deiner nächsten Reise vorausgewählt. Sie
+            enthalten keine Orte, Daten, Routen oder Titel. „Filmeinstellungen
+            zurücksetzen“ am Ende des Tabs „Film“ löscht sie.
+          </p>
+        </details>
+        <details>
+          <summary>Wie stelle ich Pausen an Halten ein?</summary>
+          <p>
+            Wähle unter „Tempo an den Halten“ die Option „Gleich für alle Halte“
+            und stelle eine Pause in Sekunden ein, oder keine Pause und ein
+            Abbremsen in Prozent rund um jeden Halt, mit sanftem, gleichmäßigem
+            oder abruptem Tempoverlauf. Ein einzelner Halt kann beim Bearbeiten
+            ein eigenes Timing bekommen. Pausen gehen von der Filmlänge ab.
+          </p>
+        </details>
+        <details>
+          <summary>Kann ich die Quellenangaben zur Karte weglassen?</summary>
+          <p>
+            Du kannst die Quellenangaben zur Karte im Film ausschalten. Einige
+            Karten- und Routenquellen verlangen ihre Nennung überall, wo das
+            Video gezeigt wird; ein Video ohne sie ist deshalb für den privaten
+            Gebrauch gedacht. Die Rückfrage erklärt das für deinen Film. Der
+            klare Straßenatlas und der klare Satellit brauchen keine
+            Quellenangabe.
+          </p>
+        </details>
+      </section>
+      <p class="hint">
+        Die Exportschritte wurden am 23. Dezember 2026 mit der deutschen
+        Google-Hilfe abgeglichen. Menüs können sich ändern. Diese Seite lässt
+        sich drucken; wähle im Druckdialog deines Browsers „Als PDF sichern“.
+      </p>
+      <footer>
+        <a href="./">Zurück zum Editor</a
+        ><a href="privacy.de.html">Datenschutz &amp; Rechtliches</a>
+      </footer>
+    </main>
+  </body>
+</html>

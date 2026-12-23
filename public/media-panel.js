@@ -14,7 +14,7 @@ import { journeyTime, placeMedia } from "./media-match.js";
 import { setMediaSource } from "./media-source.js";
 import { chapterStart, filmSeconds, getFilmPlan } from "./renderer.js";
 import * as filmStory from "./film-story.js";
-import { locale, number, t, tn } from "./i18n.js";
+import { locale, number, t, tn, translateMessage } from "./i18n.js";
 
 /** Instagram cuts a Story into parts of this length. */
 const STORY_SECONDS = 60;
@@ -150,7 +150,7 @@ export function mediaPanel(editor) {
       <p class="hint" data-intro>${text("Each one finds its place on your route by the time and position in its file. Your files stay in this browser and are never uploaded.")}</p>
       <div class="media-progress" hidden>
         <progress max="1" value="0" aria-label="${text("Reading your files")}"></progress>
-        <p><span data-progress></span><button type="button" class="quiet" data-stop>${text("Stop")}</button></p>
+        <p><span data-progress></span><button type="button" class="quiet" data-stop>${text("Stop reading")}</button></p>
       </div>
       <div class="media-result" role="status"></div>
     </div>
@@ -328,40 +328,41 @@ export function mediaPanel(editor) {
           .filter(({ place }) => place?.kind === "stop")
           .map(({ place }) => place.stop),
       ).size,
+      line = (n, one, many) => n && tn(n, one, many),
       lines = [
-        [
+        line(
           count(({ place }) => place),
           "{n} found its place",
           "{n} found their place",
-        ],
-        [where, "They appear at {n} stop", "They appear at {n} stops"],
-        [
+        ),
+        line(where, "They appear at {n} stop", "They appear at {n} stops"),
+        line(
           count(({ reason }) => reason === "limit" || reason === "duplicate"),
           "{n} is left out for now: similar, or enough others there",
           "{n} are left out for now: similar, or enough others there",
-        ],
-        [
+        ),
+        line(
           count(({ reason }) => reason === "outside"),
           "{n} is outside your dates or route",
           "{n} are outside your dates or route",
-        ],
-        [
+        ),
+        line(
           count(({ reason }) => reason === "unknown"),
           "{n} has no date or place",
           "{n} have no date or place",
-        ],
-        [
+        ),
+        line(
           reconnected.length,
           "{n} is back in its place",
           "{n} are back in their places",
-        ],
-        [duplicates, "{n} was already here", "{n} were already here"],
-        [
+        ),
+        line(duplicates, "{n} was already here", "{n} were already here"),
+        line(
           library.persistent() ? temporary : 0,
           "{n} is too large to keep: it works until you close or reload this tab",
           "{n} are too large to keep: they work until you close or reload this tab",
-        ],
-      ].filter(([n]) => n),
+        ),
+      ].filter(Boolean),
       heading = [
         photos && tn(photos, "{n} photo added", "{n} photos added"),
         videos && tn(videos, "{n} video added", "{n} videos added"),
@@ -370,8 +371,8 @@ export function mediaPanel(editor) {
       <button type="button" class="icon-button" data-dismiss aria-label="${text("Close this message")}">${icon("close")}</button>
       ${heading.length ? `<strong>${esc(heading.join(" · "))}</strong>` : ""}
       ${library.persistent() ? "" : `<p>${text("This browser window cannot keep files, perhaps because it is private. Your pictures work until you close or reload this tab.")}</p>`}
-      ${lines.length ? `<ul>${lines.map(([n, one, many]) => `<li>${esc(tn(n, one, many))}</li>`).join("")}</ul>` : ""}
-      ${failed.length ? `<details ${failed.length <= 3 || !items.length ? "open" : ""}><summary>${esc(tn(failed.length, "{n} file could not be added", "{n} files could not be added"))}</summary><ul>${failed.map(({ name, reason }) => `<li><b>${esc(name)}</b> ${esc(reason)}</li>`).join("")}</ul></details>` : ""}
+      ${lines.length ? `<ul>${lines.map((said) => `<li>${esc(said)}</li>`).join("")}</ul>` : ""}
+      ${failed.length ? `<details ${failed.length <= 3 || !items.length ? "open" : ""}><summary>${esc(tn(failed.length, "{n} file could not be added", "{n} files could not be added"))}</summary><ul>${failed.map(({ name, reason }) => `<li><b>${esc(name)}</b> ${esc(translateMessage(reason))}</li>`).join("")}</ul></details>` : ""}
     </div>`;
     result.querySelector("[data-dismiss]").onclick = () =>
       result.replaceChildren();
@@ -976,7 +977,7 @@ function itemDialog({
     stage.getContext("2d").drawImage(picture, 0, 0);
   }
   function problem(error) {
-    note.textContent = error?.message ?? "";
+    note.textContent = translateMessage(error?.message ?? "");
     note.hidden = !error;
     node.classList.toggle("no-picture", !!error);
   }

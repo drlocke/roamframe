@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Datenschutz &amp; Rechtliches: Roamframe</title>
+    <meta name="theme-color" content="#285443" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="alternate" hreflang="en" href="privacy.html" />
+    <link rel="alternate" hreflang="de" href="privacy.de.html" />
+    <script type="module" src="guide.js"></script>
+    <link rel="icon" href="icons/icon.svg" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Roamframe-Editor"
+        ><svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+          <rect x="1.5" y="1.5" width="29" height="29" rx="8" />
+          <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
+          <circle cx="8.5" cy="23.5" r="2.2" />
+          <circle cx="23.5" cy="8.5" r="2.2" /></svg
+        ><span translate="no">roamframe</span></a
+      >
+      <nav aria-label="Hauptnavigation">
+        <a href="./">Editor</a><a href="guide.de.html">Anleitung</a
+        ><a href="privacy.de.html" aria-current="page">Datenschutz</a
+        ><a
+          class="language-link"
+          href="privacy.html"
+          hreflang="en"
+          lang="en"
+          data-language="en"
+          >English</a
+        >
+      </nav>
+    </header>
+    <main class="document">
+      <p class="eyebrow">DEINE REISEN GEHÖREN DIR</p>
+      <h1>Datenschutz, verständlich erklärt.</h1>
+      <p class="notice">
+        <strong>Vor der Veröffentlichung vom Betreiber auszufüllen.</strong>
+        Ersetze diesen Hinweis durch den echten Namen und die Postanschrift des
+        Betreibers, einen Kontakt für Datenschutzfragen, das erforderliche
+        Impressum, die Rechtsgrundlagen sowie Angaben zu Hosting und
+        Speicherdauer der Protokolle. Diese Vorlage beschreibt die mitgelieferte
+        Software; sie muss zur tatsächlichen Praxis des Betreibers passen.
+      </p>
+      <section class="doc-card">
+        <h2>Deine Reise bleibt in dieser Browsersitzung</h2>
+        <p>
+          JSON-Dateien der Zeitachse und GPX-Dateien werden lokal gelesen, und
+          vorgeschlagene Reisen werden im Arbeitsspeicher berechnet, ohne sie zu
+          speichern. Bearbeitung, Zeichnen der Route, Vorschau, bearbeitbare
+          Sicherungen und Videoexport laufen auf deinem Gerät. Roamframe hat
+          keine Anmeldung und keinen Kontodienst. Deine Zeitachse, Route, Namen
+          der Halte, Beschreibungen und das fertige Video werden weder auf den
+          eigenen Server noch zu Google, einem Analysedienst oder einem
+          KI-Anbieter hochgeladen.
+        </p>
+        <h2>Deine Fotos und Videos</h2>
+        <p>
+          Fotos und Videos, die du hinzufügst, werden auf deinem Gerät gelesen
+          und gezeichnet und nie hochgeladen. Damit sie ein Neuladen überstehen,
+          liegen die Dateien in einer lokalen IndexedDB-Datenbank dieses
+          Browsers, die zum geöffneten Tab gehört. Gelöscht werden sie mit
+          <strong>Browsersitzung löschen</strong>, sobald die Reise sie nicht
+          mehr braucht, oder beim nächsten Besuch, wenn der Tab seit einem Tag
+          nicht mehr geöffnet war. Aus jeder Datei liest Roamframe die Zeit, die
+          Position, falls vorhanden, und die Größe des Bildes. Diese Angaben und
+          der Dateiname gehören zur Reise und zu ihrer Sicherung, die Bilder
+          selbst nicht. Entferne Fotos aus der Reise, bevor du eine Sicherung
+          weitergibst, wenn du nicht verraten willst, wo und wann sie entstanden
+          sind.
+        </p>
+        <h2>Den fertigen Film teilen</h2>
+        <p>
+          <strong>Teilen</strong> übergibt die fertige Datei an die App, die du
+          im Teilen-Menü des Systems wählst. Vorher wird nichts gesendet. Für
+          den Umgang mit der Datei gelten dann die Bedingungen dieser App. Die
+          Datei enthält keine versteckte Position und keine Reisedaten, nur den
+          Zeitpunkt, zu dem sie erstellt wurde; der Film selbst zeigt deine
+          Route.
+        </p>
+        <h2>Optionale Straßenrouten für Aufzeichnungslücken</h2>
+        <p>
+          Wenn auf einer Fahrt über eine längere Strecke keine Positionen
+          aufgezeichnet wurden, bietet der Editor
+          <strong>Lücken über Straßen schließen</strong> an. Es wird nichts
+          gesendet, bevor du das auswählst und bestätigst. Roamframe sendet dann
+          nur die Koordinaten von Anfang und Ende jeder Lücke, eine Anfrage pro
+          Lücke, an den Routendienst dieser Installation. Voreingestellt ist der
+          öffentliche OSRM-Dienst <strong>routing.openstreetmap.de</strong>,
+          betrieben vom FOSSGIS e.V. Die Anfragen enthalten keine Zeiten, Namen,
+          Beschreibungen, Cookies oder Referrer; der Routendienst erhält aber
+          diese Koordinaten und die üblichen Verbindungsdaten einschließlich der
+          IP-Adresse. Der gelieferte Straßenverlauf wird in deiner Reise und
+          ihrer Sicherung gespeichert und lässt sich wieder entfernen. Fußwege,
+          Flüge, Züge und Fähren werden nie gesendet. Der Betreiber kann diese
+          Funktion abschalten oder einen anderen Routendienst wählen und muss
+          hier den tatsächlichen Dienst und dessen Datenschutzhinweise nennen.
+        </p>
+        <p>
+          Die geöffnete Reise liegt im Arbeitsspeicher und wird nach Möglichkeit
+          im <strong>sessionStorage</strong> dieses Tabs gesichert. Nach einem
+          normalen Neuladen lässt sie sich wiederherstellen, wenn der Browser
+          das Speichern erlaubt. Bei großen Reisen, im privaten Modus oder bei
+          begrenztem Speicher bleiben Änderungen eventuell nur im
+          Arbeitsspeicher; der Editor meldet, wenn das Sichern nicht klappt.
+          Lade eine bearbeitbare JSON-Sicherung herunter, um deine Arbeit für
+          später zu behalten.
+        </p>
+        <p>
+          Der Sitzungsspeicher wird von der Anwendung nicht verschlüsselt. Er
+          endet normalerweise mit dem Schließen des Tabs, die
+          Sitzungswiederherstellung des Browsers kann ihn aber erhalten.
+          <strong>Browsersitzung löschen</strong> entfernt die Reise dieses
+          Tabs, ihre Fotos und Videos und wartende lokal geteilte Dateien.
+          Lösche die Sitzung auf einem geteilten Gerät, bevor du es verlässt.
+          Auch das Löschen der Websitedaten entfernt den Browserspeicher.
+          Heruntergeladene JSON- und Videodateien bleiben, wo du sie gespeichert
+          hast, und müssen gesondert gelöscht werden. Andere offene Tabs haben
+          eigene Sitzungen.
+        </p>
+        <h2>Installierte App und temporär geteilte Dateien</h2>
+        <p>
+          Bei der Installation wird eine feste Liste öffentlicher Dateien der
+          Anwendung zwischengespeichert. Unterstützte Installationen auf
+          Android/Chromium können eine geteilte JSON- oder GPX-Datei in einer
+          temporären lokalen IndexedDB-Ablage empfangen. Der Editor löscht eine
+          wartende Datei, sobald er sie übernimmt. Dateien, die älter als eine
+          Stunde sind, werden beim nächsten Zugriff auf die Ablage verworfen; es
+          gibt dafür keinen Timer im Hintergrund. Über das Teilen-Ziel wird
+          nichts hochgeladen. Für die installierte App auf dem iPhone wird der
+          Empfang von Dateien nicht zugesagt; die normale Dateiauswahl bleibt
+          verfügbar.
+        </p>
+        <p>
+          Der Service Worker speichert keine privaten Reisen, Sicherungen, alten
+          Konto- oder Anmeldeantworten und keine Kartenkacheln. Der normale
+          Browser-Cache kann öffentliche Dateien nach deren Cache-Regeln
+          behalten. Es gibt keine Werbe-Cookies, keine Anmelde-Cookies und keine
+          eingebaute Analyse.
+        </p>
+        <h2>Kartenquellen und angesehene Gebiete</h2>
+        <p>
+          MapLibre und der Programmcode von Roamframe werden von dieser
+          Installation selbst ausgeliefert. Der voreingestellte
+          <strong>Klare Straßenatlas</strong> lädt feste, öffentliche Weltdaten
+          von Natural Earth und lokale Schriftdateien aus dieser Installation.
+          Diese Anfragen enthalten keinen angesehenen Kartenausschnitt, und für
+          diesen Hintergrund wird kein externer Kartenanbieter kontaktiert. Die
+          anderen Straßenkarten (detailliert, sanft, Nacht) fragen Kartendaten
+          direkt bei <strong>tiles.openfreemap.org</strong> ab.
+          <strong>Satellit · klar (2000 / 30 m)</strong> fragt ältere
+          Landsat-Bilder von NASA/USGS bei
+          <strong>gibs.earthdata.nasa.gov</strong> ab. Diese Quelle ist älter
+          und weniger detailliert, die Antarktis fehlt.
+          <strong
+            >Satellit · detailliert (2016 / 10 m, mit Quellenangabe)</strong
+          >
+          fragt ältere Bilder von EOX/Copernicus bei
+          <strong>tiles.maps.eox.at</strong> ab. Keiner der Hintergründe zeigt
+          den Tag deiner Reise, und eine gespeicherte Bildauswahl wird nicht
+          stillschweigend ersetzt.
+        </p>
+        <p>
+          Wenn du einen externen Kartenstil nutzt, erhält dessen Anbieter
+          Anfragen für Kartenkacheln oder Kartenausschnitte und die üblichen
+          Verbindungsdaten einschließlich der IP-Adresse. Daraus lassen sich
+          angesehene Gebiete ablesen. Roamframe lädt weder deine vollständige
+          Zeitachsendatei noch die Liste der Routenpunkte, Namen der Halte oder
+          Beschreibungen als Route hoch und nutzt keinen externen Geocoder.
+          Routenberechnung gibt es nur beim oben beschriebenen, optionalen
+          Schließen von Lücken. Namen für unbenannte Halte stammen aus einer
+          mitgelieferten Ortsliste, ohne Netzwerkanfrage. Lies dazu die
+          <a
+            href="https://openfreemap.org/privacy/"
+            target="_blank"
+            rel="noopener"
+            >Datenschutzerklärung von OpenFreeMap</a
+          >, die
+          <a href="https://www.nasa.gov/privacy/" target="_blank" rel="noopener"
+            >Datenschutzhinweise der NASA</a
+          >
+          und die
+          <a
+            href="https://eox.at/privacy-notice/"
+            target="_blank"
+            rel="noopener"
+            >Datenschutzhinweise von EOX</a
+          >. Der Betreiber muss diese Angaben mit den tatsächlich eingerichteten
+          Anbietern in Einklang halten.
+        </p>
+        <p>
+          Die Länderdarstellung nutzt einen mitgelieferten öffentlichen
+          Datensatz von Natural Earth und ein gemeinsames PNG-Bild aller
+          Flaggen. Diese benannten öffentlichen Dateien können zusammen mit der
+          Anwendung zwischengespeichert werden; sie enthalten keine Reise von
+          Nutzern. Es gibt keine einzelnen externen Anfragen für Flaggen je Land
+          und keinen Dienst zur Ortsabfrage. Ländernamen und Flaggen können
+          entfallen, damit Route und Städtenamen frei bleiben.
+        </p>
+        <p>
+          Keiner der enthaltenen Anbieter verlangt einen API-Schlüssel. Der
+          klare Straßenatlas nutzt gemeinfreie Daten von Natural Earth und zeigt
+          im Video keinen Text des Kartenanbieters, auch nicht in der Übersicht.
+          Seine Regionalkarte ist vereinfacht und lässt viele kleine Straßen
+          weg. Die anderen Straßenkarten von OpenFreeMap behalten die
+          vorgeschriebene Quellenangabe nahe der Karte, gut lesbar im Rückblick
+          am Schluss, oder oben im Bild, wenn es keinen solchen Schluss gibt.
+          Der detaillierte EOX-Satellit behält seine vorgeschriebene sichtbare
+          Fußzeile nach den
+          <a
+            href="https://cloudless.eox.at/documentation/faq"
+            target="_blank"
+            rel="noopener"
+            >veröffentlichten Vorgaben</a
+          >. Der klare Satellit nutzt gemeinfreie Landsat-Daten, deshalb steht
+          kein EOX- oder OSM-Text im Video. Quellenhinweise gibt es nach dem
+          Export als lokale Textdatei. Dieser Download wird weder an NASA oder
+          EOX noch an den Server von Roamframe gesendet.
+        </p>
+        <h2>Google-Zeitachse und externe Übertragung</h2>
+        <p>
+          Du musst die Zeitachse von Hand auf dem Handy exportieren, das die
+          Reise aufgezeichnet hat, und die JSON-Datei importieren. Roamframe
+          kann die aktuelle Zeitachse nicht abrufen, den Export von Google nicht
+          starten und Googles verschlüsselte Sicherung nicht entschlüsseln. Eine
+          Google-Anmeldung, ein Token oder eine OAuth-Anwendung ist nicht
+          beteiligt.
+        </p>
+        <p>
+          Offizielle Links zu Google, Kartenanbietern, Instagram, Drive und
+          iCloud führen aus dieser Anwendung hinaus. Wenn du die JSON-Datei über
+          einen Cloud-Dienst überträgst, erhält dieser Dienst sie zu seinen
+          eigenen Bedingungen. Roamframe veröffentlicht nichts automatisch auf
+          Instagram; Instagram erhält einen Film nur, wenn du ihn hochlädst. Die
+          Demo-Dateien sind erfunden und enthalten keinen aufgezeichneten
+          Reiseverlauf von Nutzern.
+        </p>
+        <h2>Hosting und Protokolle</h2>
+        <p>
+          Dein Browser verbindet sich mit dem Host des Betreibers, um die
+          öffentlichen Dateien der Anwendung zu laden. Auf dem Server liegen
+          keine Reisedateien und keine temporären Uploads. Der Hosting-Anbieter
+          führt möglicherweise übliche Zugriffsprotokolle mit IP-Adressen und
+          Metadaten der Anfragen. Roamframe protokolliert keine Importe, keine
+          genauen Koordinaten und keine erstellten Videos. Der Betreiber muss
+          hier angeben, wozu der Host tatsächlich Protokolle führt, wer Zugriff
+          hat und wie lange sie gespeichert werden.
+        </p>
+        <p>
+          Die Installation muss HTTPS nutzen, darf nur die dafür vorgesehenen
+          öffentlichen Dateien bereitstellen und muss ihre Abhängigkeiten
+          aktuell halten. Der optionale Node-Server setzt Sicherheits-Header und
+          lehnt Uploads ab; bei statischem Hosting müssen gleichwertige Header
+          eingerichtet werden. Die Verarbeitung im Browser schützt nicht vor
+          schädlichen Erweiterungen, vor anderen Personen an einem entsperrten
+          Gerät oder vor einem kompromittierten Host, der verändertes JavaScript
+          ausliefert.
+        </p>
+        <h2>Deine Möglichkeiten und ältere Installationen</h2>
+        <p>
+          Lade eine bearbeitbare Sicherung herunter oder stelle sie wieder her,
+          um deine Arbeit zu behalten oder zu übertragen. „Browsersitzung
+          löschen“ entfernt die aktuelle lokale Reise; heruntergeladene Dateien
+          musst du gesondert löschen. In dieser Version gibt es kein Konto, das
+          du löschen könntest. Falls eine frühere Installation des Betreibers
+          Reisen in Konten gespeichert hat, wende dich an diesen Betreiber, um
+          den alten Bestand und dessen Sicherungen zu exportieren oder zu
+          entfernen: Die Installation dieser Version löscht frühere Serverdaten
+          nicht automatisch.
+        </p>
+        <h2>Zeichnungen und rechtliche Hinweise</h2>
+        <p>
+          Die Fahrzeugzeichnungen und Symbole sind eigene Werke des Projekts.
+          Der Filmexport hat keinen Ton. Kartendaten, Bilder und Bibliotheken
+          behalten ihre eigenen Lizenzen und Quellenangaben. Fahrzeugnamen
+          bezeichnen eigene Darstellungen; Roamframe steht in keiner Verbindung
+          zu BMW, Porsche, Land Rover, Google oder Instagram. Richte Fragen zum
+          Datenschutz an den oben genannten echten Kontakt des Betreibers.
+        </p>
+      </section>
+      <footer>
+        <a href="./">Zurück zum Editor</a
+        ><a href="guide.de.html">Anleitung zum Import</a>
+      </footer>
+    </main>
+  </body>
+</html>

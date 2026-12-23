@@ -16,6 +16,7 @@
       content="Turn your travel history into a little road movie. Private, editable, and self-hosted."
     />
     <title>Roamframe — Every journey, a story</title>
+    <script type="module" src="language.js" blocking="render"></script>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="app.css" />
@@ -143,7 +144,7 @@
           <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
           <circle cx="8.5" cy="23.5" r="2.2" />
           <circle cx="23.5" cy="8.5" r="2.2" /></svg
-        ><span>roamframe</span></a
+        ><span translate="no">roamframe</span></a
       >
       <nav aria-label="Main navigation">
         <span class="session-badge"
@@ -152,6 +153,9 @@
         >
         <a href="guide.html">Field guide</a>
         <a href="privacy.html">Privacy</a>
+        <button id="languageBtn" class="language-link" type="button" lang="de">
+          Deutsch
+        </button>
       </nav>
     </header>
     <main>
@@ -299,7 +303,12 @@
                 >Import a journey to begin</span
               >
             </div>
-            <div id="dayNav" class="day-nav" aria-label="Choose a day"></div>
+            <div
+              id="dayNav"
+              class="day-nav"
+              role="group"
+              aria-label="Choose a day"
+            ></div>
             <div id="dayEditor" class="day-editor">
               <div class="blank-state">
                 <svg class="blank-icon" aria-hidden="true">
@@ -365,6 +374,7 @@
           <div
             id="panel-trip"
             role="tabpanel"
+            tabindex="0"
             aria-labelledby="tab-trip"
             class="settings-content"
           >
@@ -441,6 +451,7 @@
           <div
             id="panel-film"
             role="tabpanel"
+            tabindex="0"
             aria-labelledby="tab-film"
             class="settings-content"
             hidden
@@ -696,8 +707,8 @@
                   <label
                     >Text animation<select data-setting="textMotion">
                       <option value="none">None</option>
-                      <option value="fade">Fade</option>
-                      <option value="rise">Fade and rise</option>
+                      <option value="fade">Fade in</option>
+                      <option value="rise">Fade in and rise</option>
                     </select></label
                   ><label
                     >Language in the film<select data-setting="countryLanguage">
@@ -1088,6 +1099,7 @@
           <div
             id="panel-media"
             role="tabpanel"
+            tabindex="0"
             aria-labelledby="tab-media"
             class="settings-content"
             hidden
@@ -1098,6 +1110,7 @@
           <div
             id="panel-car"
             role="tabpanel"
+            tabindex="0"
             aria-labelledby="tab-car"
             class="settings-content"
             hidden

@@ -9,7 +9,18 @@ import {
   withPreferences,
   JOURNEY_SETTINGS,
   SETTING_RANGES,
+  isNeutralStopName,
 } from "./model.js";
+import {
+  initLanguage,
+  language,
+  locale,
+  number,
+  onLanguageChange,
+  t,
+  tn,
+  translateMessage,
+} from "./i18n.js";
 import {
   renderFrame,
   chapterStart,
@@ -44,7 +55,6 @@ import {
   mergeTracks,
   parseGpx,
 } from "./gpx.js";
-import { number, t, tn } from "./i18n.js";
 import { drawVehicle } from "./vehicles.js";
 import { garage } from "./garage.js";
 import { mediaPanel } from "./media-panel.js";
@@ -69,6 +79,8 @@ import {
   writePreferences,
   clearPreferences,
 } from "./storage.js";
+// Everything below may show text, so the language comes first.
+await initLanguage();
 const $ = (s) => document.querySelector(s),
   $$ = (s) => [...document.querySelectorAll(s)];
 let project = null,
@@ -94,11 +106,14 @@ canvas.addEventListener("mapstate", (event) => {
   $("#mapStatusText").textContent =
     state === "ready"
       ? isSatelliteStyle(project?.settings.style)
-        ? `Satellite ready · ${satelliteInfo(project.settings.style).provider} · ${satelliteInfo(project.settings.style).year}`
+        ? t("Satellite ready · {provider} · {year}", {
+            provider: satelliteInfo(project.settings.style).provider,
+            year: satelliteInfo(project.settings.style).year,
+          })
         : project?.settings.style === "road-clean"
-          ? "Clean road atlas ready · public-domain regional map"
-          : "Road map ready · OpenFreeMap / OpenStreetMap"
-      : message;
+          ? t("Clean road atlas ready · public-domain regional map")
+          : t("Road map ready · OpenFreeMap / OpenStreetMap")
+      : translateMessage(message);
   $("#retryMap").hidden = state !== "error";
 });
 $("#retryMap").onclick = () => {
@@ -122,7 +137,14 @@ function toast(s) {
   toast.timer = setTimeout(() => ($("#toast").hidden = true), 6000);
 }
 function error(e) {
-  toast(e.message || "Something went wrong. Please try again.");
+  // What the browser itself complains about helps nobody in a toast.
+  const known = e?.constructor === Error && e.message;
+  if (!known) console.error(e);
+  toast(
+    known
+      ? translateMessage(e.message)
+      : t("Something went wrong. Please try again."),
+  );
 }
 function modal(id) {
   $(id).showModal();
@@ -162,7 +184,7 @@ function saveTabSession() {
     memoryOnly = true;
     storageWarning =
       e.message ||
-      "Tab recovery is unavailable. Download a journey backup before leaving.";
+      "Tab recovery is unavailable or full. This journey stays in memory; download its journey backup before leaving.";
   }
   updateSessionStatus();
 }
@@ -172,8 +194,10 @@ function scheduleSessionSave() {
 }
 function updateSessionStatus() {
   $("#sessionStatus").textContent =
-    storageWarning ||
-    "Kept in this tab only. Download a journey backup to keep it. Browser session restore may retain a tab; Clear session removes its draft.";
+    translateMessage(storageWarning) ||
+    t(
+      "Kept in this tab only. Download a journey backup to keep it. Browser session restore may retain a tab; Clear session removes its draft.",
+    );
   $("#sessionStatus").classList.toggle("warning", memoryOnly);
 }
 function snapshot() {
@@ -200,12 +224,24 @@ function snapshot() {
 }
 /** A new journey starts from the film settings used last in this browser. */
 function preferred(p) {
-  return withPreferences(p, readPreferences());
+  return withPreferences(p, {
+    countryLanguage: language(),
+    ...readPreferences(),
+  });
+}
+/** The film speaks the language of the interface until another one is chosen:
+ * only then is it kept for the next journey. */
+function rememberSettings() {
+  const { settings } = project;
+  writePreferences(settings, [
+    ...JOURNEY_SETTINGS,
+    ...(settings.countryLanguage === language() ? ["countryLanguage"] : []),
+  ]);
 }
 function changed() {
   invalidateFilm(project);
   dirty = true;
-  writePreferences(project.settings, JOURNEY_SETTINGS);
+  rememberSettings();
   seconds = Math.min(seconds, filmSeconds(project));
   scheduleSessionSave();
   render();
@@ -214,8 +250,8 @@ function textChanged() {
   invalidateFilm(project);
   dirty = true;
   $("#projectTag").textContent = project.title.startsWith("DEMO")
-    ? "DEMO · FICTIONAL SAMPLE ROUTE"
-    : "THIS TAB · DOWNLOAD TO KEEP";
+    ? t("DEMO · FICTIONAL SAMPLE ROUTE")
+    : t("THIS TAB · DOWNLOAD TO KEEP");
   scheduleSessionSave();
   // Preserve the other controls during input blur so the next pointer click
   // reaches its target instead of a node removed by a full editor redraw.
@@ -262,6 +298,10 @@ function slug(s) {
   return (
     s
       .toLowerCase()
+      .normalize("NFC")
+      .replace(/[äöüß]/g, (c) => ({ ä: "ae", ö: "oe", ü: "ue", ß: "ss" })[c])
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
       .replace(/[^a-z0-9]+/g, "-")
       .replace(/^-|-$/g, "")
       .slice(0, 70) || "journey"
@@ -289,9 +329,20 @@ function paint() {
   if (project) renderFrame(canvas, project, seconds);
   else drawWelcome();
   if (project) {
-    const d = dimensions(project.settings);
+    const { width, height } = dimensions(project.settings),
+      { fps, aspect } = project.settings;
     $("#formatDetails").textContent =
-      `${d.width} × ${d.height} · ${project.settings.fps} fps · ${project.settings.aspect === "portrait" ? "9:16 vertical" : "custom frame"}`;
+      aspect === "portrait"
+        ? t("{width} × {height} · {fps} fps · 9:16 vertical", {
+            width,
+            height,
+            fps,
+          })
+        : t("{width} × {height} · {fps} fps · custom frame", {
+            width,
+            height,
+            fps,
+          });
   }
   ownCar.paint(project?.settings ?? defaults);
   $("#currentTime").textContent = clock(seconds);
@@ -299,7 +350,7 @@ function paint() {
   $("#playBtn").innerHTML = icon(playing ? "pause" : "play");
   $("#playBtn").setAttribute(
     "aria-label",
-    playing ? "Pause preview" : "Play preview",
+    playing ? t("Pause preview") : t("Play preview"),
   );
 }
 /** An inline icon from the page's sprite. */
@@ -307,7 +358,7 @@ function icon(name, cls = "icon") {
   return `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }
 const dayFormat = (date, options) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("en-GB", {
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(locale(), {
     timeZone: "UTC",
     ...options,
   });
@@ -540,12 +591,12 @@ function render() {
   const has = !!project;
   $("#emptyPreview").hidden = has;
   $("#journeyTitle").disabled = !has;
-  $("#journeyTitle").value = project?.title || "Your next great story";
+  $("#journeyTitle").value = project?.title || t("Your next great story");
   $("#projectTag").textContent = has
     ? project.title.startsWith("DEMO")
-      ? "DEMO · FICTIONAL SAMPLE ROUTE"
-      : "THIS TAB · DOWNLOAD TO KEEP"
-    : "READY WHEN YOU ARE";
+      ? t("DEMO · FICTIONAL SAMPLE ROUTE")
+      : t("THIS TAB · DOWNLOAD TO KEEP")
+    : t("READY WHEN YOU ARE");
   for (const id of ["#backupBtn", "#clearSessionBtn", "#playBtn", "#seek"])
     $(id).disabled = !has;
   $("#undoBtn").disabled = !undo.length;
@@ -578,8 +629,10 @@ function render() {
   });
   $("#tripStatsHint").textContent =
     has && !project.settings.outro
-      ? "Enable Closing zoom for the trip recap."
-      : "Shows estimated route distance, included days, story stops and overnight stays when recorded. The closing zoom keeps the full route in view.";
+      ? t("Enable Closing zoom for the trip recap.")
+      : t(
+          "Shows estimated route distance, included days, story stops and overnight stays when recorded. The closing zoom keeps the full route in view.",
+        );
   $("#tripStatsControl").classList.toggle(
     "unavailable",
     !has || !project.settings.outro,
@@ -590,7 +643,7 @@ function render() {
   const satellite = has ? satelliteInfo(project.settings.style) : null;
   $("#atlasHint").hidden = !has || project.settings.style !== "road-clean";
   $("#satelliteHint").hidden = !satellite;
-  if (satellite) $("#satelliteHint").textContent = satellite.hint;
+  if (satellite) $("#satelliteHint").textContent = t(satellite.hint);
   $("#countryContextControl").classList.toggle(
     "unavailable",
     !has || !supportsCountryContext(project.settings.style),
@@ -626,13 +679,24 @@ function render() {
         0,
       ),
       km = getFilmPlan(project).distanceKm;
-    $("#dayCount").textContent =
-      `${days.length} ${days.length === 1 ? "day" : "days"}`;
-    $("#stopCount").textContent = `${stops} story stops`;
-    $("#distance").textContent =
-      `${Math.round(project.settings.units === "mi" ? km * 0.621371 : km)} ${project.settings.units} · estimate`;
-    $("#inclusionSummary").textContent =
-      `${days.length} of ${project.days.length} days in film`;
+    $("#dayCount").textContent = tn(days.length, "{n} day", "{n} days");
+    $("#stopCount").textContent = tn(
+      stops,
+      "{n} story stop",
+      "{n} story stops",
+    );
+    $("#distance").textContent = t("{distance} {units} · estimate", {
+      distance: number(
+        Math.round(project.settings.units === "mi" ? km * 0.621371 : km),
+      ),
+      units: project.settings.units,
+    });
+    $("#inclusionSummary").textContent = tn(
+      project.days.length,
+      "{included} of {n} day in film",
+      "{included} of {n} days in film",
+      { included: number(days.length) },
+    );
     $("#dayNav").innerHTML = project.days
       .map(
         (d, i) =>
@@ -662,31 +726,39 @@ function render() {
     );
     $("#paintPreset").value = known ? project.settings.paint : "custom";
   } else {
-    $("#dayCount").textContent = "0 days";
-    $("#stopCount").textContent = "0 story stops";
-    $("#distance").textContent = "0 km · estimate";
-    $("#inclusionSummary").textContent = "Import a journey to begin";
+    $("#dayCount").textContent = tn(0, "{n} day", "{n} days");
+    $("#stopCount").textContent = tn(0, "{n} story stop", "{n} story stops");
+    $("#distance").textContent = t("{distance} {units} · estimate", {
+      distance: number(0),
+      units: "km",
+    });
+    $("#inclusionSummary").textContent = t("Import a journey to begin");
     $("#dayNav").replaceChildren();
     $("#dayEditor").innerHTML =
-      `<div class="blank-state">${icon("route", "blank-icon")}<p>Good stories start somewhere.</p><small>Your days and stops will appear here after import.</small></div>`;
+      `<div class="blank-state">${icon("route", "blank-icon")}<p>${t("Good stories start somewhere.")}</p><small>${t("Your days and stops will appear here after import.")}</small></div>`;
     $("#mapStatus").hidden = true;
   }
   for (const panel of panels) panel.render();
   paint();
 }
+/** A stop's name as the editor shows it. The importer's neutral names follow
+ * the language; the journey keeps the original, which the film recognises. */
+const stopName = (name) =>
+  isNeutralStopName(name) ? translateMessage(name) : name;
 function renderDay() {
   const d = selectedDay();
   if (!d) return;
   const outside = d.date < project.startDate || d.date > project.endDate;
   $("#dayEditor").innerHTML =
-    `<div class="day-heading"><div><strong>${esc(dayFormat(d.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</strong><p class="muted">${outside ? "Outside selected dates" : d.included ? "Included in your film" : "Excluded from your film"} · ${d.trace.length.toLocaleString("en-GB")} route points</p></div><label class="switch-line"><input id="includeDay" type="checkbox" ${d.included ? "checked" : ""}>Include day</label></div><div class="day-fields"><label>Chapter title<input id="chapterTitle" value="${esc(d.title)}" maxlength="160"></label><label>Chapter caption<input id="chapterCaption" value="${esc(d.caption)}" maxlength="500"></label></div><ul class="stop-list">${d.stops
+    `<div class="day-heading"><div><strong>${esc(dayFormat(d.date, { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</strong><p class="muted">${outside ? t("Outside selected dates") : d.included ? t("Included in your film") : t("Excluded from your film")} · ${tn(d.trace.length, "{n} route point", "{n} route points")}</p></div><label class="switch-line"><input id="includeDay" type="checkbox" ${d.included ? "checked" : ""}>${t("Include day")}</label></div><div class="day-fields"><label>${t("Chapter title")}<input id="chapterTitle" value="${esc(d.title)}" maxlength="160"></label><label>${t("Chapter caption")}<input id="chapterCaption" value="${esc(d.caption)}" maxlength="500"></label></div><ul class="stop-list">${d.stops
       .map((s, i) => {
-        const on = isStopIncluded(s, i, d.stops, project.settings);
-        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="Include ${esc(s.name)}"><span><strong>${esc(s.name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${Math.round(s.durationMinutes)} min · ${on ? "In film" : "Skipped"}</small></span></label>${s.include === null ? '<span class="badge" title="Chosen by the major-stop rule">Auto</span>' : '<span class="badge custom" title="You chose this stop">Custom</span>'}<button data-stop-edit="${i}" class="icon-button" aria-label="Edit ${esc(s.name)}" title="Edit stop">${icon("edit")}</button></li>`;
+        const on = isStopIncluded(s, i, d.stops, project.settings),
+          name = stopName(s.name);
+        return `<li class="stop-row ${on ? "" : "skipped"}"><label><input type="checkbox" data-stop-toggle="${i}" ${on ? "checked" : ""} aria-label="${esc(t("Include {name}", { name }))}"><span><strong>${esc(name)}</strong><small>${esc(s.arrival.slice(11, 16))} · ${t("{n} min", { n: number(Math.round(s.durationMinutes)) })} · ${on ? t("In film") : t("Skipped")}</small></span></label>${s.include === null ? `<span class="badge" title="${t("Chosen by the major-stop rule")}">${t("Automatic")}</span>` : `<span class="badge custom" title="${t("You chose this stop")}">${t("Custom")}</span>`}<button data-stop-edit="${i}" class="icon-button" aria-label="${esc(t("Edit {name}", { name }))}" title="${t("Edit stop")}">${icon("edit")}</button></li>`;
       })
       .join(
         "",
-      )}</ul>${!d.stops.length ? '<p class="hint">No visits detected for this day. Your recorded trace still appears in the film.</p>' : ""}<div class="button-row"><button id="addStop" class="soft">${icon("plus")}Add a stop</button><button id="resetSelections" class="quiet">Reset stop selection</button></div>`;
+      )}</ul>${!d.stops.length ? `<p class="hint">${t("No visits detected for this day. Your recorded trace still appears in the film.")}</p>` : ""}<div class="button-row"><button id="addStop" class="soft">${icon("plus")}${t("Add a stop")}</button><button id="resetSelections" class="quiet">${t("Reset stop selection")}</button></div>`;
   for (const panel of panels) panel.renderDay($("#dayEditor"), d);
   $("#includeDay").onchange = (e) => {
     snapshot();
@@ -728,7 +800,7 @@ function editStop(index) {
   const s =
     index === null
       ? {
-          name: "New stop",
+          name: t("New stop"),
           arrival: d.date + "T12:00:00+00:00",
           durationMinutes: 30,
           lat: p.lat,
@@ -737,8 +809,8 @@ function editStop(index) {
         }
       : d.stops[index];
   $("#stopDialogTitle").textContent =
-    index === null ? "Add a story stop" : "Edit a story stop";
-  $("#stopName").value = s.name;
+    index === null ? t("Add a story stop") : t("Edit a story stop");
+  $("#stopName").value = stopName(s.name);
   $("#stopArrival").value = s.arrival.slice(0, 16);
   $("#stopDuration").value = Math.round(s.durationMinutes);
   $("#stopLat").value = s.lat;
@@ -769,18 +841,20 @@ $("#stopForm").onsubmit = (e) => {
         (old?.arrival.match(/([+-]\d\d:\d\d|Z)$/)?.[1] || "+00:00");
     if (arrival.slice(0, 10) !== d.date)
       throw new Error("Arrival must be on this chapter’s local calendar date.");
-    const s = {
-      id: old?.id || crypto.randomUUID(),
-      name: $("#stopName").value.trim(),
-      arrival,
-      durationMinutes: +$("#stopDuration").value,
-      lat: +$("#stopLat").value,
-      lng: +$("#stopLng").value,
-      include:
-        $("#stopInclude").value === "auto"
-          ? null
-          : $("#stopInclude").value === "yes",
-    };
+    const name = $("#stopName").value.trim(),
+      s = {
+        id: old?.id || crypto.randomUUID(),
+        // An untouched neutral name stays the one the film recognises.
+        name: old && name === stopName(old.name) ? old.name : name,
+        arrival,
+        durationMinutes: +$("#stopDuration").value,
+        lat: +$("#stopLat").value,
+        lng: +$("#stopLng").value,
+        include:
+          $("#stopInclude").value === "auto"
+            ? null
+            : $("#stopInclude").value === "yes",
+      };
     if ($("#stopTimingMode").value === "own")
       s.timing = {
         pause: Math.min(10, Math.max(0, +$("#stopPause").value || 0)),
@@ -833,10 +907,19 @@ function creditWarning() {
       .join(" · ");
   return [
     credit
-      ? `This film credits: “${credit}”. The licences of these sources (OpenStreetMap data: ODbL; EOX imagery: CC BY 4.0) require the credit wherever the video is shown to others.`
-      : "The current map needs no credit. Turning credits off also leaves out the credit for road-filled gaps and for other map styles you may choose later.",
-    "Without the credit, keep the video for private use, for example on your own devices. Do not post it publicly (Instagram, TikTok, YouTube, websites) or use it commercially, unless you name the sources where its viewers will see them, such as in the post text, as far as each provider's attribution guidelines allow.",
-    "This is a summary, not legal advice. You can turn credits back on at any time.",
+      ? t(
+          "This film credits: “{credit}”. The licences of these sources (OpenStreetMap data: ODbL; EOX imagery: CC BY 4.0) require the credit wherever the video is shown to others.",
+          { credit },
+        )
+      : t(
+          "The current map needs no credit. Turning credits off also leaves out the credit for road-filled gaps and for other map styles you may choose later.",
+        ),
+    t(
+      "Without the credit, keep the video for private use, for example on your own devices. Do not post it publicly (Instagram, TikTok, YouTube, websites) or use it commercially, unless you name the sources where its viewers will see them, such as in the post text, as far as each provider's attribution guidelines allow.",
+    ),
+    t(
+      "This is a summary, not legal advice. You can turn credits back on at any time.",
+    ),
   ].join("\n\n");
 }
 $$("[data-setting]").forEach((i) => {
@@ -846,7 +929,7 @@ $$("[data-setting]").forEach((i) => {
     const k = i.dataset.setting;
     if (k === "showCredits" && !i.checked) {
       const confirmed = await confirmAction(
-        "Leave out the map credits?",
+        t("Leave out the map credits?"),
         creditWarning(),
       );
       if (!confirmed) {
@@ -869,8 +952,10 @@ $$("[data-setting]").forEach((i) => {
 $("#resetPreferences").onclick = async () => {
   if (
     !(await confirmAction(
-      "Reset film settings?",
-      "Every film setting returns to its default, for this journey and for new ones. The journey's stops, days and ending title stay as they are.",
+      t("Reset film settings?"),
+      t(
+        "Every film setting returns to its default, for this journey and for new ones. The journey's stops, days and ending title stay as they are.",
+      ),
     ))
   )
     return;
@@ -880,35 +965,35 @@ $("#resetPreferences").onclick = async () => {
   const kept = Object.fromEntries(
     JOURNEY_SETTINGS.map((key) => [key, project.settings[key]]),
   );
-  project.settings = { ...defaults, ...kept };
+  project.settings = { ...defaults, countryLanguage: language(), ...kept };
   changed();
 };
 function zoomDescription(value) {
   if (value > 12 && project?.settings.style === "road-clean")
-    return "Magnified atlas";
+    return t("Magnified atlas");
   if (value > 12 && isSatelliteStyle(project?.settings.style))
-    return "Magnified imagery";
+    return t("Magnified imagery");
   return value <= 10.5
-    ? "Regional"
+    ? t("Regional")
     : value <= 12
-      ? "City"
+      ? t("City")
       : value <= 14
-        ? "Neighbourhood"
-        : "Street detail";
+        ? t("Neighbourhood")
+        : t("Street detail");
 }
 function updateZoomReadout() {
   const value = project?.settings.stopZoom ?? defaults.stopZoom;
   const description = zoomDescription(value);
   $("#zoomMaxLabel").textContent =
     project?.settings.style === "road-clean"
-      ? "Magnified atlas"
+      ? t("Magnified atlas")
       : isSatelliteStyle(project?.settings.style)
-        ? "Magnified imagery"
-        : "Street detail";
+        ? t("Magnified imagery")
+        : t("Street detail");
   $("#zoomLevel").textContent = description;
   $("#stopZoom").setAttribute(
     "aria-valuetext",
-    `${description} view, zoom ${value}`,
+    t("{view} view, zoom {value}", { view: description, value: number(value) }),
   );
   $("#zoomHint").textContent =
     !project ||
@@ -960,8 +1045,8 @@ function updateCloseUpExample() {
   if (canvas.dataset.mapState !== "ready") {
     status.textContent =
       canvas.dataset.mapState === "error"
-        ? "Map unavailable. Retry the main preview."
-        : "Loading live map detail…";
+        ? t("Map unavailable. Retry the main preview.")
+        : t("Loading live map detail…");
     return;
   }
   const example = $("#zoomExample"),
@@ -980,11 +1065,15 @@ function updateCloseUpExample() {
     example.width,
     example.height,
   );
-  status.textContent = "Live detail from your preview";
+  status.textContent = t("Live detail from your preview");
   const satellite = satelliteInfo(project.settings.style);
   $("#zoomExampleCredit").textContent =
     project.settings.style === "satellite-clean"
-      ? `${satellite.provider} · ${satellite.year} epoch · ${satellite.resolutionMeters} m`
+      ? t("{provider} · {year} epoch · {metres} m", {
+          provider: satellite.provider,
+          year: satellite.year,
+          metres: satellite.resolutionMeters,
+        })
       : canvas.dataset.mapCredits || mapCredits(project.settings.style);
 }
 const stopZoom = $("#stopZoom");
@@ -1033,7 +1122,8 @@ function planZoom() {
   invalidateFilm(project);
 }
 $("#previewZoom").onclick = () => {
-  if (!previewCloseUp()) toast("Include a story stop to preview a close-up.");
+  if (!previewCloseUp())
+    toast(t("Include a story stop to preview a close-up."));
 };
 new MutationObserver(updateCloseUpExample).observe(canvas, {
   attributes: true,
@@ -1055,7 +1145,7 @@ $("#paintPreset").onchange = (e) => {
 $("#journeyTitle").onchange = (e) => {
   if (project) {
     snapshot();
-    project.title = e.target.value.trim() || "Untitled journey";
+    project.title = e.target.value.trim() || t("Untitled journey");
     e.target.value = project.title;
     textChanged();
   }
@@ -1151,18 +1241,35 @@ function updateGapControls() {
     target = router();
   $("#fillGapsBtn").disabled = !has || !gaps.length || !!gapFilling || !target;
   $("#fillGapsBtn").textContent = gaps.length
-    ? `Fill ${gaps.length} ${gaps.length === 1 ? "gap" : "gaps"} along roads`
-    : "Fill gaps along roads";
+    ? tn(gaps.length, "Fill {n} gap along roads", "Fill {n} gaps along roads")
+    : t("Fill gaps along roads");
   $("#removeFillsBtn").hidden = !fills;
   if (gapFilling) return;
   const longest = Math.round(Math.max(0, ...gaps.map((gap) => gap.km)));
   $("#gapSummary").textContent = !has
-    ? "Import a journey to check its recording gaps."
+    ? t("Import a journey to check its recording gaps.")
     : gaps.length
-      ? `${gaps.length} driving ${gaps.length === 1 ? "gap" : "gaps"} on included days would be drawn as dashed straight lines (longest ${longest} km). ${target ? `Filling asks ${target.host} for the roads between the two recorded points of each gap.` : "Road filling is turned off for this installation."}`
+      ? [
+          tn(
+            gaps.length,
+            "{n} driving gap on included days would be drawn as a dashed straight line ({km} km).",
+            "{n} driving gaps on included days would be drawn as dashed straight lines (longest {km} km).",
+            { km: number(longest) },
+          ),
+          target
+            ? t(
+                "Filling asks {host} for the roads between the two recorded points of each gap.",
+                { host: target.host },
+              )
+            : t("Road filling is turned off for this installation."),
+        ].join(" ")
       : fills
-        ? "Recording gaps follow roads. Route data © OpenStreetMap contributors; the film credits it with the closing recap."
-        : "No driving gaps on included days. Walks, flights, trains and ferries are never routed by road.";
+        ? t(
+            "Recording gaps follow roads. Route data © OpenStreetMap contributors; the film credits it with the closing recap.",
+          )
+        : t(
+            "No driving gaps on included days. Walks, flights, trains and ferries are never routed by road.",
+          );
 }
 $("#fillGapsBtn").onclick = async () => {
   const gaps = project ? currentGaps() : [],
@@ -1170,8 +1277,18 @@ $("#fillGapsBtn").onclick = async () => {
   if (!gaps.length || gapFilling || !target) return;
   if (
     !(await confirmAction(
-      "Fill gaps along roads?",
-      `Roamframe will send ${gaps.length} coordinate ${gaps.length === 1 ? "pair" : "pairs"}, only the start and end of each gap, to ${target.host}. No times, names or other journey data are sent. The road routes are saved in this journey and its backup, and can be removed again. Route data © OpenStreetMap contributors; the film shows this credit with its closing recap.`,
+      t("Fill gaps along roads?"),
+      [
+        tn(
+          gaps.length,
+          "Roamframe will send {n} coordinate pair, only the start and end of the gap, to {host}.",
+          "Roamframe will send {n} coordinate pairs, only the start and end of each gap, to {host}.",
+          { host: target.host },
+        ),
+        t(
+          "No times, names or other journey data are sent. The road routes are saved in this journey and its backup, and can be removed again. Route data © OpenStreetMap contributors; the film shows this credit with its closing recap.",
+        ),
+      ].join(" "),
     ))
   )
     return;
@@ -1183,8 +1300,10 @@ $("#fillGapsBtn").onclick = async () => {
       endpoint: target.endpoint,
       signal: gapFilling.signal,
       onProgress: ({ done, total }) => {
-        $("#gapSummary").textContent =
-          `Routing gap ${Math.min(done + 1, total)} of ${total}…`;
+        $("#gapSummary").textContent = t("Routing gap {gap} of {total}…", {
+          gap: number(Math.min(done + 1, total)),
+          total: number(total),
+        });
       },
     });
     if (project !== source) return;
@@ -1194,12 +1313,16 @@ $("#fillGapsBtn").onclick = async () => {
       changed();
     }
     const skipped = result.skipped.length
-      ? ` ${result.skipped.length} stay dashed: ${result.skipped[0].reason}.`
+      ? ` ${tn(result.skipped.length, "{n} gap stays dashed: {reason}.", "{n} gaps stay dashed: {reason}.", { reason: translateMessage(result.skipped[0].reason) })}`
       : "";
     toast(
-      result.filled
-        ? `${result.filled} ${result.filled === 1 ? "gap now follows" : "gaps now follow"} roads.${skipped}`
-        : `No gap could be routed.${skipped}`,
+      (result.filled
+        ? tn(
+            result.filled,
+            "{n} gap now follows roads.",
+            "{n} gaps now follow roads.",
+          )
+        : t("No gap could be routed.")) + skipped,
     );
   } catch (e) {
     if (e?.name !== "AbortError") error(e);
@@ -1213,7 +1336,7 @@ $("#removeFillsBtn").onclick = () => {
   snapshot();
   project = removeRoadFills(project);
   changed();
-  toast("Road fills removed. The recorded route is unchanged.");
+  toast(t("Road fills removed. The recorded route is unchanged."));
 };
 $("#undoBtn").onclick = () => {
   if (undo.length) {
@@ -1249,7 +1372,7 @@ matchMedia("(max-width: 720px)").addEventListener("change", () => {
 });
 function setExpanded(on) {
   $("#previewWrap").classList.toggle("expanded", on);
-  const label = on ? "Close expanded preview" : "Expand preview";
+  const label = on ? t("Close expanded preview") : t("Expand preview");
   $("#expandBtn").setAttribute("aria-label", label);
   $("#expandBtn").title = label;
   $("#expandBtn").innerHTML = icon(on ? "collapse" : "expand");
@@ -1473,8 +1596,11 @@ async function importFiles(files) {
     // Among several files, say which one it was.
     feedback.textContent =
       files.length > 1 && reading && !e.message.includes(reading)
-        ? t("{name}: {problem}", { name: reading, problem: e.message })
-        : e.message;
+        ? t("{name}: {problem}", {
+            name: reading,
+            problem: translateMessage(e.message),
+          })
+        : translateMessage(e.message);
   } finally {
     if (run === importRun) {
       $("#timelineFiles").disabled = false;
@@ -1524,7 +1650,7 @@ function chooseDates({ days, tracks, planned, warnings, fileCount }) {
   $("#importNotes ul").replaceChildren(
     ...warnings.map((warning) => {
       const item = document.createElement("li");
-      item.textContent = warning;
+      item.textContent = translateMessage(warning);
       return item;
     }),
   );
@@ -1595,7 +1721,7 @@ $("#importContinue").onclick = async () => {
         ))
       )
         return;
-      setProject(preferred(createProject(days)));
+      setProject(preferred(createProject(days, t("My new journey"))));
     }
     $("#importDialog").close();
     // On narrow screens the journey starts below the introduction.
@@ -1621,7 +1747,7 @@ $("#importContinue").onclick = async () => {
     toast(renamed ? `${ready} ${names}` : ready);
   } catch (e) {
     $("#rangeSummary").className = "warning";
-    $("#rangeSummary").textContent = e.message;
+    $("#rangeSummary").textContent = translateMessage(e.message);
   } finally {
     if (run === importRun) {
       button.disabled = false;
@@ -1648,7 +1774,12 @@ $("#backupFile").onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
     if (f.size > 50 * 1024 * 1024) throw new Error("Backup exceeds 50 MiB.");
-    const b = JSON.parse(await f.text());
+    let b = null;
+    try {
+      b = JSON.parse(await f.text());
+    } catch {
+      // Not JSON at all: refused below like any other file.
+    }
     if (
       !b ||
       b.format !== "roamframe-journey" ||
@@ -1661,44 +1792,60 @@ $("#backupFile").onchange = async (e) => {
       project &&
       dirty &&
       !(await confirmAction(
-        "Restore this backup?",
-        "This replaces the current tab edit. Download a journey backup first if you want to keep it.",
+        t("Restore this backup?"),
+        t(
+          "This replaces the current tab edit. Download a journey backup first if you want to keep it.",
+        ),
       ))
     )
       return;
     setProject(restored);
     $("#importDialog").close();
-    toast("Journey restored in this tab. No data was uploaded.");
+    toast(t("Journey restored in this tab. No data was uploaded."));
   } catch (e) {
     error(e);
   } finally {
     e.target.value = "";
   }
 };
+/** The bundled journeys speak the language of the interface. */
+function tellStory(days) {
+  for (const day of days) {
+    day.title = translateMessage(day.title);
+    day.caption = translateMessage(day.caption);
+    for (const stop of day.stops)
+      if (!isNeutralStopName(stop.name))
+        stop.name = translateMessage(stop.name);
+  }
+}
 $("#demoBtn").onclick = async () => {
   try {
     const r = await fetch(new URL("demo.json", import.meta.url));
     const result = parseTimeline(await r.json());
+    tellStory(result.days);
     setProject(
-      preferred(createProject(result.days, "DEMO · The Alpine way")),
+      preferred(createProject(result.days, t("DEMO · The Alpine way"))),
       true,
     );
     project.days.forEach((d, i) => {
       d.title =
-        ["Into the mountains", "The lake road", "One more scenic detour"][i] ||
-        "A new horizon";
+        [
+          t("Into the mountains"),
+          t("The lake road"),
+          t("One more scenic detour"),
+        ][i] || t("A new horizon");
       d.caption =
         [
-          "Slow roads. Fresh air. A little room to wander.",
-          "Coffee by the water, then the long way around.",
-          "Some places stay with you long after you leave.",
+          t("Slow roads. Fresh air. A little room to wander."),
+          t("Coffee by the water, then the long way around."),
+          t("Some places stay with you long after you leave."),
         ][i] || "";
     });
     scheduleSessionSave();
     render();
     invalidateFilm(project);
     paint();
-    toast("Fictional demo loaded. This is not data retrieved from Google.");
+    toast(t("Fictional demo loaded. This is not data retrieved from Google."));
   } catch (e) {
     error(e);
   }
@@ -1711,13 +1858,15 @@ $("#loadExampleDemo").onclick = async () => {
     if (
       dirty &&
       !(await confirmAction(
-        "Open the example journey?",
-        "The current edit has unsaved changes. Download its backup first if you want to keep it.",
+        t("Open the example journey?"),
+        t(
+          "The current edit has unsaved changes. Download its backup first if you want to keep it.",
+        ),
       ))
     )
       return;
     button.disabled = true;
-    button.textContent = "Loading the road trip…";
+    button.textContent = t("Loading the road trip…");
     const response = await fetch(
       new URL("examples/bordeaux-valencia.json", import.meta.url),
     );
@@ -1726,23 +1875,31 @@ $("#loadExampleDemo").onclick = async () => {
     const backup = await response.json();
     if (backup.format !== "roamframe-journey" || backup.version !== 1)
       throw new Error("The example backup has an unsupported format.");
-    setProject(validateProject(backup.project), true);
+    const example = validateProject(backup.project);
+    tellStory(example.days);
+    example.settings.countryLanguage =
+      preferred(example).settings.countryLanguage;
+    setProject(example, true);
     $("#exampleDialog").close();
     toast(
-      "Fictional Bordeaux–Valencia example loaded locally. No personal history was retrieved.",
+      t(
+        "Fictional Bordeaux–Valencia example loaded locally. No personal history was retrieved.",
+      ),
     );
   } catch (e) {
     error(e);
   } finally {
     button.disabled = false;
-    button.textContent = "Open editable example";
+    button.textContent = t("Open editable example");
   }
 };
 $("#clearSessionBtn").onclick = async () => {
   if (
     !(await confirmAction(
-      "Clear this browser session?",
-      "This removes the journey, its photos and videos, undo history and generated film from this tab. Your own files stay where they are. Download a journey backup first if you want to keep your edits. Downloaded files are yours to keep or delete.",
+      t("Clear this browser session?"),
+      t(
+        "This removes the journey, its photos and videos, undo history and generated film from this tab. Your own files stay where they are. Download a journey backup first if you want to keep your edits. Downloaded files are yours to keep or delete.",
+      ),
     ))
   )
     return;
@@ -1766,7 +1923,7 @@ $("#clearSessionBtn").onclick = async () => {
     await clearShares();
   } catch {}
   render();
-  toast("This tab’s journey and temporary shared files were cleared.");
+  toast(t("This tab’s journey and temporary shared files were cleared."));
 };
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -1778,7 +1935,9 @@ $("#installBtn").onclick = async () => {
     installPrompt = null;
   } else
     toast(
-      "Android/Chrome: browser menu → Install app. iPhone/iPad: Safari Share → Add to Home Screen. File receiving is supported only by compatible Android/Chromium installations.",
+      t(
+        "Android/Chrome: browser menu → Install app. iPhone/iPad: Safari Share → Add to Home Screen. File receiving is supported only by compatible Android/Chromium installations.",
+      ),
     );
 };
 window.addEventListener("pagehide", saveTabSession);
@@ -1806,13 +1965,16 @@ async function sharedFiles() {
     if (location.search.includes("shared")) error(e);
   }
 }
+onLanguageChange(render);
 cleanupLegacy();
 render();
 try {
   const draft = readSession();
   if (draft) {
     setProject(draft, true);
-    toast("Your journey is back in this tab. Download its backup to keep it.");
+    toast(
+      t("Your journey is back in this tab. Download its backup to keep it."),
+    );
   }
 } catch (e) {
   try {
