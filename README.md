@@ -119,6 +119,7 @@ npx playwright install chromium
 npx playwright install-deps chromium
 npm run test:browser
 npm run test:import
+npm run test:media
 npm run test:mp4
 npm run test:example
 ```

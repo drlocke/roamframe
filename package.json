@@ -13,6 +13,7 @@
     "test:browser": "node tests/browser.mjs",
     "build:assets": "node scripts/vendor-map.mjs && node scripts/vendor-media.mjs",
     "test:import": "node tests/import-dates.mjs",
+    "test:media": "node tests/media.mjs",
     "test:mp4": "node tests/mp4.mjs",
     "test:example": "node tests/example-film.mjs && node scripts/example-contact-sheet.mjs"
   },
