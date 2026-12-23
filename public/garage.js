@@ -1,6 +1,7 @@
 /** The garage: the journey's own car, large, and a picture of every other one.
  * The select with `data-setting="vehicle"` stays the control that saves the
  * choice; the pictures operate it, so undo and preferences work as usual. */
+import { graphicsLosses } from "./graphics.js";
 import { t } from "./i18n.js";
 import { drawTransport, transportSize, vehicleInfo } from "./vehicles.js";
 
@@ -72,6 +73,7 @@ export function garage() {
       settings.paint,
       width,
       globalThis.devicePixelRatio,
+      graphicsLosses(),
     ].join();
     if (!width || key === drawn) return;
     drawn = key;

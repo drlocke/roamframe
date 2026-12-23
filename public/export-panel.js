@@ -260,15 +260,17 @@ export function exportPanel(editor) {
             percent = Math.round(total * 100);
           $("#progress").value = total;
           $("#progressLabel").textContent =
-            stage === "map" && !clip
-              ? t("Loading the map…")
-              : clips.length > 1
-                ? t("File {n} of {count} · {percent}%", {
-                    n: clip + 1,
-                    count: clips.length,
-                    percent,
-                  })
-                : t("Making your film · {percent}%", { percent });
+            stage === "graphics"
+              ? t("The browser is restarting its graphics. The film goes on…")
+              : stage === "map" && !clip
+                ? t("Loading the map…")
+                : clips.length > 1
+                  ? t("File {n} of {count} · {percent}%", {
+                      n: clip + 1,
+                      count: clips.length,
+                      percent,
+                    })
+                  : t("Making your film · {percent}%", { percent });
           $("#progressTime").textContent = timeLeft(left);
         },
         onClip({ blob, extension, poster, duration }, index) {

@@ -7,6 +7,7 @@
  * vehicle-travel.js. This module describes the vehicles, gives them their size
  * and puts them on a canvas.
  */
+import { onGraphicsLoss } from "./graphics.js";
 import { VEHICLES } from "./transport.js";
 import { tones } from "./vehicle-brush.js";
 import {
@@ -267,6 +268,11 @@ export function transportSize(id, length, frame = 1080) {
 const sprites = new Map(),
   SPRITE_PIXELS = 12e6;
 let spritePixels = 0;
+
+onGraphicsLoss(() => {
+  sprites.clear();
+  spritePixels = 0;
+});
 
 function surface(width, height) {
   if (typeof OffscreenCanvas === "function")

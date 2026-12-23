@@ -36,6 +36,7 @@ const PUBLIC = [
   "export-panel.js",
   "renderer.js",
   "road-map.js",
+  "graphics.js",
   "map-provider.js",
   "atlas-style.js",
   "film-plan.js",

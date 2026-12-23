@@ -9,6 +9,7 @@
 - **Several clips.** A long film can be saved in parts of at most 15, 30 or 60 seconds that continue each other, or as one clip per day.
 - **Save a picture.** The whole route, or the frame shown in the preview, as a still for a Story, a square post or a large print.
 - **Ready for Instagram.** Exports use the High profile, declared BT.709 colours, a key frame every two seconds and a bit rate that leaves Instagram's own compression enough to work with. **Longest film** keeps titles and pictures within the 60 seconds of one Story.
+- **A film survives a graphics failure.** When the browser loses its graphics while a film is made, as phones short of memory do, the map is built again and the film goes on, or starts once more when the video encoder was lost as well. The preview comes back by itself.
 - **German interface.** The app, the guide and the privacy page are available in German; the language follows the browser and can be changed.
 - **Tidier film settings.** The Film tab is divided into groups that open and close and say what they are set to.
 - **Names on the map are larger** and come in four sizes.

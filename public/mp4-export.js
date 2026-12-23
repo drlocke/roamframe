@@ -6,6 +6,7 @@ import {
   VideoSample,
   VideoSampleSource,
 } from "./vendor/media-codecs.mjs";
+import { graphicsLoss } from "./graphics.js";
 import { t } from "./i18n.js";
 import { frameConverter } from "./video-frames.js";
 import {
@@ -19,6 +20,19 @@ export { canEncodeMp4 };
 
 const PIECE_BYTES = 4 * 1024 * 1024;
 const PICTURES_AHEAD = 2;
+/** H.264 reorders no more frames than this: one that is still missing after so
+ * many later ones is lost. */
+const REORDERED = 16;
+/** Seconds without a sign of life after which an encoder counts as gone. */
+const SILENCE = 20;
+/** An encoder on the graphics card dies with it, and browsers do not say so:
+ * they drop frames, never finish, or go on with another encoder. The file has
+ * to be started again. */
+const encoderLoss = () => Object.assign(graphicsLoss(), { encoder: true });
+const bytesOf = (data) =>
+  ArrayBuffer.isView(data)
+    ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+    : new Uint8Array(data);
 const abortError = () => new DOMException("Export cancelled", "AbortError");
 
 function withAbort(promise, signal) {
@@ -124,11 +138,25 @@ export async function exportMp4({
       chunkSize: PIECE_BYTES,
     }),
   });
+  const arrived = new Set();
   let encodedBytes = 0,
     encodedFrames = 0,
+    // The first frame that has not come back from the encoder yet.
+    expected = 0,
+    newest = 0,
+    silence = 0,
+    described = null,
     fatal = null,
     videoCodec = config.codec;
-  const countPacket = (packet) => {
+  const countPacket = (packet, meta) => {
+    // A film has one description of its pictures. When the browser changes to
+    // another encoder on the way, players cannot read the rest.
+    const { description } = meta?.decoderConfig ?? {};
+    if (description) {
+      const text = bytesOf(description).join();
+      described ??= text;
+      if (described !== text) fatal ??= encoderLoss();
+    }
     encodedBytes += packet.byteLength;
     if (encodedBytes > maxBytes)
       fatal ??= Error(
@@ -139,6 +167,12 @@ export async function exportMp4({
       );
     if (fatal) void output.cancel().catch(() => {});
     encodedFrames++;
+    silence = 0;
+    const frame = Math.round(packet.timestamp * fps);
+    arrived.add(frame);
+    newest = Math.max(newest, frame);
+    while (arrived.delete(expected)) expected++;
+    if (newest - expected > REORDERED) fatal ??= encoderLoss();
     onProgress(Math.min(0.99, encodedFrames / frameCount));
   };
   const videoSource = new VideoSampleSource({
@@ -162,6 +196,20 @@ export async function exportMp4({
     void output.cancel().catch(() => {});
   };
   signal?.addEventListener("abort", onAbort, { once: true });
+  /** Waits for the encoder, but not for one that is gone. Counting instead of
+   * looking at the clock leaves out the time a computer sleeps. */
+  const encoder = (promise) => {
+    let timer;
+    silence = 0;
+    return Promise.race([
+      withAbort(promise, signal),
+      new Promise((resolve, reject) => {
+        timer = setInterval(() => {
+          if (++silence >= SILENCE) reject(encoderLoss());
+        }, 1000);
+      }),
+    ]).finally(() => clearInterval(timer));
+  };
   const converter = frameConverter(canvas),
     rest = breather();
   try {
@@ -185,9 +233,8 @@ export async function exportMp4({
       }
       const sample = new VideoSample(converted, timing);
       try {
-        await withAbort(
+        await encoder(
           videoSource.add(sample, { keyFrame: frame % (fps * 2) === 0 }),
-          signal,
         );
       } finally {
         sample.close();
@@ -206,7 +253,7 @@ export async function exportMp4({
     }
     videoSource.close();
     check();
-    await withAbort(output.finalize(), signal);
+    await encoder(output.finalize());
     check();
     const mimeType = await output.getMimeType(),
       blob = file.blob(mimeType);
@@ -227,7 +274,7 @@ export async function exportMp4({
     };
   } catch (e) {
     if (output.state !== "finalized" && output.state !== "canceled")
-      await output.cancel().catch(() => {});
+      void output.cancel().catch(() => {});
     if (signal?.aborted) throw abortError();
     if (fatal) throw fatal;
     throw e;

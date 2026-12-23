@@ -115,6 +115,8 @@ canvas.addEventListener("mapstate", (event) => {
           : t("Road map ready · OpenFreeMap / OpenStreetMap")
       : translateMessage(message);
   $("#retryMap").hidden = state !== "error";
+  // Its pictures may have been lost together with the map.
+  if (state === "ready") ownCar.paint(project?.settings ?? defaults);
 });
 $("#retryMap").onclick = () => {
   retryRoadMap(canvas);

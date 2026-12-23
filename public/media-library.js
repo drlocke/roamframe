@@ -11,6 +11,7 @@
 import { limits, mediaItem } from "./model.js";
 import { mediaKind, readMediaMeta } from "./media-meta.js";
 import { takenAt } from "./media-match.js";
+import { graphicsLosses, onGraphicsLoss } from "./graphics.js";
 import { number, t } from "./i18n.js";
 
 export const MEDIA_DB = "roamframe-media";
@@ -421,13 +422,13 @@ async function openVideo(blob, onLate = () => {}) {
   };
   async function show(seconds) {
     if (disposed) throw abortError();
-    if (!shown || !track.covers(seconds)) {
+    if (!shown || shown.losses !== graphicsLosses() || !track.covers(seconds)) {
       await track.moveTo(seconds);
       const slot = (canvases[turn] ??= canvasOf(width, height));
       turn = (turn + 1) % 3;
       slot.context.clearRect(0, 0, width, height);
       track.draw(slot.context, width, height);
-      shown = { canvas: slot.canvas, seconds };
+      shown = { canvas: slot.canvas, seconds, losses: graphicsLosses() };
     }
     clearTimeout(idle);
     idle = setTimeout(suspend, VIDEO_IDLE);
@@ -454,6 +455,7 @@ async function openVideo(blob, onLate = () => {}) {
           if (signal?.aborted) throw abortError();
           return show(time);
         });
+      if (shown && shown.losses !== graphicsLosses()) shown = null;
       if (shown && !pending && track.covers(time)) return shown.canvas;
       wanted = time;
       pending ??= inTurn(async () => {
@@ -847,6 +849,7 @@ export function mediaLibrary({
         };
   }
 
+  onGraphicsLoss(() => pictures.clear());
   const library = {
     ready,
     /** Whether files survive a reload of this tab. */
@@ -869,8 +872,12 @@ export function mediaLibrary({
           key,
           (async () => {
             const blob = await blobOf(id),
-              size = entries.get(id),
+              size = entries.get(id);
+            let picture, before;
+            do {
+              before = graphicsLosses();
               picture = await decodePhoto(blob, size, side);
+            } while (before !== graphicsLosses());
             if (entries.has(id)) pictures.set(key, picture);
             return picture;
           })().finally(() => decoding.delete(key)),

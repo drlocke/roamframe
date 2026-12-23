@@ -14,6 +14,7 @@ import {
   disposeRoadMap,
   retryRoadMap,
 } from "./road-map.js";
+import { MAX_LOSSES, graphicsLosses } from "./graphics.js";
 const plans = new WeakMap();
 export function invalidateFilm(project) {
   plans.delete(project);
@@ -76,20 +77,22 @@ function clipFrames(canvas, clip, plan, show) {
     leave = storyTime(plan, plan.duration - plan.outro, true) - from,
     enter = storyTime(whole, whole.duration - whole.outro, true),
     fade = Math.min(ENDING_FADE, leave / 4);
-  let next = null;
+  let next = null,
+    nextFrom = 0;
   const release = () => {
     if (next) next.width = next.height = 1;
     next = null;
   };
   return {
     duration: leave + whole.film.duration - enter,
-    async draw(seconds) {
+    draw: async function draw(seconds) {
       if (seconds >= leave) {
         release();
         return show(whole, enter + seconds - leave);
       }
       const since = seconds - (leave - fade);
       if (since <= 0) return show(plan, from + seconds);
+      if (nextFrom !== graphicsLosses()) release();
       if (!next) {
         // The recap's first picture appears while both maps rest and moves only
         // once it is alone: two moving maps on top of each other are restless.
@@ -98,8 +101,11 @@ function clipFrames(canvas, clip, plan, show) {
         next.width = canvas.width;
         next.height = canvas.height;
         next.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0);
+        nextFrom = graphicsLosses();
       }
       await show(plan, from + seconds);
+      // Lost along with the graphics while the frame below was drawn.
+      if (nextFrom !== graphicsLosses()) return draw(seconds);
       const c = canvas.getContext("2d"),
         u = since / fade;
       c.save();
@@ -157,32 +163,54 @@ export async function exportClips(
     { fps, quality } = settings,
     bitrate = videoBitrate({ width, height, fps, quality });
   view.enableExportSnapshots();
-  let shown = null;
+  let shown = null,
+    onWait = () => {};
   const show = (plan, seconds) => {
     // Map labels depend on the plan, so a picture of the map does too.
     if (shown !== plan) view.snapshot = null;
     shown = plan;
-    return view.draw(plan, seconds, { signal });
+    return view.draw(plan, seconds, { signal, onWait: () => onWait() });
   };
   try {
     let project = null,
       plan = null;
     for (const [index, clip] of clips.entries()) {
-      const report = (stage, progress) =>
+      let done = 0;
+      const report = (stage, progress) => {
+        done = progress;
         onProgress({ stage, progress, clip: index, clips: clips.length });
+      };
+      onWait = () => report("graphics", done);
       if (clip.project !== project) {
         project = clip.project;
         plan = prepareStory(project);
       }
       report("map", 0);
       const frames = clipFrames(canvas, clip, plan, show);
-      await frames.draw(0);
-      const result = await encodeClip(canvas, frames, {
-        fps,
-        bitrate,
-        signal,
-        report,
-      }).finally(frames.release);
+      let result = null;
+      for (let losses = 0; !result; losses++) {
+        const before = graphicsLosses();
+        try {
+          await frames.draw(0);
+          result = await encodeClip(canvas, frames, {
+            fps,
+            bitrate,
+            signal,
+            report,
+          });
+        } catch (error) {
+          // A video encoder on the graphics card is lost together with it, and
+          // half a file cannot be continued: this clip starts once more. The
+          // map itself has already been given its time to come back.
+          const encoder = error.encoder || !error.graphics;
+          if (signal?.aborted || !encoder || losses >= MAX_LOSSES) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          if (!error.encoder && !view.lost && graphicsLosses() === before)
+            throw error;
+        } finally {
+          frames.release?.();
+        }
+      }
       result.poster = await posterOf(canvas).catch(() => null);
       // Clearing the session may race with the last encoder promise. Never
       // hand over a private film after it was cancelled.

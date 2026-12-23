@@ -940,6 +940,8 @@ export default {
     "Hier lassen sich keine Videos exportieren. Nutze eine aktuelle Version von Chrome, Edge, Firefox oder Safari.",
 
   // Export: while it runs
+  "The browser is restarting its graphics. The film goes on…":
+    "Der Browser startet seine Grafik neu. Der Film geht gleich weiter…",
   "Making your film · {percent}%": "Film wird erstellt · {percent} %",
   "File {n} of {count} · {percent}%": "Datei {n} von {count} · {percent} %",
   "about {n} min left": "noch etwa {n} Min.",

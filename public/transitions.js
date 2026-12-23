@@ -11,6 +11,7 @@
  * - `direction`: "left" (default), "right", "up" or "down", where things move.
  * - `leaving`: the change takes a picture away again. Pin, circle and slide
  *   then run backwards, so the picture returns to where it came from. */
+import { onGraphicsLoss } from "./graphics.js";
 
 const clamp = (value, low = 0, high = 1) =>
   Math.max(low, Math.min(high, value));
@@ -70,6 +71,7 @@ export function releaseSurfaces() {
   for (const canvas of surfaces.values()) canvas.width = canvas.height = 1;
   surfaces.clear();
 }
+onGraphicsLoss(releaseSurfaces);
 
 /* ---------- blur ---------- */
 

@@ -60,6 +60,13 @@ import {
   snapshotZoom,
 } from "./map-snapshot.js";
 import {
+  MAX_LOSSES,
+  PATIENCE,
+  graphicsBack,
+  graphicsLoss,
+  isEmptied,
+} from "./graphics.js";
+import {
   drawFilmLayers,
   layersCoverMap,
   prepareFilmLayers,
@@ -70,6 +77,10 @@ setWorkerUrl(new URL("vendor/maplibre-gl-worker.mjs", import.meta.url).href);
 setWorkerCount(2);
 // Respect the public imagery service: visible tiles only, with a small request queue.
 setMaxParallelImageRequests(4);
+/** Maps that draw a film, and previews that wait for them to finish: after the
+ * graphics failed, the film gets the memory first. */
+const exporting = new Set(),
+  resting = new Set();
 const views = new WeakMap(),
   geometry = new WeakMap(),
   statsCache = new WeakMap(),
@@ -665,11 +676,15 @@ class RoadMapView {
     this.countryAssets = null;
     this.countryLoading = null;
     this.countryError = null;
+    // The graphics are gone and the map has to be built again.
+    this.lost = false;
+    this.lossTimes = [];
   }
   enableExportSnapshots() {
     if (this.map)
       throw new Error("Enable export snapshots before loading the map.");
     this.exportSnapshots = true;
+    exporting.add(this);
   }
   renderedPlaces() {
     if (
@@ -867,7 +882,9 @@ class RoadMapView {
       }
       this.style = style;
       this.size = `${mapWidth}:${mapHeight}`;
-      this.map.on("error", () => {
+      const map = this.map;
+      map.on("error", () => {
+        if (this.map !== map || this.lost) return;
         this.error = new Error(
           "The map service could not load. Check your connection, then retry the map.",
         );
@@ -899,11 +916,12 @@ class RoadMapView {
               : "Loading map detail…",
         );
       });
-      this.map.on("webglcontextlost", () => {
-        this.error = new Error(
-          "The browser lost its map graphics context. Retry the map or use 720p.",
-        );
-        this.status("error", this.error.message);
+      map.on("webglcontextlost", () => {
+        if (this.map !== map || this.lost) return;
+        this.lost = true;
+        this.error = graphicsLoss();
+        // draw() builds its map again by itself.
+        if (!this.waiting && !this.exportSnapshots) this.rebuildPreview();
       });
     }
     if (this.style !== style) {
@@ -979,6 +997,8 @@ class RoadMapView {
       stateOverride ||
       filmState(plan, seconds, this.canvas.width, this.canvas.height);
     this.latest = { plan, state };
+    // The rebuilt preview starts with the frame asked for last.
+    if (this.lost && !this.waiting) return state;
     if (
       this.contextNeeded(plan) &&
       !this.contextReadyFor(plan) &&
@@ -1014,13 +1034,69 @@ class RoadMapView {
     if (!this.waiting && !this.exportSnapshots) this.requestLayers();
     return state;
   }
-  async draw(
+  /** Draws a complete frame. When the browser loses its graphics meanwhile, the
+   * map is built again and the same frame drawn once more. */
+  async draw(plan, seconds, options = {}) {
+    for (let losses = 0; ; losses++)
+      try {
+        if (this.lost) throw this.error;
+        const state = await (this.exportSnapshots
+          ? this.drawSnapshot(plan, seconds, options)
+          : this.drawMap(plan, seconds, options));
+        if (this.lost || isEmptied(this.canvas)) throw graphicsLoss();
+        return state;
+      } catch (error) {
+        if (!error.graphics || losses >= MAX_LOSSES) throw error;
+        this.waiting = true;
+        try {
+          options.onWait?.();
+          await this.recover({ ...options, patience: PATIENCE.film });
+        } finally {
+          this.waiting = false;
+        }
+      }
+  }
+  /** Waits for the graphics and drops everything that was lost with them. */
+  async recover({ patience, signal }) {
+    this.lost = true;
+    this.error ??= graphicsLoss();
+    await graphicsBack(this.canvas, { patience, signal });
+    if (views.get(this.canvas) !== this) return;
+    this.dropMap();
+    this.lost = false;
+    this.error = null;
+    this.style = null;
+    this.size = "";
+    this.cameraKey = "";
+    this.renderedKey = "";
+    this.appliedOverview = null;
+    this.appliedAtlasPlan = null;
+  }
+  async rebuildPreview() {
+    this.status("loading", "Loading the map…");
+    if (exporting.size) {
+      resting.add(this);
+      return;
+    }
+    const now = performance.now();
+    this.lossTimes = this.lossTimes.filter((time) => now - time < 60000);
+    try {
+      // A map that keeps failing is left to the person's own retry.
+      if (this.lossTimes.push(now) > MAX_LOSSES) throw this.error;
+      await this.recover({ patience: PATIENCE.preview });
+      if (this.latest && !this.map)
+        this.request(this.latest.plan, 0, this.latest.state);
+    } catch (error) {
+      if (views.get(this.canvas) !== this) return;
+      this.error = error;
+      this.status("error", error.message);
+    }
+  }
+  async drawMap(
     plan,
     seconds,
     { signal, timeout = 25000, stateOverride = null, captureOnly = false } = {},
   ) {
-    if (this.exportSnapshots && !captureOnly)
-      return this.drawSnapshot(plan, seconds, { signal, timeout });
     if (signal?.aborted)
       throw new DOMException("Export cancelled", "AbortError");
     await this.loadCountryContext(plan);
@@ -1039,6 +1115,7 @@ class RoadMapView {
           this.map.off("render", check);
           this.map.off("idle", check);
           this.map.off("error", bad);
+          this.map.off("webglcontextlost", bad);
           signal?.removeEventListener("abort", abort);
         };
         const done = (error) => {
@@ -1065,6 +1142,7 @@ class RoadMapView {
         this.map.on("render", check);
         this.map.on("idle", check);
         this.map.on("error", bad);
+        this.map.on("webglcontextlost", bad);
         signal?.addEventListener("abort", abort, { once: true });
         // Time in the background does not count: a map that has not read its
         // style yet can only do so once the tab is back.
@@ -1102,7 +1180,7 @@ class RoadMapView {
       this.waiting = false;
     }
   }
-  async drawSnapshot(plan, seconds, { signal, timeout }) {
+  async drawSnapshot(plan, seconds, { signal, timeout } = {}) {
     if (signal?.aborted)
       throw new DOMException("Export cancelled", "AbortError");
     if (this.error) throw this.error;
@@ -1133,7 +1211,7 @@ class RoadMapView {
       !snapshotCovers(this.snapshot, state, width, height)
     ) {
       const reference = { ...state, zoom: snapshotZoom(state.zoom) };
-      await this.draw(plan, seconds, {
+      await this.drawMap(plan, seconds, {
         signal,
         timeout,
         stateOverride: reference,
@@ -1179,17 +1257,29 @@ class RoadMapView {
     return state;
   }
   destroy() {
-    releaseFilmLayers(this.canvas);
-    this.map?.remove();
-    this.container?.remove();
-    this.map = null;
+    this.dropMap();
     this.latest = null;
-    this.container = null;
     this.waiting = false;
+    this.countryAssets = null;
+    resting.delete(this);
+    exporting.delete(this);
+    if (exporting.size) return;
+    for (const view of [...resting]) {
+      resting.delete(view);
+      void view.rebuildPreview();
+    }
+  }
+  /** Removes the map and every picture made for this canvas. */
+  dropMap() {
+    const { map } = this;
+    this.map = null;
+    releaseFilmLayers(this.canvas);
+    map?.remove();
+    this.container?.remove();
+    this.container = null;
     this.symbolVisibility.clear();
     countryContexts.get(this.canvas)?.destroy();
     countryContexts.delete(this.canvas);
-    this.countryAssets = null;
     this.snapshot = null;
     if (this.snapshotCanvas) {
       this.snapshotCanvas.width = 1;
