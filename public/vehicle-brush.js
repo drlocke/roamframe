@@ -30,7 +30,7 @@ export function mix(a, b, amount) {
   );
 }
 /** Perceived brightness from 0 to 1. */
-function brightness(hex) {
+export function brightness(hex) {
   const [r, g, b] = channels(hex);
   return (r * 0.299 + g * 0.587 + b * 0.114) / 255;
 }

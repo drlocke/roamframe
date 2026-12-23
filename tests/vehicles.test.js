@@ -42,15 +42,12 @@ function recorder(canvas = { width: 1080, height: 1920 }) {
 }
 const named = (c, name) => c.calls.filter(([key]) => key === name);
 
+const finite = (...args) => assert.ok(args.every(Number.isFinite), `${args}`);
 globalThis.Path2D = class {
-  moveTo() {}
-  lineTo() {}
-  bezierCurveTo(...args) {
-    assert.ok(args.every(Number.isFinite));
-  }
-  quadraticCurveTo() {}
   closePath() {}
 };
+for (const name of ["moveTo", "lineTo", "bezierCurveTo", "quadraticCurveTo"])
+  globalThis.Path2D.prototype[name] = finite;
 /** Run with a stand-in for the browser's second canvas, and count them. */
 function withSurfaces(run) {
   const made = [];
@@ -106,7 +103,7 @@ test("vehicles keep their proportions to a car", () => {
   assert.ok(long("motorhome") > long("van"));
   assert.ok(long("van") > long("hatchback"));
   assert.ok(long("hatchback") > long("bicycle"));
-  assert.ok(long("airliner") > long("bmw") * 1.4);
+  assert.ok(long("airliner") > long("bmw") * 1.3);
   assert.ok(Math.abs(long("bmw") - 100) < 8);
   for (const id of VEHICLE_IDS) {
     const { length, width } = transportSize(id, 100, 0),
@@ -118,16 +115,41 @@ test("vehicles keep their proportions to a car", () => {
 });
 
 test("small vehicles stay readable, alike in preview and export", () => {
-  for (const id of ["bicycle", "motorcycle", "walker", "airliner", "ferry"]) {
+  // The smallest size in a frame 1080 pixels wide, seen on a phone at a third.
+  for (const [id, least] of Object.entries({
+    walker: 60,
+    bicycle: 60,
+    motorcycle: 85,
+    sailboat: 95,
+    coach: 95,
+    ferry: 100,
+    tram: 100,
+    train: 120,
+    highspeed: 135,
+  })) {
     const tiny = transportSize(id, 5),
       far = transportSize(id, 1);
-    assert.ok(tiny.length >= 36, id);
+    assert.ok(tiny.length >= least, id);
     assert.deepEqual(tiny, far);
     // The preview has half the pixels: everything in it is half as large.
     const preview = transportSize(id, 2.5, 540);
     assert.ok(Math.abs(preview.length * 2 - tiny.length) < 1e-9, id);
   }
   assert.ok(transportSize("bmw", 27).length < 30, "a car needs no minimum");
+});
+
+test("an aircraft in the air is the largest thing on the map of a continent", () => {
+  withSurfaces(() => {
+    for (const id of ["airliner", "propeller"]) {
+      const c = recorder();
+      drawTransport(c, 0, 0, 0, id, "#165c45", 27, { lift: 1, frame: 1080 });
+      const flying = transportSize(id, 27).length * 1.12;
+      assert.ok(flying >= 130 && flying <= 150, `${id} ${flying}`);
+      // The sprite has a small margin around the aircraft.
+      const drawn = named(c, "drawImage").at(-1)[4];
+      assert.ok(drawn >= flying && drawn < flying * 1.05, `${id} ${drawn}`);
+    }
+  });
 });
 
 test("sizes of nonsense are empty and unknown vehicles count as a car", () => {
@@ -165,7 +187,7 @@ test("unusable input draws nothing", () => {
   assert.ok(c.calls.length > 20, "an unknown vehicle is drawn as a car");
 });
 
-test("top-down vehicles turn with the route, the walker stays upright", () => {
+test("top-down vehicles turn with the route, badges stay upright", () => {
   withSurfaces(() => {
     const turns = (id) => {
       const c = recorder();
@@ -173,7 +195,11 @@ test("top-down vehicles turn with the route, the walker stays upright", () => {
       return named(c, "rotate").map(([, angle]) => angle);
     };
     assert.ok(turns("van").every((angle) => angle === 2.5));
-    assert.ok(turns("walker").every((angle) => angle === 0));
+    for (const id of ["walker", "bicycle"])
+      assert.ok(
+        turns(id).every((angle) => angle === 0),
+        id,
+      );
   });
 });
 
@@ -188,6 +214,35 @@ test("artwork is drawn once and then reused at any angle", () => {
     assert.equal(made.length, first);
     drawTransport(c, 0, 0, 0, "tram", "#665544", 60);
     assert.ok(made.length > first, "another paint needs its own artwork");
+  });
+});
+
+test("the sails follow every heading without artwork of their own", () => {
+  withSurfaces((made) => {
+    const c = recorder();
+    drawTransport(c, 0, 0, 0, "sailboat", "#24557a", 60);
+    const first = made.length;
+    for (let degree = 0; degree <= 360; degree++)
+      drawTransport(c, 0, 0, (degree * Math.PI) / 180, "sailboat", "#24557a");
+    assert.equal(made.length, first);
+    assert.equal(named(c, "save").length, named(c, "restore").length);
+  });
+});
+
+test("the wake belongs to a ship under way", () => {
+  withSurfaces(() => {
+    const pictures = (id, moving) => {
+      const c = recorder();
+      drawTransport(c, 0, 0, 1, id, "#165c45", 60, { moving });
+      return named(c, "drawImage").length;
+    };
+    for (const id of ["ferry", "sailboat"]) {
+      assert.equal(pictures(id, undefined), pictures(id, 1), id);
+      assert.equal(pictures(id, 0.4), pictures(id, 1), id);
+      assert.equal(pictures(id, 0), pictures(id, 1) - 1, id);
+      assert.equal(pictures(id, NaN), 0, id);
+    }
+    assert.equal(pictures("van", 0), pictures("van", 1));
   });
 });
 

@@ -33,6 +33,7 @@ import {
   propellerAir,
   sailboat,
   sailboatGround,
+  sailboatRig,
   train,
   tram,
   walker,
@@ -112,7 +113,7 @@ export const vehicleInfo = Object.freeze({
   motorcycle: info(
     "motorcycle",
     "#c4452f",
-    "Touring motorcycle with hard cases and its rider.",
+    "Motorcycle with its rider, seen from above.",
   ),
   coach: info(
     "coach",
@@ -122,7 +123,7 @@ export const vehicleInfo = Object.freeze({
   bicycle: info(
     "bicycle",
     "#d9694b",
-    "Cyclist in a coloured jersey on a touring bicycle.",
+    "A cyclist on a round badge that always stays upright.",
   ),
   walker: info(
     "walker",
@@ -132,7 +133,7 @@ export const vehicleInfo = Object.freeze({
   train: info(
     "train",
     "#c4452f",
-    "Three short carriages with a driver's cab at both ends.",
+    "Two short carriages with a driver's cab at both ends.",
   ),
   highspeed: info(
     "highspeed",
@@ -142,7 +143,7 @@ export const vehicleInfo = Object.freeze({
   tram: info(
     "tram",
     "#d1a02f",
-    "Five short modules with panoramic glass at both ends.",
+    "Three short modules with panoramic glass at both ends.",
   ),
   ferry: info(
     "ferry",
@@ -152,12 +153,12 @@ export const vehicleInfo = Object.freeze({
   sailboat: info(
     "sailboat",
     "#24557a",
-    "Yacht under full sail with a teak deck and a coloured band in the sails.",
+    "Yacht heeling under full sail, with a coloured band in the mainsail.",
   ),
   airliner: info(
     "airliner",
     "#165c45",
-    "Twin-engined airliner with coloured engines, wing tips and tail fin.",
+    "Twin-engined airliner with broad coloured wings and a light body.",
   ),
   propeller: info(
     "propeller",
@@ -176,7 +177,9 @@ export const vehicleArtwork = Object.freeze({
  * covers, in the units of `vehicleArtwork`: this is what makes a coach longer
  * than a car. `min` is the smallest length, in pixels of a 1080 pixel wide
  * frame, at which it can still be recognised. `ground` and `air` are
- * translucent parts below and above it that reach as far as `reach`. */
+ * translucent parts below and above it that reach as far as `reach`. `rig` is
+ * drawn for each heading anew, and `drop` moves the vehicle down the screen so
+ * that both together are centred on the route. */
 const art = (draw, length, width, min, more = {}) =>
   Object.freeze({ draw, length, width, min, ...more });
 /** The three original cars take a plain colour and share one drawing size. */
@@ -206,20 +209,22 @@ const ARTWORK = Object.freeze({
   pickup: art(pickup, 188, 88, 0),
   van: art(van, 186, 88, 0),
   motorhome: art(motorhome, 242, 94, 34),
-  motorcycle: art(enlarged(motorcycle, 1.12), 128, 68, 36),
-  coach: art(coach, 326, 88, 44),
-  bicycle: art(enlarged(bicycle, 1.22), 124, 46, 38),
-  walker: art(walker, 84, 84, 38, { upright: true }),
-  train: art(train, 398, 62, 58),
-  highspeed: art(highspeed, 434, 56, 62),
-  tram: art(tram, 314, 52, 50),
-  ferry: art(ferry, 276, 90, 58, { ground: ferryGround, reach: [214, 72] }),
-  sailboat: art(sailboat, 158, 76, 44, {
+  motorcycle: art(enlarged(motorcycle, 1.12), 142, 76, 88),
+  coach: art(coach, 326, 88, 96),
+  bicycle: art(bicycle, 84, 84, 62, { upright: true }),
+  walker: art(walker, 84, 84, 62, { upright: true }),
+  train: art(train, 278, 62, 122),
+  highspeed: art(highspeed, 362, 56, 140),
+  tram: art(tram, 236, 52, 104),
+  ferry: art(ferry, 276, 90, 104, { ground: ferryGround, reach: [214, 72] }),
+  sailboat: art(sailboat, 156, 124, 100, {
     ground: sailboatGround,
-    reach: [118, 46],
+    rig: sailboatRig,
+    reach: [112, 30],
+    drop: 20,
   }),
-  airliner: art(airliner, 264, 230, 80),
-  propeller: art(propeller, 208, 236, 68, { air: propellerAir }),
+  airliner: art(airliner, 232, 204, 126),
+  propeller: art(propeller, 214, 200, 118, { air: propellerAir }),
 });
 
 /** Width of the pale edge around every vehicle, in drawing units. It keeps a
@@ -348,10 +353,20 @@ function bodySprite(id, paint, resolution) {
     inUnits(solid, resolution, (c) => entry.draw(c, tone));
     const edge = silhouette(entry, tone, resolution, EDGE_COLOR, solid),
       result = layer(entry, resolution);
-    if (entry.ground) inUnits(result, resolution, (c) => entry.ground(c, tone));
     result.c.drawImage(edge.canvas, 0, 0);
     result.c.drawImage(solid.canvas, 0, 0);
     if (entry.air) inUnits(result, resolution, (c) => entry.air(c, tone));
+    return result.canvas;
+  });
+}
+/** What lies around a ship on the water, apart from the ship itself: it fades
+ * when the ship stops. */
+function groundSprite(id, resolution) {
+  return cached(`${id} ground ${resolution}`, () => {
+    const entry = ARTWORK[id],
+      result = layer(entry, resolution);
+    if (!result) return null;
+    inUnits(result, resolution, (c) => entry.ground(c));
     return result.canvas;
   });
 }
@@ -394,6 +409,7 @@ function stamp(ctx, sprite, scale) {
  * - `lift` 0…1 raises an aircraft: it grows a little while its shadow moves
  *   away and softens.
  * - `opacity` and `scale` are for one vehicle replacing another.
+ * - `moving` 0…1 fades the wake of a ship that slows down and stops.
  * - `frame` is the short side of the frame, for the smallest readable size. It
  *   comes from the canvas unless the frame is only a part of it. */
 export function drawTransport(
@@ -406,10 +422,12 @@ export function drawTransport(
   length = 60,
   options = {},
 ) {
-  const { lift = 0, opacity = 1, scale = 1 } = options ?? {};
+  const { lift = 0, opacity = 1, scale = 1, moving = 1 } = options ?? {};
   if (
     !ctx ||
-    ![x, y, heading, length, lift, opacity, scale].every(Number.isFinite) ||
+    ![x, y, heading, length, lift, opacity, scale, moving].every(
+      Number.isFinite,
+    ) ||
     length <= 0 ||
     opacity <= 0 ||
     scale <= 0
@@ -435,7 +453,7 @@ export function drawTransport(
     sprite = bodySprite(vehicle, color, resolution);
   ctx.save();
   ctx.globalAlpha *= Math.min(1, opacity);
-  ctx.translate(x, y);
+  ctx.translate(x, y + (entry.drop ?? 0) * s);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   if (!sprite) {
@@ -445,28 +463,49 @@ export function drawTransport(
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     entry.draw(ctx, tones(color));
+    entry.rig?.(ctx, tones(color), angle);
     ctx.restore();
     return;
   }
+  const alpha = ctx.globalAlpha,
+    foam = Math.max(0, Math.min(1, moving));
+  if (entry.ground && foam > 0) {
+    ctx.save();
+    ctx.globalAlpha = alpha * foam;
+    ctx.rotate(angle);
+    stamp(ctx, groundSprite(vehicle, resolution), s / resolution);
+    ctx.restore();
+  }
   // Light comes from the top of the screen, whichever way the vehicle points.
-  // On the way up the contact shadow gives way to a wide, faint one.
-  const alpha = ctx.globalAlpha;
+  // On the way up the contact shadow gives way to a wide, faint one, too soft
+  // to be taken for a second aircraft.
   for (const [blur, shade, strength] of [
     [9, "rgba(12,34,25,.5)", 1 - raised],
-    [30, "rgba(12,34,25,.37)", raised],
+    [46, "rgba(12,34,25,.34)", raised],
   ]) {
     if (strength <= 0) continue;
     const shadow = shadowSprite(vehicle, blur, shade);
     if (!shadow) continue;
     ctx.save();
     ctx.globalAlpha = alpha * strength;
-    ctx.translate((1.5 + 26 * raised) * s, (5 + 78 * raised) * s);
+    ctx.translate((1.5 + 15 * raised) * s, (5 + 41 * raised) * s);
     ctx.rotate(angle);
-    stamp(ctx, shadow, s);
+    stamp(ctx, shadow, s * (1 - 0.08 * raised));
     ctx.restore();
   }
   ctx.rotate(angle);
+  const rig = (edge) => {
+    if (!entry.rig) return;
+    ctx.save();
+    ctx.scale(s, s);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    entry.rig(ctx, tones(color), angle, edge);
+    ctx.restore();
+  };
+  rig({ color: EDGE_COLOR, width: EDGE * 2 });
   stamp(ctx, sprite, s / resolution);
+  rig();
   ctx.restore();
 }
 

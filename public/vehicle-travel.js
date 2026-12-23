@@ -1,15 +1,18 @@
-/** Everything that is not a car: two-wheelers, the walker, buses, trains, ships
- * and aircraft. Seen from above like the cars, except for the walker's badge.
+/** Everything that is not a car: motorcycle, buses, trains, ships and aircraft,
+ * seen from above like the cars, and the upright badges of walker and cyclist.
+ * A phone shows the film at a third of its size, so each of them is built around
+ * the one shape that tells it from the others.
  * See vehicle-brush.js for the units.
  *
  * `…Ground` functions draw what lies on the water around a ship and `…Air`
  * functions a turning propeller: both are translucent and take no part in the
- * pale edge and the shadow. */
+ * pale edge and the shadow. A `…Rig` depends on the heading. */
 import {
   across,
   along,
   body,
   both,
+  brightness,
   CHROME,
   clipped,
   curve,
@@ -29,9 +32,22 @@ import {
   trace,
 } from "./vehicle-brush.js";
 
-const PANE_EDGE = "#0e2522",
-  SKIN = "#d9a47c",
-  DENIM = "#34495a";
+const PANE_EDGE = "#0e2522";
+
+/** The colours of an aircraft. Its wings have to stand out from pale land and
+ * water: the lighter the paint, the more it is deepened. */
+function livery(tone) {
+  const amount = Math.max(
+      0,
+      Math.min(0.6, (brightness(tone.base) - 0.5) * 1.4),
+    ),
+    paint = mix(tone.base, "#0c2a24", amount);
+  return {
+    paint,
+    deep: mix(paint, "#06140f", 0.45),
+    ink: mix(paint, "#081713", 0.86),
+  };
+}
 
 /** An arm or a leg: a rounded limb with an outline. */
 function limb(c, flat, color, width, outline = INK) {
@@ -39,143 +55,88 @@ function limb(c, flat, color, width, outline = INK) {
   trace(c, flat, color, width);
 }
 
-/** A touring motorcycle with hard cases and its rider. */
+/** A motorcycle and its rider. What tells it from above is the long thin line
+ * of the wheels, the wide bar and the helmet: nothing else competes with them. */
 export function motorcycle(c, tone) {
-  // Tyres, swing arm and exhaust.
-  for (const [x, w] of [
-    [-55, 31],
-    [27, 30],
-  ]) {
-    rounded(c, x, -5, w, 10, 4.6, RUBBER, "#08120f", 1);
-    trace(c, [x + 5, 0, x + w - 5, 0], "#5c6b67", 1.8);
+  for (const x of [-62, 28]) {
+    rounded(c, x, -6.5, 35, 13, 6, RUBBER, "#08120f", 1.4);
+    trace(c, [x + 7, 0, x + 28, 0], "#6d7d78", 2.2);
   }
-  rounded(c, -42, 6, 28, 5, 2.4, CHROME, INK, 0.9);
-  // Panniers and top case, lids in the paint colour.
-  both(c, (side) => {
-    rounded(c, -46, 10, 27, 14, 3, "#26332f", INK, 1.3);
-    rounded(c, -44, 12, 23, 10, 2, side < 0 ? tone.bright : tone.base);
-    trace(c, [-39, 12, -39, 22], "#04120e66", 1);
-    trace(c, [-26, 12, -26, 22], "#04120e66", 1);
-  });
-  // Seat, tank and front fairing.
-  paintPath(
-    c,
-    hull([-48, 0, -47, 6, -40, 8, -14, 7, 2, 6, 6, 0]),
-    "#2a2622",
-    INK,
-    1.2,
-  );
-  // Handlebar with hand guards and mirrors.
-  trace(c, [13, -26, 18, -14, 20, 0, 18, 14, 13, 26], INK, 5);
-  trace(c, [13, -26, 18, -14, 20, 0, 18, 14, 13, 26], "#8b9a95", 2.6);
-  both(c, () => {
-    trace(c, [11.5, 27.5, 14.8, 18.5], "#101b18", 5.4);
-    trace(c, [20, 15, 24, 20], "#101b18", 1.6);
-    ellipse(c, 25, 21.5, 2.6, 4, "#26332f", INK, 0.9);
-  });
-  body(
-    c,
-    hull([-6, 0, -5, 7, 4, 11.5, 14, 11, 24, 12, 35, 9, 41, 4, 42, 0]),
-    12,
-    tone,
-  );
-  shape(
-    c,
-    [21, -9.5, 28, -9, 32.5, -4, 33, 0, 32.5, 4, 28, 9, 21, 9.5, 24.5, 0],
-    "#a9cbd0",
-    PANE_EDGE,
-    1,
-  );
-  both(c, () => ellipse(c, 37.6, 3.6, 2.4, 2.3, LAMP, tone.ink, 0.7));
-  // Rider: legs along the tank, arms to the grips, broad jacket and helmet.
-  both(c, () => {
-    limb(c, [-15, 6, 1, 15, -9, 17.5], DENIM, 7);
-    rounded(c, -17, 14.5, 10, 6, 2.6, "#1c2523", INK, 0.9);
-    limb(c, [-13, 14, 0, 22.5, 11.5, 22], "#3a4744", 6.6);
-    ellipse(c, 12.5, 22, 3.6, 3.6, "#171f1d", INK, 0.8);
-  });
+  // A wide bar with dark grips.
+  const bar = [15, -29, 23, -16, 25, 0, 23, 16, 15, 29];
+  curve(c, bar, INK, 7.4);
+  curve(c, bar, CHROME, 3.6);
+  both(c, () => trace(c, [14, 30, 18.6, 22], "#101b18", 7.6));
+  // Tail, tank and headlamp fairing are one painted shape.
+  const frame = hull([
+    -47, 0, -45, 6, -32, 8.5, -8, 8, 8, 12, 22, 11, 34, 10, 44, 6, 48, 0,
+  ]);
+  body(c, frame, 12, tone);
+  paintPath(c, frame, null, INK, 2.2);
+  ellipse(c, 41, 0, 5, 5.6, LAMP, INK, 1.6);
+  // The rider's jacket stays pale or dark, whichever leaves the paint alone.
+  const jacket = tone.light ? "#33423e" : "#56655f";
+  both(c, () => limb(c, [-12, 14, 3, 24, 15, 25], jacket, 8));
   paintPath(
     c,
     smooth([
-      -25, 0, -23, 10, -16, 16.5, -8, 16, -5, 8, -4, 0, -5, -8, -8, -16, -16,
-      -16.5, -23, -10,
+      -25, 0, -23, 12, -14, 19, -5, 17, -2, 8, -1, 0, -2, -8, -5, -17, -14, -19,
+      -23, -12,
     ]),
-    "#46544f",
+    jacket,
     INK,
-    1.5,
+    2.2,
   );
-  trace(c, [-21, -8, -15, -13, -10, -13], "#ffffff4d", 2);
-  trace(c, [-19, 0, -9, 0], tone.light ? tone.base : tone.bright, 3.2);
-  ellipse(c, -3, 0, 9.6, 8.8, tone.contrast, INK, 1.5);
-  shape(c, [1.5, -7, 6, -4, 7, 0, 6, 4, 1.5, 7, 2.8, 0], "#1d3d47", INK, 0.8);
-  trace(c, [-11.5, 0, 0.5, 0], tone.light ? tone.pale : tone.base, 3.6);
+  ellipse(c, 0, 0, 12.4, 11.6, CREAM, INK, 2.2);
+  shape(c, [5, -9, 10.4, -5.4, 12, 0, 10.4, 5.4, 5, 9, 6.6, 0], "#1d3d47");
+  trace(c, [-11, 0, 3, 0], tone.light ? tone.dark : tone.base, 4.4);
 }
 
-/** A cyclist: thin wheels, narrow bar, a jersey in the paint colour. */
-export function bicycle(c, tone) {
-  // The pale edge almost fills the gap between the arms; fill the rest of it.
-  shape(c, [0, -13, 23, -13, 23, 13, 0, 13], "#fffef3");
-  for (const x of [-50, 17]) {
-    rounded(c, x, -2.8, 33, 5.6, 2.8, RUBBER, "#08120f", 0.8);
-    trace(c, [x + 6, 0, x + 27, 0], "#8d9b97", 1.3);
-  }
-  // Frame, saddle bag and drop bar.
-  trace(c, [-34, 0, 24, 0], INK, 5);
-  trace(c, [-34, 0, 24, 0], tone.bright, 2.8);
-  rounded(c, -41, -6, 15, 12, 3.4, "#a5683a", "#3c2110", 1.1);
-  trace(c, [-37, -6, -37, 6], "#e3b682", 1.4);
-  trace(c, [17, -15.5, 23.5, -14.5, 25.5, 0, 23.5, 14.5, 17, 15.5], INK, 4.8);
-  trace(
-    c,
-    [17, -15.5, 23.5, -14.5, 25.5, 0, 23.5, 14.5, 17, 15.5],
-    "#e9efec",
-    2.4,
-  );
-  ellipse(c, 28.5, 0, 2.6, 2.4, LAMP, INK, 0.9);
-  // One leg is stretched, the other bent: it reads as pedalling.
-  limb(c, [-20, 6, -3, 9.5, -12, 11], DENIM, 6.6);
-  limb(c, [-20, -6, -1, -8.5, 4, -9], DENIM, 6.6);
-  rounded(c, -17, 8.6, 11, 5, 2.4, "#f6f2e5", INK, 0.9);
-  rounded(c, 0, -12, 11, 5, 2.4, "#f6f2e5", INK, 0.9);
-  both(c, () => {
-    limb(c, [-6, 10.5, 6, 15.5, 17.5, 14.6], SKIN, 4.4);
-    limb(c, [-7, 9.5, 2, 14], tone.base, 6);
-  });
-  const jersey = smooth([
-    -27, 0, -25, 7.5, -15, 9.5, -5, 13, 1, 11, 4, 0, 1, -11, -5, -13, -15, -9.5,
-    -25, -7.5,
-  ]);
-  body(c, jersey, 13, tone);
-  trace(c, [-14, -8.5, -13, 0, -14, 8.5], tone.light ? tone.dark : CREAM, 3);
-  // Vented helmet.
-  ellipse(c, 6, 0, 9.4, 7.6, tone.contrast, INK, 1.4);
-  for (const y of [-3.4, 0, 3.4])
-    trace(c, [1, y, 10.5, y * 0.8], tone.light ? "#93a5a0" : "#5a6b66", 1.6);
-}
-
-/** An upright badge: a walker never turns upside down with the route. */
-export function walker(c, tone) {
-  const figure = tone.light ? "#1f3a30" : "#fffef3",
-    pack = tone.light ? "#d9694b" : "#f0c38b";
+/** An upright badge for travel on foot or by bicycle: a figure this small says
+ * at once what a view from above cannot. */
+function badge(c, tone) {
+  const figure = tone.light ? "#1f3a30" : "#fffef3";
   ellipse(c, 0, 0, 41, 41, tone.base, tone.ink, 1.8);
   const sheen = c.createLinearGradient(0, -40, 0, 40);
   sheen.addColorStop(0, "#ffffff3d");
   sheen.addColorStop(0.5, "#ffffff00");
   sheen.addColorStop(1, "#04120e3d");
   ellipse(c, 0, 0, 40, 40, sheen);
-  c.beginPath();
-  c.arc(0, 0, 36.6, 0, Math.PI * 2);
-  c.strokeStyle = figure;
-  c.globalAlpha = 0.5;
-  c.lineWidth = 1.4;
-  c.stroke();
-  c.globalAlpha = 1;
+  return { figure, second: tone.light ? "#d9694b" : "#f0c38b" };
+}
+
+/** A touring cyclist on the badge: the wheels are the largest thing on it. */
+export function bicycle(c, tone) {
+  const { figure, second } = badge(c, tone),
+    ring = (x) => {
+      c.beginPath();
+      c.arc(x, 11, 11.6, 0, Math.PI * 2);
+      c.strokeStyle = figure;
+      c.lineWidth = 3.8;
+      c.stroke();
+    };
+  ring(-17.5);
+  ring(17.5);
+  // Frame: stays, seat tube, top and down tube, fork and bar.
+  trace(c, [-17.5, 11, -8.5, -4.5, 10.5, -4.5, -1, 11, -17.5, 11], second, 3.2);
+  trace(c, [-8.5, -4.5, -1, 11], second, 3.2);
+  trace(c, [17.5, 11, 9.8, -8.5, 14.5, -9.5], second, 3.2);
+  // Rider: one leg on the pedal, back bent over the bar, arm, head.
+  trace(c, [-8, -8, 3.4, -1, 0, 11], figure, 5.4);
+  trace(c, [-8, -8.6, 2.6, -19], figure, 8.4);
+  trace(c, [3, -18, 7.4, -10.4, 13.6, -9.6], figure, 4.4);
+  ellipse(c, 9.4, -25.4, 5.6, 5.6, figure);
+}
+
+/** A hiker with a backpack and a pole. */
+export function walker(c, tone) {
+  const { figure, second } = badge(c, tone);
   // Trekking pole, far leg, backpack, near limbs: from back to front.
   trace(c, [14, -4, 19.5, 26], figure, 2.4);
   curve(c, [-1, 4, -6.5, 14, -14.5, 25], figure, 6.8);
   c.save();
   c.rotate(0.12);
-  rounded(c, -15, -15, 12.5, 19.5, 5, pack, tone.base, 1.8);
+  rounded(c, -15, -15, 12.5, 19.5, 5, second, tone.base, 1.8);
   c.restore();
   ellipse(c, 5, -21.5, 6.6, 6.6, figure);
   trace(c, [2.4, -8.6, 0.6, 5], figure, 10.4);
@@ -282,17 +243,15 @@ function roofUnit(c, x, y, w, h, fill = "#dfe5df") {
     trace(c, [i, y + 4, i, y + h - 4], "#8f9e98", 1.6);
 }
 
-/** Three short carriages with doors, a driver's cab at both ends. */
+/** Two short carriages with doors, a driver's cab at both ends. More of them
+ * would only make a thin line of it on a phone. */
 export function train(c, tone) {
   const half = 29,
     roof = "#cdd5cf";
-  for (const x of [-66, 66]) bellows(c, x, 22, 11);
-  const middle = hull([
-      -62, 0, -62, 27, -62, 27, -58, 29, 58, 29, 62, 27, 62, 27, 62, 0,
-    ]),
-    end = hull([
-      70, 0, 70, 27, 70, 27, 74, 29, 158, 29, 178, 26, 191, 18, 197, 8, 198, 0,
-    ]);
+  bellows(c, 0, 22, 12);
+  const end = hull([
+    5, 0, 5, 27, 5, 27, 9, 29, 98, 29, 118, 26, 131, 18, 137, 8, 138, 0,
+  ]);
   const carriage = (path, from, to) => {
     body(c, path, half, tone);
     // Door leaves show as pale notches in the painted shoulders.
@@ -313,46 +272,44 @@ export function train(c, tone) {
     for (let x = from + 14; x < to - 8; x += 11)
       trace(c, [x, -15.5, x, 15.5], "#9fada6", 0.9);
   };
-  carriage(middle, -62, 62);
   for (const dir of [1, -1]) {
     c.save();
     // The rear end is the front one turned round, with the light kept above.
     c.scale(dir, 1);
-    carriage(end, 70, 164);
+    carriage(end, 5, 104);
     paintPath(
       c,
-      hull([168, 0, 166, 22, 166, 22, 177, 21, 185.6, 14, 188.6, 6, 189, 0]),
+      hull([
+        107, 0, 105, 22.5, 105, 22.5, 117, 21.5, 125.6, 14, 128.6, 6, 129, 0,
+      ]),
       "#101f22",
       PANE_EDGE,
       1,
     );
     paintPath(
       c,
-      hull([
-        172, 0, 170, 18.4, 170, 18.4, 177, 17.4, 183, 11.6, 185.6, 5, 186, 0,
-      ]),
+      hull([111, 0, 109, 19, 109, 19, 117, 17.8, 123, 11.6, 125.6, 5, 126, 0]),
       glass(c, -20, 20),
     );
     both(c, () =>
-      ellipse(c, 189, 14.5, 3.2, 3.6, dir > 0 ? LAMP : TAIL, tone.ink, 0.9),
+      ellipse(c, 128.6, 15, 3.8, 4.2, dir > 0 ? LAMP : TAIL, tone.ink, 0.9),
     );
-    roofUnit(c, 92, -11.5, 44, 23);
+    roofUnit(c, dir > 0 ? 46 : 20, -11.5, 40, 23);
+    if (dir < 0) roofUnit(c, 70, -10, 24, 20);
     c.restore();
   }
-  roofUnit(c, -50, -11.5, 34, 23);
-  roofUnit(c, 26, -10, 26, 20);
-  pantograph(c, 0, 18);
+  pantograph(c, 26, 19);
 }
 
-/** Four sleek carriages: bullet noses, a smooth pale roof, speed stripes. */
+/** Three sleek carriages: bullet noses, a smooth pale roof, speed stripes. */
 export function highspeed(c, tone) {
   const half = 27,
     edge = "#22332e",
     stripe = tone.light ? tone.dark : tone.base,
     shell = tone.light ? "#fdfbf4" : "#f4f3ec";
-  for (const x of [-73, 0, 73]) bellows(c, x, 23, 8);
+  for (const x of [-37, 37]) bellows(c, x, 23, 8);
   const middle = hull([
-      4, 0, 4, 26, 4, 26, 7, 27, 66, 27, 69, 26, 69, 26, 69, 0,
+      -33, 0, -33, 26, -33, 26, -30, 27, 30, 27, 33, 26, 33, 26, 33, 0,
     ]),
     end = hull([
       77, 0, 77, 26, 77, 26, 80, 27, 150, 27, 177, 25, 198, 18.5, 211, 9.5,
@@ -369,13 +326,14 @@ export function highspeed(c, tone) {
     );
     paintPath(c, path, null, edge, 1.7);
   };
+  carriage(middle, () => {
+    c.beginPath();
+    c.rect(-40, 14.5, 80, 8);
+  });
   for (const dir of [1, -1]) {
     c.save();
     c.scale(dir, 1);
-    carriage(middle, () => {
-      c.beginPath();
-      c.rect(0, 14.5, 74, 8);
-    });
+    c.translate(-36, 0);
     // On the end carriage the stripes flow down the nose and meet at its tip.
     carriage(end, () => {
       c.beginPath();
@@ -390,7 +348,6 @@ export function highspeed(c, tone) {
     });
     both(c, (side) => {
       const window = side < 0 ? "#86a9ac" : "#274a55";
-      trace(c, [11, 24.8, 62, 24.8], window, 2);
       trace(c, [84, 24.8, 146, 24.8], window, 2);
     });
     // One curved windscreen, set back on the nose.
@@ -411,24 +368,19 @@ export function highspeed(c, tone) {
         0.8,
       ),
     );
-    for (const [x, w] of [
-      [dir > 0 ? 36 : 14, dir > 0 ? 24 : 44],
-      [88, 56],
-    ]) {
-      rounded(c, x, -9, w, 18, 5, "#dde2dc", "#93a19b", 1);
-      trace(c, [x + 7, -3.5, x + w - 7, -3.5], "#aab6b0", 1.4);
-      trace(c, [x + 7, 3.5, x + w - 7, 3.5], "#aab6b0", 1.4);
-    }
+    rounded(c, 88, -9, 56, 18, 5, "#dde2dc", "#93a19b", 1);
+    trace(c, [95, -3.5, 137, -3.5], "#aab6b0", 1.4);
+    trace(c, [95, 3.5, 137, 3.5], "#aab6b0", 1.4);
     c.restore();
   }
-  pantograph(c, 20, 16);
+  pantograph(c, -2, 17);
 }
 
-/** Five short, boxy modules with generous glass ends. */
+/** Three short, boxy modules with generous glass ends. */
 export function tram(c, tone) {
   const half = 25,
     cream = tone.light ? "#fffdf6" : CREAM;
-  for (const x of [-94, -34, 34, 94]) bellows(c, x, 21, 12);
+  for (const x of [-36, 36]) bellows(c, x, 21, 12);
   const module = (path, from, to) => {
     body(c, path, half, tone);
     rounded(c, from + 2, -13.5, to - from - 4, 27, 3, cream, "#0b1b1680", 1);
@@ -452,36 +404,34 @@ export function tram(c, tone) {
       ),
     );
   };
-  const box = (a, b) =>
-    hull([a, 0, a, 23, a, 23, a + 3, 25, b - 3, 25, b, 23, b, 23, b, 0]);
-  module(box(-28, 28), -28, 28);
-  module(box(-88, -40), -88, -40);
-  module(box(40, 88), 40, 88);
+  module(
+    hull([-30, 0, -30, 23, -30, 23, -27, 25, 27, 25, 30, 23, 30, 23, 30, 0]),
+    -30,
+    30,
+  );
   const end = hull([
-    100, 0, 100, 23, 100, 23, 103, 25, 134, 25, 146, 22, 153, 14, 155.5, 0,
+    42, 0, 42, 23, 42, 23, 45, 25, 96, 25, 108, 22, 115, 14, 117.5, 0,
   ]);
   for (const dir of [1, -1]) {
     c.save();
     c.scale(dir, 1);
-    module(end, 100, 130);
+    module(end, 42, 92);
     // Panoramic driver's glass takes up most of the rounded end.
     const front = hull([
-      131, 0, 130, 14, 131, 20, 138, 20.5, 146, 16.5, 150, 8, 151, 0,
+      93, 0, 92, 14, 93, 20, 100, 20.5, 108, 16.5, 112, 8, 113, 0,
     ]);
     paintPath(c, front, "#101f22", PANE_EDGE, 1.2);
-    shape(
+    paintPath(
       c,
-      [135, -17, 141, -16, 146, -11, 148, 0, 146, 11, 141, 16, 135, 17, 137, 0],
+      hull([99, 0, 97, 17, 97, 17, 103, 16, 108.4, 10, 110, 4, 110.2, 0]),
       glass(c, -18, 18),
     );
     both(c, () =>
-      ellipse(c, 149.5, 14.5, 2.6, 3.2, dir > 0 ? LAMP : TAIL, tone.ink, 0.9),
+      ellipse(c, 111.4, 14.5, 3, 3.6, dir > 0 ? LAMP : TAIL, tone.ink, 0.9),
     );
-    roofUnit(c, 105, -9, 20, 18);
+    roofUnit(c, 52, -9, 30, 18);
     c.restore();
   }
-  roofUnit(c, -80, -9, 32, 18);
-  roofUnit(c, 48, -9, 32, 18);
   pantograph(c, -2, 20);
 }
 
@@ -607,247 +557,256 @@ export function ferry(c, tone) {
   both(c, () => ellipse(c, 106, 7, 2.4, 2.4, "#46554f"));
 }
 
-/** The sails swing out to one side: moving the hull the other way keeps the
- * whole boat centred on its route. */
-const LEEWAY = -11;
 export function sailboatGround(c) {
-  c.translate(0, LEEWAY);
-  wake(c, -72, 22, 40, 78);
+  wake(c, -70, 19, 36, 76);
 }
-/** A yacht under full sail, wind from the lit side. */
+/** The hull of a yacht. Its sails are a separate part, see below. */
 export function sailboat(c, tone) {
-  c.translate(0, LEEWAY);
   const outline = hull([
-    -74, 0, -74, 15, -74, 15, -56, 21, -24, 25, 8, 24.5, 38, 18, 60, 9, 77, 0,
-    77, 0,
+    -72, 0, -72, 13, -72, 13, -54, 18, -22, 21, 10, 20.5, 40, 15, 62, 7.5, 78,
+    0, 78, 0,
   ]);
-  body(c, outline, 25, tone);
-  // Teak deck with planks.
+  body(c, outline, 21, tone);
+  paintPath(c, outline, null, INK, 2.4);
   const deck = hull([
-    -70, 0, -70, 12, -70, 12, -54, 17.4, -24, 21, 7, 20.5, 35, 14.6, 55, 7, 67,
-    0, 67, 0,
+    -66, 0, -66, 9, -66, 9, -52, 13, -22, 15.5, 9, 15, 36, 10.5, 54, 5, 64, 0,
+    64, 0,
   ]);
-  paintPath(c, deck, "#dcb988", "#5a3d1f", 1);
+  paintPath(c, deck, "#e3c394", "#5a3d1f", 1);
   clipped(c, deck, () => {
-    for (let y = -18; y <= 18; y += 4)
-      trace(c, [-72, y, 70, y], "#a97f4c70", 0.8);
+    for (let y = -12; y <= 12; y += 4)
+      trace(c, [-70, y, 66, y], "#a97f4c70", 0.8);
   });
-  // Cockpit, wheel and coachroof.
-  rounded(c, -62, -11, 34, 22, 4, "#7c5a35", "#3c2814", 1.2);
-  rounded(c, -58, -6.5, 26, 13, 2.5, "#a98455");
-  ellipse(c, -50, 0, 1.6, 6, "#fffdf5", INK, 0.9);
-  paintPath(
-    c,
-    hull([-25, 0, -25, 13, -25, 13, 6, 12.5, 26, 8, 31, 0]),
-    "#fffdf5",
-    "#46554f",
-    1.2,
-  );
-  both(c, (side) =>
-    rounded(c, -18, 8, 22, 2.8, 1.2, side < 0 ? "#7c9ea2" : "#315864"),
-  );
-  // Sails fill to leeward; a band of paint crosses the mainsail.
-  const main = new Path2D(),
+  rounded(c, -58, -7.5, 30, 15, 3.4, "#7c5a35", "#3c2814", 1.2);
+  ellipse(c, -48, 0, 1.6, 5, "#fffdf5", INK, 0.9);
+  rounded(c, -20, -8, 38, 16, 6, "#fffdf5", "#46554f", 1.2);
+}
+/** The sails of the yacht. From straight above they are thin lines, so they are
+ * drawn as if seen from a little to the south: the mast always points up the
+ * screen while the hull turns below it. The shape follows the heading without a
+ * jump, and it never sails upside down. With an `edge` colour and width only
+ * the outer edge is drawn, to go beneath the hull. */
+export function sailboatRig(c, tone, heading, edge = null) {
+  const up = [-Math.sin(heading), -Math.cos(heading)],
+    // Sailing up or down the screen, the sails swing out to the side on which
+    // they open widest. Between the two sides they pass over the hull, full.
+    fill = up[0] ** 2,
+    side = Math.max(-1, Math.min(1, (up[0] * up[1]) / 0.08)),
+    belly = 60 * fill * (1 - Math.abs(side)),
+    foot = [13, 0],
+    boom = [-61 + 9 * fill, -4 * (1 - fill) + 46 * fill * side],
+    clew = [23, -4 * (1 - fill) + 36 * fill * side],
+    bow = [74, 0],
+    top = (height, rake) => [
+      foot[0] + up[0] * height - rake,
+      foot[1] + up[1] * height,
+    ],
+    head = top(80, 14),
+    hoist = top(66, 6),
+    between = (a, b, dx, dy) => [
+      (a[0] + b[0]) / 2 + dx,
+      (a[1] + b[1]) / 2 + dy,
+      ...b,
+    ],
+    // A short edge bulges less than a long one.
+    bulge = Math.min(1, Math.hypot(head[0] - boom[0], head[1] - boom[1]) / 90),
+    main = new Path2D(),
     jib = new Path2D();
-  main.moveTo(16, 0);
-  main.bezierCurveTo(12, 34, -26, 60, -66, 35);
-  main.quadraticCurveTo(-26, 22, 16, 0);
+  main.moveTo(...foot);
+  main.lineTo(...head);
+  main.quadraticCurveTo(
+    ...between(head, boom, -20 * bulge, 16 * fill * side * bulge + belly),
+  );
+  main.quadraticCurveTo(...between(boom, foot, 0, 5 - 2 * fill));
   main.closePath();
-  jib.moveTo(75, 0);
-  jib.bezierCurveTo(68, 29, 38, 50, 4, 42);
-  jib.quadraticCurveTo(40, 22, 75, 0);
+  jib.moveTo(...bow);
+  jib.lineTo(...hoist);
+  jib.quadraticCurveTo(
+    ...between(hoist, clew, -4 + 10 * fill, 20 * fill * side + belly),
+  );
+  jib.quadraticCurveTo(...between(clew, bow, 0, 6));
   jib.closePath();
-  for (const [sail, a, b] of [
-    [jib, 4, 42],
-    [main, 4, 48],
-  ]) {
-    // The shade of a sail falls on the boat only, not on its pale edge.
-    clipped(c, outline, () => {
-      c.translate(-3, 6);
-      paintPath(c, sail, "#0b1b1650");
-    });
-    const cloth = c.createLinearGradient(0, a, 0, b);
-    cloth.addColorStop(0, "#ffffff");
-    cloth.addColorStop(0.6, "#fbf7ea");
-    cloth.addColorStop(1, "#d5d3c3");
-    paintPath(c, sail, cloth, "#3d4f49", 1.5);
+  const mast = [...foot, ...head],
+    spar = [...foot, ...boom];
+  if (edge) {
+    for (const sail of [jib, main])
+      paintPath(c, sail, edge.color, edge.color, edge.width + 2.4);
+    trace(c, mast, edge.color, edge.width + 4.6);
+    trace(c, spar, edge.color, edge.width + 4.6);
+    return;
   }
-  const band = tone.light ? tone.dark : tone.base;
-  clipped(c, main, () => {
-    shape(c, [-12, 0, 0, 0, -16, 60, -32, 60], band);
-    curve(c, [9, 0, 2, 24, -4, 50], "#9aa69f", 0.9);
-    curve(c, [-34, 8, -42, 30, -48, 60], "#9aa69f", 0.9);
-  });
-  clipped(c, jib, () => shape(c, [40, 0, 51, 0, 37, 56, 23, 56], band));
-  trace(c, [16, 0, -66, 35], INK, 4.2);
-  trace(c, [16, 0, -66, 35], "#e3b682", 2.2);
-  trace(c, [15, 0, 76, 0], "#46554f", 1);
-  ellipse(c, 15, 0, 3.6, 3.6, "#e4ebe8", INK, 1.3);
+  const band = tone.light ? tone.dark : tone.base,
+    across = (share) => {
+      const at = (from, k) => from[k] + (head[k] - from[k]) * share,
+        luff = [at(foot, 0), at(foot, 1)];
+      // Beyond the rear edge, which is curved.
+      return [
+        ...luff,
+        luff[0] + (at(boom, 0) - luff[0]) * 1.7,
+        luff[1] + (at(boom, 1) - luff[1]) * 1.7,
+      ];
+    },
+    low = across(0.3),
+    high = across(0.52);
+  for (const [sail, color] of [
+    [jib, "#efeee2"],
+    [main, "#fffef8"],
+  ])
+    paintPath(c, sail, color);
+  clipped(c, main, () =>
+    shape(c, [...low, high[2], high[3], high[0], high[1]], band),
+  );
+  for (const sail of [jib, main]) paintPath(c, sail, null, INK, 2.4);
+  trace(c, mast, INK, 4.6);
+  trace(c, mast, "#e4ebe8", 2);
+  trace(c, spar, INK, 4.6);
+  trace(c, spar, "#e3b682", 2.2);
 }
 
-/** A twin-engined airliner; fin, winglets and engines carry the paint. */
+/** A twin-engined airliner. It crosses pale maps, dark seas and imagery at the
+ * smallest scale of the film, so it is plump and simple: broad wings and tail in
+ * the paint colour, a light body between them, and a strong dark outline. */
 export function airliner(c, tone) {
-  const shell = "#fbfaf3",
-    metal = "#dfe5e0",
-    edge = "#22332e",
-    accent = tone.light ? tone.dark : tone.base;
+  const { paint, deep, ink } = livery(tone),
+    shell = "#fdfcf6",
+    outline = 3.2;
   both(c, (side) => {
-    // Engine first: the wing covers its rear half.
-    rounded(c, 10, 35, 31, 14, 6, accent, tone.ink, 1.5);
-    rounded(c, 34, 35.6, 7.5, 12.8, 3, "#eef2ee", edge, 1.1);
-    trace(c, [15, 38.5, 32, 38.5], side < 0 ? "#ffffff80" : "#ffffff30", 1.8);
-    // Swept wing with its flaps and a painted tip.
-    c.beginPath();
-    c.moveTo(38, 9);
-    c.quadraticCurveTo(26, 22, 14, 40);
-    c.lineTo(-20, 103);
-    c.quadraticCurveTo(-26, 113, -37, 114);
-    c.lineTo(-34, 100);
-    c.lineTo(-15, 46);
-    c.quadraticCurveTo(-13, 26, -19, 9);
-    c.closePath();
-    c.fillStyle = side < 0 ? "#f0f3ee" : metal;
-    c.fill();
-    c.save();
-    c.clip();
-    shape(c, [0, 98, -60, 92, -60, 130, 0, 130], accent);
-    trace(c, [-10, 14, -8.5, 45, -27.5, 98], "#8f9e98", 1.2);
-    trace(c, [30, 14, 9, 42, -24, 100], side < 0 ? "#ffffff" : "#ffffffa0", 2);
-    c.restore();
-    c.strokeStyle = edge;
-    c.lineWidth = 1.7;
-    c.stroke();
-    // Tailplane.
-    c.beginPath();
-    c.moveTo(-84, 6);
-    c.lineTo(-109, 38);
-    c.quadraticCurveTo(-113, 42, -119, 42);
-    c.lineTo(-117, 34);
-    c.lineTo(-106, 6);
-    c.closePath();
-    c.fillStyle = side < 0 ? "#f0f3ee" : metal;
-    c.fill();
-    c.strokeStyle = edge;
-    c.lineWidth = 1.5;
-    c.stroke();
-    trace(c, [-101, 11, -114, 35], "#8f9e98", 1.1);
+    // Engines first: the wing covers their rear half.
+    rounded(c, 8, 33.5, 43, 18, 8, shell, ink, outline);
+    rounded(c, 41, 35, 8.6, 15, 4, "#22363a");
+    const wing = new Path2D(),
+      tail = new Path2D();
+    wing.moveTo(46, 10);
+    wing.quadraticCurveTo(38, 24, 26, 40);
+    wing.lineTo(-13, 92);
+    wing.quadraticCurveTo(-20, 101, -34, 100);
+    wing.quadraticCurveTo(-39, 99, -38, 94);
+    wing.lineTo(-22, 46);
+    wing.quadraticCurveTo(-20, 28, -28, 10);
+    wing.closePath();
+    tail.moveTo(-62, 6);
+    tail.lineTo(-88, 40);
+    tail.quadraticCurveTo(-93, 46, -104, 45);
+    tail.quadraticCurveTo(-107, 44, -106, 40);
+    tail.lineTo(-98, 6);
+    tail.closePath();
+    for (const surface of [wing, tail]) {
+      paintPath(c, surface, side < 0 ? mix(paint, "#ffffff", 0.14) : paint);
+      clipped(c, surface, () => {
+        // The front edge catches the light, flaps darken the rear one.
+        if (surface === wing) {
+          shape(c, [-60, 78, 40, 78, 40, 87, -60, 87], shell);
+          trace(c, [-18, 14, -11, 46, -29, 98], deep, 2.2);
+          trace(c, [41, 14, 21, 40, -17, 91], "#ffffff70", 3.4);
+        } else trace(c, [-66, 6, -92, 40], "#ffffff70", 3);
+      });
+      paintPath(c, surface, null, ink, outline);
+    }
   });
-  // Fuselage.
   const tube = hull([
-    -127, 0, -122, 4, -100, 9, -72, 12.5, -30, 13.5, 70, 13.5, 92, 12, 108, 8,
-    117, 3.5, 119, 0,
+    -108, 0, -103, 5, -84, 11, -56, 16, -24, 17.5, 58, 17.5, 80, 15.5, 95, 10,
+    103, 4, 105, 0,
   ]);
-  body(c, tube, 13.5, { ...tone, ink: edge }, shell);
-  // Flight deck windows wrap around the nose.
+  body(c, tube, 17.5, { ink }, shell);
+  paintPath(c, tube, null, ink, outline);
+  // The flight deck: one dark band around the nose.
   shape(
     c,
     [
-      98, -8.6, 104, -7.6, 108.5, -4, 109.5, 0, 108.5, 4, 104, 7.6, 98, 8.6,
-      102, 4, 103, 0, 102, -4,
+      76, -13, 86, -11, 94, -6, 96, 0, 94, 6, 86, 11, 76, 13, 82, 6, 83.5, 0,
+      82, -6,
     ],
     "#1d3d47",
-    PANE_EDGE,
-    0.8,
+    ink,
+    1,
   );
-  trace(c, [103, 0, 109.5, 0], "#dfe5e0", 1);
-  // The fin from above: a slim blade; its root runs forward as a stripe.
-  trace(c, [-64, 0, 86, 0], accent, 3.6);
+  trace(c, [84, 0, 95, 0], shell, 1.6);
+  // The fin from above: a slim blade that runs into the spine.
+  trace(c, [-50, 0, 62, 0], paint, 4.4);
   shape(
     c,
-    [-60, 0, -92, -3.4, -124, -2.6, -131, 0, -124, 2.6, -92, 3.4],
-    accent,
-    tone.ink,
-    1.3,
+    [-44, 0, -84, -5, -110, -4.4, -115, 0, -110, 4.4, -84, 5],
+    paint,
+    ink,
+    2.6,
   );
-  trace(c, [-88, -1.2, -122, -1], "#ffffff70", 1.2);
 }
 
 export function propellerAir(c) {
   // The turning propeller: a faint disc seen edge-on, with two blades in it.
-  ellipse(c, 84, 0, 4.6, 34, "#dfe9e766", "#ffffffb0", 1);
-  trace(c, [84, -32, 84, 32], "#26332f66", 2.4);
+  ellipse(c, 88, 0, 5.4, 38, "#dfe9e780", "#ffffffc0", 1.2);
+  trace(c, [88, -36, 88, 36], "#26332f80", 3.2);
 }
-/** A high-winged touring aeroplane. */
+/** A high-winged touring aeroplane: one broad straight wing across a stout
+ * light body, painted like the airliner. */
 export function propeller(c, tone) {
-  const shell = "#fbfaf3",
-    edge = "#22332e",
-    accent = tone.light ? tone.dark : tone.base;
+  const { paint, deep, ink } = livery(tone),
+    shell = "#fdfcf6",
+    outline = 3.2;
   // Wheels in their fairings show in front of the wing.
   both(c, () => {
-    rounded(c, 26, 17, 22, 9, 4.4, accent, tone.ink, 1.2);
-    trace(c, [22, 12, 32, 20], edge, 2.6);
+    trace(c, [26, 12, 38, 24], ink, 4);
+    rounded(c, 30, 20, 26, 11, 5.4, shell, ink, 2.4);
   });
-  // Tailplane.
   const tail = hull([
-    -90, 0, -91, 34, -88, 38, -80, 38, -72, 33, -66, 8, -66, 0,
+    -90, 0, -92, 34, -88, 41, -76, 42, -66, 37, -58, 8, -58, 0,
   ]);
-  paintPath(c, tail, "#eef1ec", edge, 1.6);
-  clipped(c, tail, () =>
-    both(c, () => shape(c, [-95, 27, -60, 27, -60, 42, -95, 42], accent)),
-  );
-  trace(c, [-82, -36, -82, 36], "#8f9e98", 1.2);
-  // Fuselage with a painted cowling.
+  paintPath(c, tail, paint);
+  clipped(c, tail, () => {
+    trace(c, [-80, -40, -80, 40], deep, 2);
+    both(c, () => trace(c, [-59, 8, -67, 40], "#ffffff70", 3));
+  });
+  paintPath(c, tail, null, ink, outline);
   const fuselage = hull([
-    -97, 0, -94, 3, -70, 5.5, -36, 11, -8, 15.5, 40, 15.5, 64, 14, 76, 10.5, 80,
-    5, 80.5, 0,
+    -98, 0, -95, 4, -70, 7.5, -36, 13, -8, 18.5, 44, 18.5, 66, 17, 79, 12.5, 84,
+    6, 84.5, 0,
   ]);
-  body(c, fuselage, 15.5, { ...tone, ink: edge }, shell);
+  body(c, fuselage, 18.5, { ink }, shell);
   clipped(c, fuselage, () => {
-    c.fillStyle = across(c, 15.5, [
-      [0, mix(accent, "#ffffff", 0.35)],
-      [0.35, accent],
-      [0.7, accent],
-      [1, mix(accent, "#06140f", 0.45)],
+    // A painted cowling, and a cheat line that narrows towards the tail.
+    c.fillStyle = across(c, 18.5, [
+      [0, mix(paint, "#ffffff", 0.35)],
+      [0.35, paint],
+      [0.7, paint],
+      [1, deep],
     ]);
-    c.fillRect(50, -16, 34, 32);
-    both(c, () =>
-      shape(c, [-98, 0, -98, 5, -30, 16, 54, 16, 54, 9, -30, 7], accent),
-    );
+    c.fillRect(60, -20, 30, 40);
+    trace(c, [-96, 0, 0, 0], paint, 5);
   });
-  paintPath(c, fuselage, null, edge, 1.7);
-  // Windscreen ahead of the wing.
-  shape(
+  paintPath(c, fuselage, null, ink, outline);
+  paintPath(
     c,
-    [34, -13, 45, -11.5, 50, -6, 51, 0, 50, 6, 45, 11.5, 34, 13],
+    hull([36, 0, 36, 15, 36, 15, 48, 13.5, 55, 8, 57, 0]),
     glass(c, -12, 40),
-    PANE_EDGE,
-    1.2,
+    ink,
+    2,
   );
-  trace(c, [36, 0, 50.5, 0], "#101f22", 1.2);
-  // The straight wing lies across the cabin roof.
   const wing = hull([
-    2, 0, 2, 60, 4, 106, 8, 114, 18, 117, 30, 114, 35, 104, 37, 60, 37, 0,
+    -6, 0, -6, 60, -4, 86, 1, 95, 18, 98, 34, 95, 40, 86, 42, 60, 42, 0,
   ]);
   clipped(c, fuselage, () => {
-    c.translate(-4, 0);
-    paintPath(c, wing, "#0b1b1648");
+    c.translate(-6, 0);
+    paintPath(c, wing, "#0b1b1650");
   });
-  paintPath(c, wing, shell);
+  paintPath(c, wing, paint);
   clipped(c, wing, () => {
-    c.fillStyle = along(c, 2, 37, [
-      [0, "#04120e38"],
-      [0.35, "#04120e00"],
-      [0.8, "#ffffff00"],
-      [1, "#ffffffc0"],
+    both(c, () => shape(c, [-10, 70, 46, 70, 46, 81, -10, 81], shell));
+    trace(c, [4, -92, 4, 92], deep, 2.2);
+    trace(c, [38.5, -92, 38.5, 92], "#ffffff70", 3.6);
+    c.fillStyle = across(c, 98, [
+      [0, "#ffffff38"],
+      [0.5, "#ffffff00"],
     ]);
-    c.fillRect(0, -120, 40, 240);
-    both(c, () => {
-      shape(c, [0, 84, 40, 84, 40, 96, 0, 96], accent);
-      shape(c, [0, 101, 40, 101, 40, 120, 0, 120], accent);
-      trace(c, [9.5, 18, 9.5, 82], "#8f9e98", 1.2);
-      trace(c, [2, 50, 9.5, 50], "#8f9e98", 1.2);
-    });
+    c.fillRect(-10, -100, 60, 200);
   });
-  paintPath(c, wing, null, edge, 1.7);
-  rounded(c, 12, -7, 15, 14, 3, glass(c, -12, 30), "#46554f", 1.1);
-  // Fin and spinner.
+  paintPath(c, wing, null, ink, outline);
+  rounded(c, 9, -9, 20, 18, 4, glass(c, -14, 34), ink, 2);
   shape(
     c,
-    [-62, 0, -84, -2.4, -100, -2, -103, 0, -100, 2, -84, 2.4],
-    accent,
-    tone.ink,
-    1.2,
+    [-52, 0, -80, -4, -100, -3.6, -105, 0, -100, 3.6, -80, 4],
+    paint,
+    ink,
+    2.4,
   );
-  both(c, () => ellipse(c, 73, 9, 2.6, 1.7, "#1a2523"));
-  paintPath(c, hull([79, 0, 79, 5, 79, 5, 86, 4, 90, 0]), CHROME, edge, 1.2);
+  paintPath(c, hull([83, 0, 83, 6, 83, 6, 92, 4.5, 97, 0]), CHROME, ink, 2);
 }
