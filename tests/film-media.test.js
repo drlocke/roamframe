@@ -240,6 +240,28 @@ test("the longest film is one Story unless the user or the journey asks for more
   close(length({ duration: 90 }), 90, 1e-5);
 });
 
+test("what stands on the map leaves with it and returns after the pictures", () => {
+  const plan = prepareStory(journey([1, 1], { duration: 15 })),
+    { blocks, duration } = plan.film,
+    [{ start, end, cues }] = blocks,
+    at = (time) => filmState(plan, time, 1080, 1920).media?.cover ?? 0;
+  assert.equal(at(start - 0.1), 0);
+  assert.equal(at(cues[0].shown), 1);
+  // It stays away while one picture replaces the other.
+  assert.equal(at((cues[1].start + cues[1].shown) / 2), 1);
+  assert.equal(at(end + 0.1), 0);
+  let before = 0;
+  for (let time = 0; time <= duration; time += 1 / 60) {
+    const cover = at(time);
+    assert.ok(Math.abs(cover - before) < 0.2, `jump at ${time.toFixed(2)}`);
+    before = cover;
+  }
+  const opening = prepareStory(
+    journey([1], { showOpening: true }, () => ({ place: { kind: "opening" } })),
+  );
+  assert.equal(filmState(opening, 0.5, 1080, 1920).media.titled, true);
+});
+
 test("pictures of the opening and the finale frame the journey", () => {
   const plan = prepareStory(
       journey([1, 1, 1], {}, (i) => ({

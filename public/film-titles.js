@@ -15,6 +15,7 @@ import {
   travelTime,
 } from "./film-text.js";
 import {
+  PICTURE_COLORS,
   drawFigure,
   drawHalo,
   drawMoved,
@@ -568,12 +569,33 @@ export function drawTitles(canvas, plan, state) {
   if (!settings.showOpening && !showsCards(settings)) return;
   const context = canvas.getContext("2d"),
     t = filmClock(state),
-    cover = clamp(state.media?.cover ?? 0, 0, 1);
-  if (cover >= 1) return;
+    cover = clamp(state.media?.cover ?? 0, 0, 1),
+    // The opening title stands on the opening pictures instead of giving way.
+    over = state.media?.titled ? cover : 0;
+  if (cover >= 1 && !over) return;
   inReference(context, canvas.width, canvas.height, (c, width, height) => {
     const layout = titleLayout(c, plan, width, height);
     drawCards(c, plan, layout, t, cover);
-    drawOpening(c, plan, layout, t, cover, width);
+    if (over && layout.opening)
+      veil(
+        c,
+        {
+          top: layout.opening.top,
+          bottom: layout.opening.bottom,
+          right: layout.zone.x + layout.opening.width,
+          alpha: openingAlpha(plan, t) * over,
+        },
+        PICTURE_COLORS.base,
+        VEIL.opening,
+      );
+    drawOpening(
+      c,
+      plan,
+      over > 0.5 ? { ...layout, colors: PICTURE_COLORS } : layout,
+      t,
+      over ? 0 : cover,
+      width,
+    );
   });
 }
 
@@ -639,7 +661,8 @@ function odometerAlpha(plan, state, t) {
         : 0;
   return (
     (settings.showOpening ? smooth((t - settings.openingSeconds) / 0.4) : 1) *
-    (1 - Math.max(leaving, state.statsOpacity ?? 0))
+    (1 - Math.max(leaving, state.statsOpacity ?? 0)) *
+    (1 - clamp(state.media?.cover ?? 0, 0, 1))
   );
 }
 

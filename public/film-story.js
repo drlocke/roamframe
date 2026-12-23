@@ -6,7 +6,12 @@ import {
   prepareFilm,
 } from "./film-plan.js";
 import { filmTimeline } from "./film-time.js";
-import { chosenMedia, closeUpAmount, planMedia } from "./film-media.js";
+import {
+  chosenMedia,
+  closeUpAmount,
+  mediaPresence,
+  planMedia,
+} from "./film-media.js";
 import { titleInserts } from "./film-titles.js";
 import { longestFilm } from "./model.js";
 export { mediaStart } from "./film-media.js";
@@ -105,7 +110,9 @@ export function filmState(plan, seconds, width, height) {
   const length = plan.film?.duration ?? plan.duration,
     filmTime = Math.max(0, Math.min(length, Number(seconds) || 0)),
     time = plan.film ? plan.film.timeline.mapTime(filmTime) : filmTime,
-    state = { ...frameState(plan, time, width, height), filmTime };
+    state = { ...frameState(plan, time, width, height), filmTime },
+    media = plan.film?.blocks.length ? mediaPresence(plan, filmTime) : null;
+  if (media) state.media = media;
   return plan.film?.blocks.length &&
     plan.project.settings.mediaCamera === "closeup"
     ? closeUp(plan, state, filmTime, width, height)

@@ -5,6 +5,7 @@
 import { mercatorProject } from "./film-plan.js";
 import { blockAt, variation, wordsOpacity } from "./film-media.js";
 import { drawTitles } from "./film-titles.js";
+import { setFace, textStyle } from "./film-type.js";
 import { t } from "./i18n.js";
 import { mediaSource } from "./media-source.js";
 import {
@@ -854,7 +855,9 @@ function drawWords(canvas, plan, state) {
   const ctx = canvas.getContext("2d"),
     { width, height } = canvas,
     unit = Math.min(width, height),
-    area = safeArea(width, height);
+    area = safeArea(width, height),
+    // The same faces as the film's titles, in every text style.
+    { headline, detail } = textStyle(plan.project.settings);
   for (const run of block.words) {
     if (state.filmTime < run.start || state.filmTime > run.end) continue;
     const opacity = wordsOpacity(run, state.filmTime);
@@ -865,7 +868,7 @@ function drawWords(canvas, plan, state) {
       middle = card ? width / 2 : area.x,
       bottom = area.y + area.height - unit * 0.012,
       room = area.width,
-      rows = wrap(ctx, run.title, size, room);
+      rows = wrap(ctx, headline, run.title, size, room);
     ctx.save();
     ctx.globalAlpha = opacity;
     if (!card) {
@@ -881,27 +884,31 @@ function drawWords(canvas, plan, state) {
       ctx.fillStyle = gradient;
       ctx.fillRect(0, top, width, height - top);
     }
-    ctx.textAlign = card ? "center" : "left";
-    ctx.textBaseline = "alphabetic";
+    const align = card ? "center" : "left";
     ctx.fillStyle = "#fffdf6";
     ctx.shadowColor = "rgba(0,0,0,.6)";
     ctx.shadowBlur = unit * 0.022;
     let y = bottom;
     if (run.detail) {
-      ctx.font = `600 ${small}px Arial,sans-serif`;
-      if ("letterSpacing" in ctx) ctx.letterSpacing = `${unit * 0.002}px`;
+      setFace(ctx, detail, small);
+      ctx.textAlign = align;
       ctx.globalAlpha = opacity * 0.88;
-      ctx.fillText(run.detail, middle, y, room);
-      if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+      ctx.fillText(
+        detail.caps ? run.detail.toLocaleUpperCase() : run.detail,
+        middle,
+        y,
+        room,
+      );
       ctx.globalAlpha = opacity;
       y -= small * 1.75;
     }
-    ctx.font = `400 ${rows.size}px Georgia,serif`;
+    setFace(ctx, headline, rows.size);
+    ctx.textAlign = align;
     rows.lines.forEach((line, i) =>
       ctx.fillText(
         line,
         middle,
-        y - (rows.lines.length - 1 - i) * rows.size * 1.14,
+        y - (rows.lines.length - 1 - i) * rows.size * headline.leading,
         room,
       ),
     );
@@ -909,10 +916,10 @@ function drawWords(canvas, plan, state) {
   }
 }
 /** Up to two lines, a little smaller when they would not fit. */
-function wrap(ctx, text, size, room) {
+function wrap(ctx, face, text, size, room) {
   let lines = [];
   for (const factor of [1, 0.88, 0.76]) {
-    ctx.font = `400 ${size * factor}px Georgia,serif`;
+    setFace(ctx, face, size * factor);
     lines = [];
     let line = "";
     for (const word of text.split(/\s+/)) {

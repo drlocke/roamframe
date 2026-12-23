@@ -504,6 +504,7 @@ export function planMedia(plan, entries, { prepare, titles, longest }) {
     blocks: blocks.map(({ start, end, titled, cues: row }) => ({
       start,
       end,
+      titled: !!titled,
       cues: row,
       // A title over the opening pictures is the only text there.
       words: titled ? [] : blockWords(row),
@@ -625,6 +626,26 @@ export const blockAt = (plan, time) =>
   plan.film?.blocks?.find(
     (block) => time >= block.start - 1e-9 && time < block.end - 1e-9,
   ) ?? null;
+
+/** How far photos and videos have taken the map's place at a film time, from 0
+ * to 1: what stands on the map leaves and returns with them. `titled` says that
+ * the opening title stands on these pictures. */
+export function mediaPresence(plan, time) {
+  const block = blockAt(plan, time);
+  if (!block) return null;
+  const first = block.cues[0],
+    last = block.cues.at(-1),
+    share = (from, to) =>
+      to > from ? clamp((time - from) / (to - from), 0, 1) : 1,
+    amount = Math.min(
+      share(first.start, first.shown),
+      1 - (time > last.leave ? share(last.leave, last.end) : 0),
+    );
+  return {
+    cover: amount * amount * (3 - 2 * amount),
+    titled: block.titled,
+  };
+}
 
 /** How far the camera has moved in on the place of a block, 0 to 1. It closes
  * in while the map comes to rest and widens again as the drive goes on. */

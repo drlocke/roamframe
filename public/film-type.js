@@ -108,6 +108,17 @@ export function filmColors(settings) {
       };
 }
 
+/** The film's text on a photo or video instead of the map. */
+export const PICTURE_COLORS = Object.freeze({
+  dark: true,
+  ink: "#fffdf5",
+  muted: "#e2e5dc",
+  soft: "#f8f9f2",
+  hairline: "rgba(255,253,245,.34)",
+  base: "10,14,14",
+  accent: "#fffdf5",
+});
+
 /** Where text may stand, in reference units. Instagram's interface covers the
  * top and the bottom of a Story; other shapes only need a margin. */
 export function textZone(width, height) {
