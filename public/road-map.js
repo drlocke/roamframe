@@ -47,6 +47,11 @@ import {
   snapshotTransform,
   snapshotZoom,
 } from "./map-snapshot.js";
+import {
+  drawFilmLayers,
+  layersCoverMap,
+  prepareFilmLayers,
+} from "./film-layers.js";
 
 setWorkerUrl(new URL("vendor/maplibre-gl-worker.mjs", import.meta.url).href);
 setWorkerCount(2);
@@ -874,15 +879,7 @@ class RoadMapView {
           this.map.areTilesLoaded() &&
           this.contextReady()
         )
-          composeRoadFrame(
-            c,
-            this.map.getCanvas(),
-            this.latest.plan,
-            this.latest.state,
-            null,
-            this.renderedPlaces(),
-            this.countryAssets,
-          );
+          this.compose();
         this.status(
           this.map.areTilesLoaded() && this.contextReady()
             ? "ready"
@@ -926,6 +923,42 @@ class RoadMapView {
       this.renderedKey = "";
     }
   }
+  /** Draws the latest frame: the map, its route and the film's layers. */
+  compose(source = this.map.getCanvas(), transform = null, places = null) {
+    const { plan, state } = this.latest;
+    composeRoadFrame(
+      this.canvas,
+      source,
+      plan,
+      state,
+      transform,
+      places ?? this.renderedPlaces(),
+      this.countryAssets,
+    );
+    drawFilmLayers(this.canvas, plan, state);
+  }
+  /** Loads the pictures of the latest preview frame, then draws it again. */
+  requestLayers() {
+    const latest = this.latest;
+    prepareFilmLayers(latest.plan, latest.state, {
+      width: this.canvas.width,
+      height: this.canvas.height,
+      exact: false,
+    })
+      .then((arrived) => {
+        if (
+          arrived &&
+          this.map &&
+          !this.waiting &&
+          !this.exportSnapshots &&
+          this.renderedKey === this.cameraKey &&
+          this.map.areTilesLoaded() &&
+          this.contextReady()
+        )
+          this.compose();
+      })
+      .catch(() => {});
+  }
   request(plan, seconds, stateOverride = null) {
     const state =
       stateOverride ||
@@ -962,15 +995,8 @@ class RoadMapView {
       this.map.areTilesLoaded() &&
       this.contextReady()
     )
-      composeRoadFrame(
-        this.canvas,
-        this.map.getCanvas(),
-        plan,
-        state,
-        null,
-        this.renderedPlaces(),
-        this.countryAssets,
-      );
+      this.compose();
+    if (!this.waiting && !this.exportSnapshots) this.requestLayers();
     return state;
   }
   async draw(
@@ -1033,16 +1059,15 @@ class RoadMapView {
         );
         check();
       });
-      if (!captureOnly)
-        composeRoadFrame(
-          this.canvas,
-          this.map.getCanvas(),
-          plan,
-          this.latest.state,
-          null,
-          this.renderedPlaces(),
-          this.countryAssets,
-        );
+      if (!captureOnly) {
+        await prepareFilmLayers(plan, this.latest.state, {
+          width: this.canvas.width,
+          height: this.canvas.height,
+          exact: true,
+          signal,
+        });
+        this.compose();
+      }
       this.status("ready", "");
       return this.latest.state;
     } finally {
@@ -1058,6 +1083,18 @@ class RoadMapView {
       state = frameState(plan, seconds, width, height),
       style = plan.project.settings.style,
       overview = state.phase === "outro" && plan.showStats;
+    await prepareFilmLayers(plan, state, {
+      width,
+      height,
+      exact: true,
+      signal,
+    });
+    // Behind a full-screen photo or video there is no map to render.
+    if (this.snapshot && layersCoverMap(plan, state)) {
+      drawFilmLayers(this.canvas, plan, state);
+      this.canvas.dataset.filmPhase = state.phase;
+      return state;
+    }
     if (
       !this.snapshot ||
       this.snapshot.style !== style ||
@@ -1103,14 +1140,11 @@ class RoadMapView {
         (Number(this.canvas.dataset.mapSnapshots) || 0) + 1,
       );
     }
-    composeRoadFrame(
-      this.canvas,
+    this.latest = { plan, state };
+    this.compose(
       this.snapshotCanvas,
-      plan,
-      state,
       snapshotTransform(this.snapshot, state, width, height),
       this.snapshot.nativePlaces,
-      this.countryAssets,
     );
     this.status("ready", "");
     return state;

@@ -1,14 +1,24 @@
 /* Cache only named public app assets. Journeys are never uploaded or cached.
  * Shared files use a temporary local queue, removed immediately on consumption. */
-const VERSION = "roamframe-shell-v17";
+const VERSION = "roamframe-shell-v18";
 const BASE = new URL("./", self.location).pathname;
 const PUBLIC = [
   "",
   "index.html",
   "app.css",
+  "media.css",
+  "transport.css",
+  "export.css",
   "fonts.css",
   "app.js",
   "model.js",
+  "transport.js",
+  "i18n.js",
+  "media-source.js",
+  "film-layers.js",
+  "media-panel.js",
+  "transport-panel.js",
+  "export-panel.js",
   "renderer.js",
   "road-map.js",
   "map-provider.js",

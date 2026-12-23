@@ -18,6 +18,11 @@ export function getFilmPlan(project) {
   }
   return plan;
 }
+/** How long the film really is: the chosen length, plus the time its photos
+ * and videos add to it. */
+export function filmSeconds(project) {
+  return getFilmPlan(project).duration;
+}
 export function dimensions(s = {}) {
   const short = s.resolution === 720 ? 720 : 1080;
   return s.aspect === "landscape"
@@ -55,9 +60,10 @@ export function supportedVideo() {
     ? { mimeType, extension: "webm", pipeline: "recorder" }
     : null;
 }
+/** Renders the film, or only its part between `from` and `to` seconds. */
 export async function exportVideo(
   project,
-  { onProgress = () => {}, signal } = {},
+  { onProgress = () => {}, signal, from = 0, to = Infinity } = {},
 ) {
   if (!filmDays(project).some((d) => d.trace.length))
     throw new Error("Include a day with recorded route points.");
@@ -68,7 +74,8 @@ export async function exportVideo(
   canvas.height = height;
   const view = roadMapView(canvas),
     plan = prepareFilm(project),
-    duration = project.settings.duration,
+    end = Math.min(plan.duration, to),
+    duration = end - from,
     // 60 fps spends half as many bits per frame at the same rate; give it
     // half again as much so fast pans stay sharp.
     bitrate =
@@ -77,7 +84,7 @@ export async function exportVideo(
   view.enableExportSnapshots();
   try {
     onProgress({ progress: 0, message: "Loading the map…" });
-    await view.draw(plan, 0, { signal });
+    await view.draw(plan, from, { signal });
     // Prefer deterministic silent H.264 MP4. Tile loading can take as long as needed
     // between encoded frames without introducing pauses into the finished film.
     if (typeof VideoEncoder !== "undefined") {
@@ -96,7 +103,7 @@ export async function exportVideo(
           duration,
           fps: project.settings.fps,
           drawFrame: async (seconds) => {
-            await view.draw(plan, seconds, { signal });
+            await view.draw(plan, from + seconds, { signal });
           },
           onProgress: (progress) =>
             onProgress({
@@ -114,6 +121,8 @@ export async function exportVideo(
     return await recordCompatibility(canvas, view, plan, project, {
       onProgress,
       signal,
+      from,
+      duration,
     });
   } finally {
     disposeRoadMap(canvas);
@@ -126,7 +135,7 @@ async function recordCompatibility(
   view,
   plan,
   project,
-  { onProgress, signal },
+  { onProgress, signal, from, duration },
 ) {
   const mime = [
     "video/webm;codecs=vp9",
@@ -141,7 +150,6 @@ async function recordCompatibility(
       "H.264 MP4 encoding is unavailable here. Use current Chrome, Edge, or Safari for the Instagram preset.",
     );
   const s = project.settings,
-    duration = s.duration,
     stream = canvas.captureStream(s.fps);
   // Legacy music/volume settings never add tracks: the captured canvas is silent.
   try {
@@ -211,7 +219,7 @@ async function recordCompatibility(
         if (signal?.aborted)
           throw new DOMException("Export cancelled", "AbortError");
         elapsed = Math.min(duration, (performance.now() - started) / 1000);
-        await view.draw(plan, elapsed, { signal });
+        await view.draw(plan, from + elapsed, { signal });
         if (failure) throw failure;
         onProgress({
           progress: elapsed / duration,

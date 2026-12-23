@@ -8,6 +8,7 @@ import {
   filmDays,
   withPreferences,
   JOURNEY_SETTINGS,
+  SETTING_RANGES,
 } from "./model.js";
 import {
   renderFrame,
@@ -17,6 +18,7 @@ import {
   dimensions,
   invalidateFilm,
   getFilmPlan,
+  filmSeconds,
   retryRoadMap,
 } from "./renderer.js";
 import { disposeRoadMap } from "./road-map.js";
@@ -37,6 +39,9 @@ import {
 } from "./place-names.js";
 import { dayCalendar, describeTotals, formatSpan } from "./day-calendar.js";
 import { drawVehicle, vehicleInfo } from "./vehicles.js";
+import { mediaPanel } from "./media-panel.js";
+import { transportPanel } from "./transport-panel.js";
+import { exportPanel } from "./export-panel.js";
 import {
   isSatelliteStyle,
   satelliteInfo,
@@ -197,7 +202,13 @@ function snapshot() {
     days: project.days.map((day) => ({
       ...day,
       stops: day.stops.map((stop) => ({ ...stop })),
+      ...(day.transport && {
+        transport: day.transport.map((section) => ({ ...section })),
+      }),
     })),
+    ...(project.media && {
+      media: project.media.map((item) => ({ ...item })),
+    }),
   });
   if (undo.length > 5) undo.shift();
   dirty = true;
@@ -211,7 +222,7 @@ function changed() {
   invalidateFilm(project);
   dirty = true;
   writePreferences(project.settings, JOURNEY_SETTINGS);
-  seconds = Math.min(seconds, project.settings.duration);
+  seconds = Math.min(seconds, filmSeconds(project));
   scheduleSessionSave();
   render();
 }
@@ -490,6 +501,56 @@ function drawWelcome() {
   drawVehicle(c, cx, cy, Math.atan2(ny - cy, nx - cx), "bmw", "#165c45", 0.62);
   c.restore();
 }
+/** `data-needs="outro"` or `data-needs="clips=parts|days"`, several separated by
+ * spaces: a control works only while the named settings have these values. */
+function needsMet(needs) {
+  return (needs ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((need) => {
+      const [key, values] = need.split("="),
+        value = project.settings[key];
+      return values ? values.split("|").includes(String(value)) : !!value;
+    });
+}
+/** What the editor's panels can use. `edit` runs one undoable change. */
+const editor = {
+  project: () => project,
+  day: selectedDay,
+  settings: () => project?.settings ?? defaults,
+  edit(change) {
+    if (!project) return;
+    snapshot();
+    change(project);
+    changed();
+  },
+  seek(value) {
+    if (!project) return;
+    playing = false;
+    seconds = Math.max(0, Math.min(filmSeconds(project), value));
+    paint();
+  },
+  pause() {
+    playing = false;
+    paint();
+  },
+  /** Draws the current frame again, after a photo or video became available. */
+  repaint: paint,
+  toast,
+  error,
+  confirm: confirmAction,
+  modal,
+  download,
+  slug,
+  esc,
+  icon,
+  dayFormat,
+};
+const panels = [
+  mediaPanel(editor),
+  transportPanel(editor),
+  exportPanel(editor),
+];
 function render() {
   const has = !!project;
   $("#emptyPreview").hidden = has;
@@ -531,7 +592,8 @@ function render() {
         project.settings.stopPause > 0) ||
       (input.dataset.setting === "opening" && !project.settings.intro) ||
       (input.dataset.setting === "mapNames" &&
-        project.settings.style !== "road-clean");
+        project.settings.style !== "road-clean") ||
+      !needsMet(input.dataset.needs);
     if (has) {
       const v = project.settings[input.dataset.setting];
       if (input.type === "checkbox") input.checked = v;
@@ -575,8 +637,9 @@ function render() {
       ? dayFormat(date, { day: "numeric", month: "short", year: "numeric" })
       : "–";
   }
-  $("#seek").max = project?.settings.duration || 8;
-  $("#totalTime").textContent = clock(project?.settings.duration || 8);
+  const length = has ? filmSeconds(project) : 8;
+  $("#seek").max = length;
+  $("#totalTime").textContent = clock(length);
   if (has) {
     const days = filmDays(project),
       stops = days.reduce(
@@ -633,6 +696,7 @@ function render() {
       `<div class="blank-state">${icon("route", "blank-icon")}<p>Good stories start somewhere.</p><small>Your days and stops will appear here after import.</small></div>`;
     $("#mapStatus").hidden = true;
   }
+  for (const panel of panels) panel.render();
   paint();
 }
 function renderDay() {
@@ -648,6 +712,7 @@ function renderDay() {
       .join(
         "",
       )}</ul>${!d.stops.length ? '<p class="hint">No visits detected for this day. Your recorded trace still appears in the film.</p>' : ""}<div class="button-row"><button id="addStop" class="soft">${icon("plus")}Add a stop</button><button id="resetSelections" class="quiet">Reset stop selection</button></div>`;
+  for (const panel of panels) panel.renderDay($("#dayEditor"), d);
   $("#includeDay").onchange = (e) => {
     snapshot();
     d.included = e.target.checked;
@@ -799,16 +864,6 @@ function creditWarning() {
     "This is a summary, not legal advice. You can turn credits back on at any time.",
   ].join("\n\n");
 }
-const NUMERIC_SETTINGS = {
-  minStopMinutes: null,
-  duration: null,
-  resolution: null,
-  fps: null,
-  volume: null,
-  stopPause: [0, 10],
-  stopSlowdown: [0, 90],
-  carHeading: [0, 100],
-};
 $$("[data-setting]").forEach((i) => {
   if (i.dataset.setting === "stopZoom") return;
   i.onchange = async () => {
@@ -825,15 +880,12 @@ $$("[data-setting]").forEach((i) => {
       }
     }
     snapshot();
-    if (Object.hasOwn(NUMERIC_SETTINGS, k)) {
-      const range = NUMERIC_SETTINGS[k],
+    if (typeof defaults[k] === "number") {
+      const [low, high] = SETTING_RANGES[k] ?? [-Infinity, Infinity],
         value = Number(i.value);
-      project.settings[k] = range
-        ? Number.isFinite(value)
-          ? Math.min(range[1], Math.max(range[0], value))
-          : project.settings[k]
-        : value;
-    } else if (k === "endingTitle")
+      if (i.value.trim() && Number.isFinite(value))
+        project.settings[k] = Math.min(high, Math.max(low, value));
+    } else if (JOURNEY_SETTINGS.includes(k))
       project.settings[k] = i.value.trim().slice(0, 80);
     else project.settings[k] = i.type === "checkbox" ? i.checked : i.value;
     changed();
@@ -1143,7 +1195,7 @@ $("#undoBtn").onclick = () => {
 };
 $("#playBtn").onclick = () => {
   if (!project) return;
-  if (seconds >= project.settings.duration) seconds = 0;
+  if (seconds >= filmSeconds(project)) seconds = 0;
   playing = !playing;
   last = performance.now();
   paint();
@@ -1154,8 +1206,9 @@ $("#seek").oninput = (e) => {
 };
 function tick(t) {
   if (playing && project) {
-    seconds = Math.min(project.settings.duration, seconds + (t - last) / 1000);
-    if (seconds >= project.settings.duration) playing = false;
+    const length = filmSeconds(project);
+    seconds = Math.min(length, seconds + (t - last) / 1000);
+    if (seconds >= length) playing = false;
     paint();
   }
   last = t;
@@ -1509,6 +1562,7 @@ $("#clearSessionBtn").onclick = async () => {
   $("#stopForm").reset();
   stopEditing = null;
   resetImport();
+  for (const panel of panels) panel.clear();
   project = null;
   undo = [];
   originalStops.clear();

@@ -19,6 +19,9 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="media.css" />
+    <link rel="stylesheet" href="transport.css" />
+    <link rel="stylesheet" href="export.css" />
     <script type="module" src="app.js"></script>
   </head>
   <body>
@@ -301,6 +304,14 @@
               data-tab="film"
             >
               Film</button
+            ><button
+              role="tab"
+              aria-selected="false"
+              id="tab-media"
+              aria-controls="panel-media"
+              data-tab="media"
+            >
+              Photos</button
             ><button
               role="tab"
               aria-selected="false"
@@ -656,6 +667,8 @@
                 maxlength="80"
                 placeholder="Automatic: departure → destination"
             /></label>
+            <section id="titleSettings"></section>
+            <section id="transitionSettings"></section>
             <h3>Credits &amp; defaults</h3>
             <label class="switch-line"
               ><input type="checkbox" data-setting="showCredits" checked />Map
@@ -676,6 +689,16 @@
               your next journey. They contain no places, dates, routes or
               titles.
             </p>
+          </div>
+          <div
+            id="panel-media"
+            role="tabpanel"
+            aria-labelledby="tab-media"
+            class="settings-content"
+            hidden
+          >
+            <h3>Photos &amp; videos</h3>
+            <div id="mediaPanel"></div>
           </div>
           <div
             id="panel-car"
@@ -744,6 +767,7 @@
                 data-setting="paint"
                 value="#165c45"
             /></label>
+            <section id="transportSettings"></section>
           </div>
           <div class="export-area">
             <button id="exportBtn" class="primary full" disabled>
