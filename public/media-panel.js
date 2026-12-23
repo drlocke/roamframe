@@ -2,7 +2,7 @@
  * can use. The panel adds files, shows them where they appear in the film, and
  * edits how; which one belongs where is decided in media-match.js. */
 import {
-  MAX_FILM_SECONDS,
+  longestFilm,
   SETTING_RANGES,
   filmDays,
   isStopIncluded,
@@ -644,14 +644,14 @@ export function mediaPanel(editor) {
       ];
     if (
       settings.mediaTime === "add" &&
-      settings.duration + need > MAX_FILM_SECONDS
+      settings.duration + need > longestFilm(settings)
     )
       return [
         t(
           "With all these pictures the film would take about {need}. A film can have up to {limit}: use fewer at each stop, or show them more briefly.",
           {
             need: seconds(Math.round(settings.duration + need)),
-            limit: seconds(MAX_FILM_SECONDS),
+            limit: seconds(longestFilm(settings)),
           },
         ),
         true,
