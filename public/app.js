@@ -39,7 +39,8 @@ import {
   PLACE_NAME_RADIUS_KM,
 } from "./place-names.js";
 import { dayCalendar, describeTotals, formatSpan } from "./day-calendar.js";
-import { drawVehicle, vehicleInfo } from "./vehicles.js";
+import { drawVehicle } from "./vehicles.js";
+import { garage } from "./garage.js";
 import { mediaPanel } from "./media-panel.js";
 import { transportPanel } from "./transport-panel.js";
 import { exportPanel } from "./export-panel.js";
@@ -310,20 +311,7 @@ function paint() {
     $("#formatDetails").textContent =
       `${d.width} × ${d.height} · ${project.settings.fps} fps · ${project.settings.aspect === "portrait" ? "9:16 vertical" : "custom frame"}`;
   }
-  const garage = $("#garagePreview"),
-    g = garage.getContext("2d");
-  g.clearRect(0, 0, garage.width, garage.height);
-  drawVehicle(
-    g,
-    garage.width / 2,
-    garage.height / 2,
-    0,
-    project?.settings.vehicle || "bmw",
-    project?.settings.paint || "#165c45",
-    1.45,
-  );
-  $("#vehicleDescription").textContent =
-    vehicleInfo[project?.settings.vehicle || "bmw"].description;
+  ownCar.paint(project?.settings ?? defaults);
   $("#currentTime").textContent = clock(seconds);
   $("#seek").value = seconds;
   $("#playBtn").innerHTML = icon(playing ? "pause" : "play");
@@ -547,6 +535,7 @@ const editor = {
   icon,
   dayFormat,
 };
+const ownCar = garage();
 const panels = [
   mediaPanel(editor),
   transportPanel(editor),

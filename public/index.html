@@ -718,16 +718,37 @@
             </div>
             <label
               >Vehicle<select data-setting="vehicle">
-                <option value="bmw">BMW M3 Touring</option>
-                <option value="porsche">Porsche 911</option>
-                <option value="defender">Land Rover Defender</option>
+                <optgroup label="Everyday">
+                  <option value="bmw">BMW M3 Touring</option>
+                  <option value="hatchback">Small hatchback</option>
+                  <option value="sedan">Saloon car</option>
+                  <option value="suv">Family SUV</option>
+                  <option value="electric">Electric crossover</option>
+                </optgroup>
+                <optgroup label="Sporty &amp; classic">
+                  <option value="porsche">Porsche 911</option>
+                  <option value="convertible">Convertible</option>
+                  <option value="classic">Classic car</option>
+                </optgroup>
+                <optgroup label="Adventure">
+                  <option value="defender">Land Rover Defender</option>
+                  <option value="pickup">Pick-up</option>
+                  <option value="van">Camper van</option>
+                  <option value="motorhome">Motorhome</option>
+                </optgroup>
               </select></label
             >
+            <div
+              id="garagePicker"
+              class="garage-picker"
+              role="radiogroup"
+              aria-label="Vehicle pictures"
+            ></div>
+            <p id="vehicleDescription" class="hint"></p>
             <p class="hint">
               Original detailed vehicle illustrations. No affiliation with
               vehicle manufacturers.
             </p>
-            <p id="vehicleDescription" class="hint"></p>
             <div class="zoom-control">
               <label for="carHeading" class="zoom-label">
                 <span>Steering</span>

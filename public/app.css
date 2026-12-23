@@ -1123,8 +1123,53 @@ dialog hr {
 .garage-art > canvas {
   width: 100%;
   height: auto;
-  max-height: 160px;
-  object-fit: contain;
+  aspect-ratio: 15 / 8;
+  display: block;
+}
+.garage-picker {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.garage-choice {
+  position: relative;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  cursor: pointer;
+}
+.garage-choice canvas {
+  display: block;
+  width: 100%;
+  height: 44px;
+}
+/* The real radio button covers its picture, invisible but fully usable. */
+.garage-choice input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.garage-choice:hover {
+  border-color: var(--line-strong);
+}
+.garage-choice:has(:checked) {
+  border-color: var(--green);
+  background: var(--sage);
+  box-shadow: inset 0 0 0 1px var(--green);
+}
+.garage-choice:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.garage-choice:has(:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .small-card {
   background: var(--paper);

@@ -48,6 +48,7 @@ const PUBLIC = [
   "vehicle-originals.js",
   "vehicle-cars.js",
   "vehicle-travel.js",
+  "garage.js",
   "mp4-export.js",
   "vendor/maplibre-gl.mjs",
   "vendor/maplibre-gl-worker.mjs",
