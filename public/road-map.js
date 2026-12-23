@@ -4,7 +4,8 @@ import {
   setWorkerCount,
   setMaxParallelImageRequests,
 } from "./vendor/maplibre-gl.mjs";
-import { frameState, mercatorProject, ROUTE_STYLE } from "./film-plan.js";
+import { mercatorProject, ROUTE_STYLE } from "./film-plan.js";
+import { filmState } from "./film-story.js";
 import { drawVehicle, drawTravelIcon, vehicleArtwork } from "./vehicles.js";
 import { vehicleLength, storyInsets } from "./film-style.js";
 import {
@@ -962,7 +963,7 @@ class RoadMapView {
   request(plan, seconds, stateOverride = null) {
     const state =
       stateOverride ||
-      frameState(plan, seconds, this.canvas.width, this.canvas.height);
+      filmState(plan, seconds, this.canvas.width, this.canvas.height);
     this.latest = { plan, state };
     if (
       this.contextNeeded(plan) &&
@@ -1080,7 +1081,7 @@ class RoadMapView {
     if (this.error) throw this.error;
     const width = this.canvas.width,
       height = this.canvas.height,
-      state = frameState(plan, seconds, width, height),
+      state = filmState(plan, seconds, width, height),
       style = plan.project.settings.style,
       overview = state.phase === "outro" && plan.showStats;
     await prepareFilmLayers(plan, state, {

@@ -16,6 +16,8 @@ const PUBLIC = [
   "i18n.js",
   "media-source.js",
   "film-layers.js",
+  "film-time.js",
+  "film-story.js",
   "media-panel.js",
   "transport-panel.js",
   "export-panel.js",

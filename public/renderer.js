@@ -1,5 +1,6 @@
 import { filmDays } from "./model.js";
-import { prepareFilm, chapterStart as planChapterStart } from "./film-plan.js";
+import { chapterStart as planChapterStart } from "./film-plan.js";
+import { prepareStory, storyTime } from "./film-story.js";
 import {
   roadMapView,
   requestRoadFrame,
@@ -13,7 +14,7 @@ export function invalidateFilm(project) {
 export function getFilmPlan(project) {
   let plan = plans.get(project);
   if (!plan) {
-    plan = prepareFilm(project);
+    plan = prepareStory(project);
     plans.set(project, plan);
   }
   return plan;
@@ -21,7 +22,7 @@ export function getFilmPlan(project) {
 /** How long the film really is: the chosen length, plus the time its photos
  * and videos add to it. */
 export function filmSeconds(project) {
-  return getFilmPlan(project).duration;
+  return getFilmPlan(project).film.duration;
 }
 export function dimensions(s = {}) {
   const short = s.resolution === 720 ? 720 : 1080;
@@ -32,7 +33,8 @@ export function dimensions(s = {}) {
       : { width: short, height: Math.round((short * 16) / 9) };
 }
 export function chapterStart(project, date) {
-  return planChapterStart(getFilmPlan(project), date);
+  const plan = getFilmPlan(project);
+  return storyTime(plan, planChapterStart(plan, date));
 }
 export function renderFrame(canvas, project, seconds = 0) {
   return requestRoadFrame(canvas, getFilmPlan(project), seconds);
@@ -73,8 +75,8 @@ export async function exportVideo(
   canvas.width = width;
   canvas.height = height;
   const view = roadMapView(canvas),
-    plan = prepareFilm(project),
-    end = Math.min(plan.duration, to),
+    plan = prepareStory(project),
+    end = Math.min(plan.film.duration, to),
     duration = end - from,
     // 60 fps spends half as many bits per frame at the same rate; give it
     // half again as much so fast pans stay sharp.

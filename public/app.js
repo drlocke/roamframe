@@ -22,6 +22,7 @@ import {
   retryRoadMap,
 } from "./renderer.js";
 import { disposeRoadMap } from "./road-map.js";
+import { storyTime } from "./film-story.js";
 import {
   DEFAULT_ROUTER,
   fillableGaps,
@@ -951,13 +952,16 @@ function previewCloseUp() {
     if (!plan.days.some((d) => d.coordinates.length) || !plan.intro)
       return false;
     dayIndex = project.days.findIndex((d) => d.date === plan.days[0].date);
-    seconds = plan.intro;
+    seconds = storyTime(plan, plan.intro);
     render();
     return true;
   }
   const segment = day.segments.filter((part) => part.type === "stop").at(-1);
   dayIndex = project.days.findIndex((d) => d.date === day.date);
-  seconds = plan.intro + day.start + segment.start + segment.duration / 2;
+  seconds = storyTime(
+    plan,
+    plan.intro + day.start + segment.start + segment.duration / 2,
+  );
   render();
   return true;
 }
