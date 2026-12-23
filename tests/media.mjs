@@ -589,6 +589,13 @@ async function tabs() {
   assert.equal(await elsewhere.locator(".media-tile").count(), 7);
   assert.equal(await elsewhere.locator(".media-tile.no-file").count(), 5);
   const item = await named(elsewhere, "Square.jpg");
+  // The next picture of a burst has the same time, but is another picture.
+  const burst = await photo(elsewhere, "IMG_0009.jpg", taken(12, "11:30:00"), {
+    seed: 9,
+  });
+  assert.match(await add(elsewhere, burst), /1 photo added/);
+  assert.equal(await elsewhere.locator(".media-tile").count(), 8);
+  assert.equal(await elsewhere.locator(".media-tile.no-file").count(), 5);
   assert.equal(item.id, project.media.find((m) => m.name === village.name).id);
   assert.deepEqual([item.width, item.height], [800, 600]);
   await elsewhere.context().close();

@@ -19,6 +19,16 @@ export const OWNER_KEY = "roamframe-media-owner";
 export const MEDIA_TTL = 24 * 60 * 60 * 1000;
 export const MAX_PHOTO_BYTES = 60 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
+/** Whether an item is this very file. */
+const isFile = (item, file) =>
+  item.name === file.name.slice(0, 200) && item.bytes === file.size;
+/** Whether two names follow one scheme but count on, as those of a burst do:
+ * then the same capture time does not make them the same picture. */
+export function nextShot(a, b) {
+  const stem = (name) => name.replace(/\.[^.]*$/, "").toLowerCase(),
+    scheme = (name) => stem(name).replace(/\d+/g, "#");
+  return stem(a) !== stem(b) && scheme(a) === scheme(b);
+}
 const HEARTBEAT = 5 * 60 * 1000;
 const THUMB_SIDE = 480;
 /** Phones refuse larger canvases. */
@@ -761,7 +771,7 @@ export function mediaLibrary({
   /** Reads one file into the journey. Returns `{ item }` for a new one,
    * `{ reconnected }` with the changes to an item whose file was missing, or
    * `{ duplicate: true }`; throws with a sentence for the user otherwise. */
-  async function read(file, media, days) {
+  async function read(file, media, days, claimed) {
     const kind = mediaKind(file);
     if (!kind) throw new Error(t("Not a photo or a video."));
     const limit = kind === "photo" ? MAX_PHOTO_BYTES : MAX_VIDEO_BYTES;
@@ -772,11 +782,12 @@ export function mediaLibrary({
           : t("Videos can have up to {size}.", { size: megabytes(limit) }),
       );
     const name = file.name.slice(0, 200),
-      same = media.find((m) => m.name === name && m.bytes === file.size);
+      same = media.find((m) => isFile(m, file));
     if (same && entries.has(same.id)) return { duplicate: true };
     const meta = await readMediaMeta(file),
       taken = takenAt(meta, days),
-      // Exported again, a file has another size but the same capture time.
+      // Exported again, a file has another size and perhaps another name, but
+      // the same capture time.
       known =
         same ??
         (taken && !meta.uncertain
@@ -784,10 +795,13 @@ export function mediaLibrary({
               (m) =>
                 m.kind === kind &&
                 !entries.has(m.id) &&
+                !claimed.has(m.id) &&
+                !nextShot(m.name, name) &&
                 m.takenAt &&
                 Math.abs(Date.parse(m.takenAt) - Date.parse(taken)) < 1000,
             )
           : undefined);
+    if (known) claimed.add(known.id);
     let shot;
     try {
       shot = await inspect(file, kind);
@@ -893,7 +907,11 @@ export function mediaLibrary({
           failed: [],
           temporary: 0,
         },
-        slots = new Array(files.length);
+        slots = new Array(files.length),
+        // Items whose own file is among these: no other file takes its place.
+        claimed = new Set(
+          media.filter((m) => files.some((f) => isFile(m, f))).map((m) => m.id),
+        );
       let next = 0,
         finished = 0,
         accepted = media.length;
@@ -909,10 +927,7 @@ export function mediaLibrary({
             ];
             // Counted before reading, so files read side by side cannot pass
             // the limit together.
-            const isNew = !media.some(
-              (m) =>
-                m.name === file.name.slice(0, 200) && m.bytes === file.size,
-            );
+            const isNew = !media.some((m) => isFile(m, file));
             if (isNew && accepted >= limits.media)
               throw new Error(
                 t("A journey can have up to {n} photos and videos.", {
@@ -921,7 +936,7 @@ export function mediaLibrary({
               );
             if (isNew) accepted++;
             try {
-              slots[index] = await read(file, known, days);
+              slots[index] = await read(file, known, days, claimed);
             } finally {
               if (isNew && !slots[index]?.item) accepted--;
             }
