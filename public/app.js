@@ -221,18 +221,26 @@ function snapshot() {
   dirty = true;
   $("#undoBtn").disabled = !undo.length;
 }
-/** A new journey starts from the film settings used last in this browser, and
- * names countries in the language of the interface until one was chosen. */
+/** A new journey starts from the film settings used last in this browser. */
 function preferred(p) {
   return withPreferences(p, {
     countryLanguage: language(),
     ...readPreferences(),
   });
 }
+/** The film speaks the language of the interface until another one is chosen:
+ * only then is it kept for the next journey. */
+function rememberSettings() {
+  const { settings } = project;
+  writePreferences(settings, [
+    ...JOURNEY_SETTINGS,
+    ...(settings.countryLanguage === language() ? ["countryLanguage"] : []),
+  ]);
+}
 function changed() {
   invalidateFilm(project);
   dirty = true;
-  writePreferences(project.settings, JOURNEY_SETTINGS);
+  rememberSettings();
   seconds = Math.min(seconds, filmSeconds(project));
   scheduleSessionSave();
   render();
@@ -952,7 +960,7 @@ $("#resetPreferences").onclick = async () => {
   const kept = Object.fromEntries(
     JOURNEY_SETTINGS.map((key) => [key, project.settings[key]]),
   );
-  project.settings = { ...defaults, ...kept };
+  project.settings = { ...defaults, countryLanguage: language(), ...kept };
   changed();
 };
 function zoomDescription(value) {
@@ -1827,7 +1835,8 @@ $("#loadExampleDemo").onclick = async () => {
       throw new Error("The example backup has an unsupported format.");
     const example = validateProject(backup.project);
     tellStory(example.days);
-    example.settings.countryLanguage = language();
+    example.settings.countryLanguage =
+      preferred(example).settings.countryLanguage;
     setProject(example, true);
     $("#exampleDialog").close();
     toast(
