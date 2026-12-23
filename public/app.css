@@ -1603,9 +1603,6 @@ dialog p {
   flex: 1;
   font-weight: 600;
 }
-.calendar-bar .flip {
-  transform: scaleX(-1);
-}
 .calendar-week,
 .calendar-days {
   display: grid;
