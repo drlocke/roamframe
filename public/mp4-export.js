@@ -1,71 +1,25 @@
 import {
-  BufferTarget,
-  CanvasSource,
   Mp4OutputFormat,
   Output,
   Quality,
+  StreamTarget,
+  VideoSample,
+  VideoSampleSource,
 } from "./vendor/media-codecs.mjs";
+import { t } from "./i18n.js";
+import { frameConverter } from "./video-frames.js";
+import {
+  MAX_FILE_BYTES,
+  canEncodeMp4,
+  videoBitrate,
+  videoConfiguration,
+} from "./video-format.js";
 
-const BYTE_LIMIT = 160 * 1024 * 1024;
-const configurations = new Map();
+export { canEncodeMp4 };
+
+const PIECE_BYTES = 4 * 1024 * 1024;
+const PICTURES_AHEAD = 2;
 const abortError = () => new DOMException("Export cancelled", "AbortError");
-
-async function videoConfiguration({
-  width,
-  height,
-  fps = 30,
-  bitrate = 16000000,
-}) {
-  if (
-    typeof VideoEncoder === "undefined" ||
-    !Number.isInteger(width) ||
-    !Number.isInteger(height) ||
-    width < 2 ||
-    height < 2 ||
-    width % 2 ||
-    height % 2 ||
-    ![24, 30, 60].includes(fps)
-  )
-    return null;
-  const key = `${width}:${height}:${fps}:${bitrate}`;
-  if (!configurations.has(key))
-    configurations.set(
-      key,
-      (async () => {
-        // Level 4.0 supports the 1080x1920 / 30 fps Reel preset and level 4.2
-        // its 60 fps variant. Prefer High profile for detailed road labels,
-        // with Main and Baseline as compatibility fall-backs.
-        const level = fps > 30 ? "2a" : "28";
-        for (const codec of [
-          `avc1.6400${level}`,
-          `avc1.4d00${level}`,
-          `avc1.4200${level}`,
-        ]) {
-          try {
-            const config = {
-              codec,
-              width,
-              height,
-              framerate: fps,
-              bitrate,
-              avc: { format: "avc" },
-              latencyMode: "quality",
-            };
-            if ((await VideoEncoder.isConfigSupported(config)).supported)
-              return config;
-          } catch {
-            /* Try the next actual browser encoder configuration. */
-          }
-        }
-        return null;
-      })(),
-    );
-  return configurations.get(key);
-}
-
-export async function canEncodeMp4(options) {
-  return !!(await videoConfiguration(options));
-}
 
 function withAbort(promise, signal) {
   if (!signal) return promise;
@@ -79,9 +33,53 @@ function withAbort(promise, signal) {
   });
 }
 
-/** Deterministic, frame-timed H.264 MP4. Map loading/painting may take any
- * amount of wall time: encoded frame timestamps still remain exactly n/fps.
- * The Story renderer is intentionally video-only; no audio track is created.
+/** The file while it is written. Finished pieces become Blobs, which a browser
+ * can move out of memory, so a long film never needs one block of its size.
+ * Only the first piece stays writable: the index of the film goes there last. */
+function filePieces() {
+  let head = null;
+  const pieces = [];
+  let end = 0;
+  return {
+    stream: new WritableStream({
+      write({ data, position }) {
+        if (position === end) {
+          if (head) pieces.push(new Blob([data]));
+          else head = data.slice();
+          end += data.byteLength;
+        } else if (position + data.byteLength <= head.byteLength)
+          head.set(data, position);
+        else throw new Error("The film's index does not fit its file.");
+      },
+    }),
+    blob: (type) => new Blob(head ? [head, ...pieces] : [], { type }),
+  };
+}
+
+/** Lets the page react to a cancel button between two frames. Unlike a timer,
+ * a message is not slowed down while the tab is in the background. */
+function breather() {
+  const { port1, port2 } = new MessageChannel();
+  let last = performance.now();
+  return {
+    async pause() {
+      if (performance.now() - last < 40) return;
+      await new Promise((resolve) => {
+        port1.onmessage = resolve;
+        port2.postMessage(null);
+      });
+      last = performance.now();
+    },
+    close: () => port1.close(),
+  };
+}
+
+/** Deterministic, frame-timed H.264 MP4 as Instagram takes it: High profile,
+ * limited-range BT.709 in 4:2:0, closed groups of two seconds, square pixels,
+ * the index at the front of the file and no edit list. Map loading/painting may
+ * take any amount of wall time: encoded frame timestamps still remain exactly
+ * n/fps. The Story renderer is intentionally video-only; no audio track is
+ * created.
  */
 export async function exportMp4({
   canvas,
@@ -91,7 +89,8 @@ export async function exportMp4({
   audioBuffer = null,
   onProgress = () => {},
   signal,
-  bitrate = 16000000,
+  bitrate = videoBitrate({ width: canvas?.width, height: canvas?.height, fps }),
+  maxBytes = MAX_FILE_BYTES,
 }) {
   if (
     !canvas ||
@@ -100,7 +99,7 @@ export async function exportMp4({
     duration <= 0 ||
     duration > 90
   )
-    throw Error("Choose a film duration of up to 90 seconds.");
+    throw Error(t("Choose a film duration of up to 90 seconds."));
   if (signal?.aborted) throw abortError();
   if (audioBuffer !== null && audioBuffer !== undefined)
     throw Error("Audio export is unavailable: Roamframe films are silent.");
@@ -112,13 +111,18 @@ export async function exportMp4({
   });
   if (!config)
     throw Error(
-      "This browser cannot encode H.264 MP4 at the selected size. Try current Chrome, Edge, or Safari, or use the WebM fallback.",
+      t(
+        "This browser cannot encode H.264 MP4 at the selected size. Try current Chrome, Edge, or Safari, or use the WebM fallback.",
+      ),
     );
-  const frameCount = Math.round(duration * fps),
-    target = new BufferTarget();
+  const frameCount = Math.max(1, Math.round(duration * fps)),
+    file = filePieces();
   const output = new Output({
     format: new Mp4OutputFormat({ fastStart: "reserve" }),
-    target,
+    target: new StreamTarget(file.stream, {
+      chunked: true,
+      chunkSize: PIECE_BYTES,
+    }),
   });
   let encodedBytes = 0,
     encodedFrames = 0,
@@ -126,18 +130,21 @@ export async function exportMp4({
     videoCodec = config.codec;
   const countPacket = (packet) => {
     encodedBytes += packet.byteLength;
-    if (encodedBytes > BYTE_LIMIT)
-      fatal = Error(
-        "Video exceeded the 160 MiB memory limit. Choose 720p or a shorter film.",
+    if (encodedBytes > maxBytes)
+      fatal ??= Error(
+        t(
+          "The film grew beyond {size} MiB, more than a browser can reliably keep. Choose standard quality, 30 fps, 720p or a shorter film.",
+          { size: Math.round(maxBytes / 1024 / 1024) },
+        ),
       );
     if (fatal) void output.cancel().catch(() => {});
     encodedFrames++;
-    onProgress(Math.min(0.98, encodedFrames / frameCount));
+    onProgress(Math.min(0.99, encodedFrames / frameCount));
   };
-  const videoSource = new CanvasSource(canvas, {
+  const videoSource = new VideoSampleSource({
     codec: "avc",
     fullCodecString: config.codec,
-    quality: new Quality({ bitrate }),
+    quality: new Quality({ bitrate, bitrateMode: "variable" }),
     latencyMode: "quality",
     keyFrameInterval: 2,
     onEncoderConfig: (c) => (videoCodec = c.codec),
@@ -155,32 +162,56 @@ export async function exportMp4({
     void output.cancel().catch(() => {});
   };
   signal?.addEventListener("abort", onAbort, { once: true });
+  const converter = frameConverter(canvas),
+    rest = breather();
   try {
     onProgress(0);
     await withAbort(output.start(), signal);
-    for (let frame = 0; frame < frameCount; frame++) {
+    // The next picture is drawn while the last ones are still being converted
+    // and encoded; `encode` waits while the encoder has four frames to do.
+    const captured = [];
+    let next = 0;
+    const encode = async () => {
+      const { frame, picture } = captured.shift(),
+        timing = { timestamp: frame / fps, duration: 1 / fps },
+        converted = await withAbort(
+          converter.frame(picture, timing.timestamp, timing.duration),
+          signal,
+        );
+      if (!converted) {
+        captured.length = 0;
+        next = frame;
+        return;
+      }
+      const sample = new VideoSample(converted, timing);
+      try {
+        await withAbort(
+          videoSource.add(sample, { keyFrame: frame % (fps * 2) === 0 }),
+          signal,
+        );
+      } finally {
+        sample.close();
+      }
+    };
+    while (next < frameCount || captured.length) {
       check();
-      await withAbort(drawFrame(frame / fps), signal);
-      check();
-      await withAbort(
-        videoSource.add(frame / fps, 1 / fps, {
-          keyFrame: frame % (fps * 2) === 0,
-        }),
-        signal,
-      );
-      // Leave room for cancellation and browser UI between expensive map frames.
-      if (frame % 6 === 0) await new Promise((r) => setTimeout(r, 0));
+      if (next < frameCount) {
+        await withAbort(drawFrame(next / fps), signal);
+        check();
+        captured.push({ frame: next++, picture: converter.capture() });
+      }
+      if (captured.length > PICTURES_AHEAD || next >= frameCount)
+        await encode();
+      await rest.pause();
     }
     videoSource.close();
     check();
     await withAbort(output.finalize(), signal);
     check();
-    if (!target.buffer?.byteLength || target.buffer.byteLength > BYTE_LIMIT)
-      throw Error(
-        "The MP4 was empty or exceeded the memory limit. Try a shorter film.",
-      );
-    const mimeType = await output.getMimeType();
-    const blob = new Blob([target.buffer], { type: mimeType });
+    const mimeType = await output.getMimeType(),
+      blob = file.blob(mimeType);
+    if (!encodedFrames || !blob.size)
+      throw Error(t("The browser’s encoder returned an empty film. Try 720p."));
     onProgress(1);
     return {
       blob,
@@ -202,5 +233,7 @@ export async function exportMp4({
     throw e;
   } finally {
     signal?.removeEventListener("abort", onAbort);
+    converter.close();
+    rest.close();
   }
 }

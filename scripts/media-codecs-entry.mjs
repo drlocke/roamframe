@@ -5,6 +5,9 @@ export {
   Mp4OutputFormat,
   Output,
   Quality,
+  StreamTarget,
+  VideoSample,
+  VideoSampleSource,
 } from "mediabunny";
 // Readers for the videos people add to their film; see public/media-library.js.
 export {
