@@ -84,6 +84,15 @@ const LONG_EDGE_KM = 60;
 /** Below this average pause per story stop the whole film drives through its
  * stops without halting; shorter pauses only read as a stutter. */
 const MIN_DWELL = 0.06;
+/** A film pauses only when it has this many seconds for each place it halts at.
+ * With less, the camera would do nothing but close in and widen again. */
+const MIN_LEG_SECONDS = 1.2;
+/** Halts closer together than this, such as an evening and the next morning,
+ * are one place for the camera. */
+const SAME_PLACE_KM = 2;
+/** A drive this short between two pauses keeps their close-up: a few hundred
+ * metres to the first stop of the day are no reason to widen the view. */
+const BRIEF_SECONDS = 0.3;
 /** Share of film movement split evenly between days; the rest follows
  * distance. A film that pauses at its stops tells the trip day by day, one
  * equal chapter each. A continuous drive (many days or stops for its length)
@@ -836,6 +845,18 @@ function closeUps(segment, dayIndex, closeOpening, intro) {
   ];
 }
 
+/** Mark the drives too short to widen the view between two pauses. */
+function briefSegments(days) {
+  const segments = days.flatMap((day) => day.segments);
+  segments.forEach((segment, i) => {
+    segment.brief =
+      segment.type === "travel" &&
+      segment.duration < BRIEF_SECONDS &&
+      segments[i - 1]?.type === "stop" &&
+      segments[i + 1]?.type === "stop";
+  });
+}
+
 /** Prepare the travel segments that contain a flight, once their times are set.
  * Between two close-ups the view opens to the whole flight and closes in again.
  * The aircraft moves in step with that zoom: slowly while the map is large,
@@ -1125,15 +1146,19 @@ function stopTimings(project, days, sources, movement) {
 }
 
 function storyPauses(project, sources, movement) {
-  const count = sources.reduce(
-    (sum, day) =>
-      sum +
+  const stops = sources.flatMap((day) =>
       day.stops.filter((stop, i) =>
         isStopIncluded(stop, i, day.stops, project.settings),
-      ).length,
-    0,
+      ),
+    ),
+    places = stops.filter(
+      (stop, i) => !i || haversine(stops[i - 1], stop) > SAME_PLACE_KM,
+    ).length;
+  return (
+    !stops.length ||
+    ((movement * 0.16) / stops.length >= MIN_DWELL &&
+      movement / Math.max(1, places - 1) >= MIN_LEG_SECONDS)
   );
-  return !count || (movement * 0.16) / count >= MIN_DWELL;
 }
 
 export function prepareFilm(project) {
@@ -1308,6 +1333,7 @@ export function prepareFilm(project) {
     });
   }
   const reference = referenceSize({ project });
+  briefSegments(days);
   if (built.flights.length) flightSegments(project, days, intro, reference);
   const plan = {
     project,
@@ -1874,6 +1900,7 @@ function cameraTables(plan, count, step) {
     travel = new Float64Array(count + 1),
     closeness = new Float64Array(count + 1),
     closeUp = new Float64Array(count + 1),
+    departing = new Array(count + 1).fill(false),
     start = plan.intro,
     end = plan.duration - plan.outro,
     // A continuous film smooths right up to its intro and ending, which take
@@ -1886,7 +1913,13 @@ function cameraTables(plan, count, step) {
     carX = new Float64Array(count + 1),
     carY = new Float64Array(count + 1);
   for (let i = 0; i <= count; i++) {
-    const state = frameState(plan, i * step, width, height),
+    // The first sample of the drive must not miss it by a rounding error.
+    const state = frameState(
+        plan,
+        inDrive(i) ? Math.max(start, i * step) : i * step,
+        width,
+        height,
+      ),
       car = mercatorProject(state.position || state.center);
     // Unwrap across the antimeridian so averages stay on the route.
     carX[i] = i ? car.x + 512 * Math.round((carX[i - 1] - car.x) / 512) : car.x;
@@ -1896,6 +1929,7 @@ function cameraTables(plan, count, step) {
         ? NaN
         : state.zoom;
     if (state.phase === "stop") pauseDistance[i] = 0;
+    departing[i] = state.departing;
     if (flights) {
       if (state.phase === "travel") flights[i] = state.flight;
       travel[i] = state.travelZoom;
@@ -1910,6 +1944,10 @@ function cameraTables(plan, count, step) {
     for (let i = 0; i <= count; i++)
       if (inDrive(i) && !Number.isNaN(raw[i]) && pauseDistance[i] > 0)
         raw[i] = mix(framing.zooms[i], closeUp[i], closeness[i]);
+  // A direct opening waits at the departure in the framing it drives off with,
+  // which a flight ahead may have widened.
+  for (let i = count - 1; i >= 0; i--)
+    if (departing[i] && inDrive(i) && inDrive(i + 1)) raw[i] = raw[i + 1];
   // A day without movement holds the zoom of the drive around it.
   for (let i = 0; i <= count; i++) {
     if (!Number.isNaN(raw[i])) continue;
@@ -2392,6 +2430,7 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
     travelZoom = stopZoom,
     closeUpZoom = stopZoom,
     closeness = 0,
+    departing = false,
     statsOpacity = 0,
     endingProgress = 0;
   if (segment) {
@@ -2407,7 +2446,10 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
       // A direct opening pauses at the departure in the drive's framing.
       if (!closeOpening && dayIndex === 0 && segment.from === 0) {
         const next = day.segments.find((item) => item.type === "travel");
-        if (next) zoom = travelZoomAt(day, next, 0, size);
+        if (next) {
+          zoom = travelZoomAt(day, next, 0, size);
+          departing = true;
+        }
       }
       const entries = segment.entries || [];
       activeStop =
@@ -2435,7 +2477,7 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
         share = segment.flightZoom ? FLIGHT_CLOSE_UP_SHARE : 0.3,
         departure = hasDepartureFocus ? 1 - smooth(u / share) : 0;
       const arrival = hasArrivalFocus ? smooth((u - 1 + share) / share) : 0;
-      closeness = Math.max(departure, arrival);
+      closeness = segment.brief ? 1 : Math.max(departure, arrival);
       const deep =
         departure > arrival ? segment.closeUpFrom : segment.closeUpTo;
       if (deep) closeUpZoom = deep + zoomOffset;
@@ -2464,7 +2506,7 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
         : null;
   if (
     tableMatches &&
-    phase === "travel" &&
+    (phase === "travel" || departing) &&
     !inIntro &&
     (!inOutro || plan.clock)
   )
@@ -2551,10 +2593,10 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
     // The departure is already in the middle of the very first wide frame.
     // Zooming never drags the map sideways to find it.
     center = sampleRoute(plan.days[0], 0).position || center;
-    // A direct opening zooms straight to the framing the drive starts with.
-    const target = closeOpening
-      ? (launchZoom ?? stopZoom)
-      : frameState(plan, plan.intro, width, height).zoom;
+    // The opening zooms straight to the framing the drive starts with, or to
+    // the close-up of the departure.
+    const target =
+      launchZoom ?? frameState(plan, plan.intro, width, height).zoom;
     // Only ever zoom in: a drive framed wider than the whole journey
     // starts at that framing.
     zoom = mix(Math.min(overviewZoom, target), target, amount);
@@ -2620,6 +2662,7 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
     day,
     dayProgress,
     dayLocal,
+    departing: departing && phase === "stop",
     travelZoom,
     closeness,
     closeUpZoom,

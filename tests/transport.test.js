@@ -537,6 +537,99 @@ test("The camera shows a whole flight and moves calmly", () => {
     }
 });
 
+test("The zoom never jumps between two frames, wherever a film pauses", () => {
+  const near = [37.97, 23.88],
+    evening = [57.33, 14.55],
+    // A ride to the airport first, and a first stop of the next day only a few
+    // hundred metres from where it begins.
+    days = [
+      day(
+        [
+          way(near, ATHENS, "06:20", "06:50", 12),
+          way(ATHENS, COPENHAGEN, "08:00", "11:20", 1),
+          way(COPENHAGEN, evening, "12:30", "16:00", 40),
+        ],
+        {
+          stops: [
+            stop("Hotel", near, "05:00", 80),
+            stop("Copenhagen", COPENHAGEN, "11:20", 70),
+            stop("Småland", evening, "16:00", 300),
+          ],
+          activities: [label("08:00", "11:20", "flight")],
+        },
+      ),
+      day(
+        [
+          way(evening, [57.3305, 14.5508], "08:00", "08:05", 2, "2026-07-03"),
+          way(
+            [57.3305, 14.5508],
+            [59.27, 15.2],
+            "09:00",
+            "13:00",
+            40,
+            "2026-07-03",
+          ),
+        ],
+        {
+          date: "2026-07-03",
+          stops: [
+            stop("Bakery", [57.3305, 14.5508], "08:05", 55, "2026-07-03"),
+            stop("Örebro", [59.27, 15.2], "13:00", 300, "2026-07-03"),
+          ],
+        },
+      ),
+    ];
+  for (const opening of ["direct", "closeup"])
+    for (const duration of [6, 8, 10, 15, 30]) {
+      const zooms = frames(
+        prepareFilm(journey(days, { opening, duration })),
+        120,
+      ).map(({ zoom }) => zoom);
+      for (let i = 1; i < zooms.length - 1; i++) {
+        const jolt = Math.abs(zooms[i + 1] - 2 * zooms[i] + zooms[i - 1]);
+        assert.ok(
+          jolt < 0.15,
+          `${opening}, ${duration} s: ${jolt.toFixed(2)} at ${(i / 120).toFixed(2)}`,
+        );
+      }
+    }
+});
+
+test("A short film with many places drives through instead of pumping", () => {
+  const places = Array.from({ length: 7 }, (_, i) => [48 + i * 0.9, 9 + i]),
+    tour = places.slice(1).map((place, i) => {
+      const date = `2026-07-0${i + 2}`;
+      return day([way(places[i], place, "09:00", "12:00", 20, date)], {
+        date,
+        stops: [
+          stop(`Stop ${i + 1}`, place, "12:00", 600, date),
+          // The next morning begins at the same place.
+          ...(i ? [stop(`Stop ${i}`, places[i], "06:00", 180, date)] : []),
+        ],
+      });
+    }),
+    turns = (duration) => {
+      const zooms = frames(prepareFilm(journey(tour, { duration }))).map(
+        ({ zoom }) => zoom,
+      );
+      let count = 0,
+        from = zooms[0],
+        way = 1;
+      for (const zoom of zooms)
+        if ((zoom - from) * way > 0) from = zoom;
+        else if (Math.abs(zoom - from) > 0.8) {
+          count++;
+          way = -way;
+          from = zoom;
+        }
+      return count;
+    };
+  // Closing in and widening once for the opening and the ending is all.
+  assert.ok(turns(8) <= 2, `${turns(8)} turns`);
+  // With time for each place the camera visits them one by one.
+  assert.ok(turns(30) >= 8, `${turns(30)} turns`);
+});
+
 test("The aircraft follows its arc, lifts off and lands", () => {
   const plan = prepareFilm(farAway({ duration: 15 })),
     air = frames(plan, 60).filter(
