@@ -51,7 +51,7 @@ try {
     path: "public/docs/example-contact-sheet.png",
     fullPage: true,
   });
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bordeaux to Valencia example — Roamframe</title><link rel="stylesheet" href="/docs/example-contact-sheet.css"></head><body>${body.replace(/data:image\/jpeg;base64,[^"]+/g, () => `/docs/example-frame-${frames.shift().n}.jpg`)}<p><a href="/examples/bordeaux-valencia.mp4?v=1.7.0">Watch or download the actual MP4 →</a> · <a href="/">Open Roamframe</a></p></body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bordeaux to Valencia example — Roamframe</title><link rel="stylesheet" href="example-contact-sheet.css"></head><body>${body.replace(/data:image\/jpeg;base64,[^"]+/g, () => `example-frame-${frames.shift().n}.jpg`)}<p><a href="../examples/bordeaux-valencia.mp4">Watch or download the actual MP4 →</a> · <a href="../">Open Roamframe</a></p></body></html>`;
   await writeFile("public/docs/example-contact-sheet.html", html);
   await writeFile("public/docs/example-contact-sheet.css", style);
   console.log("Actual exported frame contact sheet created.");
