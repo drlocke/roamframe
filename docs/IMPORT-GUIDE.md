@@ -32,13 +32,35 @@ Current Timeline cannot be exported from Google Maps on a computer. Export on th
 
 [Official desktop explanation](https://support.google.com/maps/answer/6258979?co=GENIE.Platform%3DDesktop&hl=en).
 
+## GPX files from Komoot, Strava, Garmin, OsmAnd and others
+
+Roamframe also reads GPX, the common format for recorded tracks. Choose `.gpx` files in the same import dialog, on their own or together with Timeline JSON.
+
+- **Komoot:** open the completed tour on the website and download it as GPX.
+- **Strava:** open your activity on the website and choose **⋯ → Export GPX**.
+- **Garmin Connect:** open the activity on the website and choose the gear symbol → **Export to GPX**.
+- **OsmAnd:** **My Places → Tracks**, then share or export the track.
+
+Menu names can change. FIT, TCX and KML files cannot be read: export the same recording as GPX.
+
+How a GPX file becomes a journey:
+
+- GPX stores times in UTC. Days and arrival times follow the **time zone of the device** you import on, with its summer time at that date. After a journey in another time zone, an evening can therefore fall on the next day; arrival times stay editable.
+- The activity type or, where the speed agrees, the track's name decides how you travelled: on foot, by bicycle, by boat and so on. Without either, only walking and flying are recognised by speed. Everything else is drawn as your car.
+- A pause of ten minutes or more within about 120 metres becomes a stop. Named waypoints become stops where the track passes within about 150 metres; up to eight a day are selected for the film. Waypoints elsewhere are left out.
+- Dense recordings are thinned out. The track keeps its shape within five metres and a point at least every minute.
+- Where a track and Timeline cover the same minutes, the more precise track replaces Timeline's samples.
+- A **planned route** has no recording times. It is placed on one day, that of the file or today, with evenly spaced times from nine in the morning at a usual pace. The dialog says so. If a file holds both a recording and a plan, only the recording is used.
+
 ## Edit and make your film
 
-Select one or several monthly JSON files, or drag them to the desktop import box. The import batch is limited to 50 MiB. Dates are detected automatically and duplicate records are removed. Stop names may be unavailable; neutral names can be edited.
+Select one or several files, or drag them to the desktop import box. The import batch is limited to 50 MiB. Dates are detected automatically and duplicate records are removed. Stop names may be unavailable; neutral names can be edited.
 
-The next step shows a calendar of the file. Choose the first and last day of your trip, then **Continue**. Only days with records can be chosen; days without any are greyed out. The higher a day is filled, the more was recorded on it, by distance and visits compared with the busiest days; select or hover over a day to see its distance, visits and travel modes. The arrows and the month list skip months without records, and **Select this month** or **Select all days** set the range in one step. Only the chosen days become part of the journey. If a journey is already open, leave “Merge” enabled to add the chosen days to it, or turn it off to replace it.
+The next step shows a calendar of the file. In a longer history, **Trips found** above it lists journeys with at least one night away from where you usually are, newest first, with their dates, length and distance, and a town they led to. Choose one to select its days in the calendar; **Show all** opens the whole list, with unusual day trips at its end. A trip that ended within the last two weeks of the file is selected to begin with. The list is worked out in the browser's memory each time and never stored. It is a suggestion: regular stays at a second place are left out, and a short or patchy file may show none.
 
-In the editor, **First day** and **Last day** in the Journey panel open the same calendar to narrow the film’s range further; both days are included, and the other days stay in the journey. Review each day, include/exclude it, and change its chapter title/caption. Automatic selection keeps daily endpoints and visits lasting at least 30 minutes by default. Change the threshold or override individual stops. Skipping a stop only removes its marker; the route retains the exported trace. Arrival times and marker coordinates are editable. Undo reverses recent edits; resetting a stop to its import/open values is available during the current edit session.
+Or choose the first and last day of your trip yourself, then **Continue**. Only days with records can be chosen; days without any are greyed out. The higher a day is filled, the more was recorded on it, by distance and visits compared with the busiest days; select or hover over a day to see its distance, visits and travel modes. The arrows and the month list skip months without records, and **Select this month** or **Select all days** set the range in one step. Only the chosen days become part of the journey. If a journey is already open, leave “Merge” enabled to add the chosen days to it, or turn it off to replace it.
+
+In the editor, **First day** and **Last day** in the Journey panel open the same calendar, with its trips if the journey has several, to narrow the film’s range further; both days are included, and the other days stay in the journey. Review each day, include/exclude it, and change its chapter title/caption. Automatic selection keeps daily endpoints and visits lasting at least 30 minutes by default. Change the threshold or override individual stops. Skipping a stop only removes its marker; the route retains the exported trace. Arrival times and marker coordinates are editable. Undo reverses recent edits; resetting a stop to its import/open values is available during the current edit session.
 
 Choose the vehicle, paint, map style, aspect ratio, total length, resolution, frame rate, labels, captions, units, and brief opening/closing camera moves. The default car is the BMW M3 Touring in Isle of Man Green, with a long estate roof and rear load compartment; Porsche 911 and Land Rover Defender are also available. The opening zoom keeps the departure centred for about 0.65 seconds. The camera now allows visible car movement across the frame while smoothed turning reduces street-by-street shaking. The car becomes smaller in wide views. Its coordinates and red travelled trail still follow the actual imported trace.
 
@@ -70,9 +92,9 @@ The default **Clean road atlas** and clean satellite source need no on-video map
 
 ## Installation and file sharing
 
-Chrome/Android: browser menu → Install app. Compatible installed Android/Chromium apps may receive JSON via Share/Open with. A temporary local IndexedDB queue transfers the file to the editor and deletes it on consumption; files older than one hour are discarded on the next access. Expiry is not a background timer. Keep using the picker if the share target is unavailable.
+Chrome/Android: browser menu → Install app. Compatible installed Android/Chromium apps may receive JSON and GPX files via Share/Open with. A temporary local IndexedDB queue transfers the file to the editor and deletes it on consumption; files older than one hour are discarded on the next access. Expiry is not a background timer. Keep using the picker if the share target is unavailable.
 
-iPhone/iPad: Safari → Share → Add to Home Screen. Receiving JSON via PWA share_target is not supported on iPhone. Select the file normally. Installation does not automate Google's export. Roamframe does not promise background GPS recording.
+iPhone/iPad: Safari → Share → Add to Home Screen. Receiving files via PWA share_target is not supported on iPhone. Select the file normally. Installation does not automate Google's export. Roamframe does not promise background GPS recording.
 
 In the clean road atlas and satellite views, **Country borders, names & flags** adds subtle geographic context behind the journey (on the clean atlas, names and flags only, as it draws its own borders). **Keep overnight places on the map** leaves the towns where you spent a night labelled once the car has reached them. It fades at close zoom. Country labels/flags are omitted when they would collide with route lines, city names, the car or the recap, so a small or crowded country may have no label. These local Natural Earth outlines are generalized overview aids rather than authoritative legal/navigation borders. Flags are supplied by one bundled atlas; there are no per-country network requests. **Country name language** switches the names between English, German and Brazilian Portuguese.
 
@@ -80,7 +102,7 @@ In the clean road atlas and satellite views, **Country borders, names & flags** 
 
 - Use the phone that recorded the trip and correct Google account. Timeline must have been enabled at that time. Enabling it afterward does not recreate missing trips.
 - Update Google Maps if menus are missing. Follow the official device links above; menus can change.
-- Import JSON, not a screenshot, PDF, or encrypted Google backup.
+- Import JSON or GPX, not a screenshot, PDF, or encrypted Google backup.
 - Extract old Google Takeout ZIPs first. Legacy Semantic Location History monthly files and raw E7 history are supported. Takeout is a legacy alternative, not a dependable current on-device export path.
 - Invalid records produce warnings; informational messages do not imply records were skipped.
 - The route connects recorded samples and can bridge gaps. Distances are estimates; a visible road map does not prove which road was travelled when GPS points are missing.

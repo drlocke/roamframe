@@ -47,11 +47,14 @@ const check = (name, data = {}) => {
   console.log("PASS", name, JSON.stringify(data));
 };
 try {
-  for (let i = 0; i < 100; i++) {
+  // A busy machine can take a while to start the server.
+  for (const deadline = Date.now() + 60_000; ;) {
     try {
       if ((await fetch(base + "/healthz")).ok) break;
     } catch {}
     if (server.exitCode !== null) throw new Error("Server exited: " + logs);
+    if (Date.now() > deadline)
+      throw new Error("Server did not answer within 60 seconds: " + logs);
     await new Promise((r) => setTimeout(r, 100));
   }
   browser = await chromium.launch({

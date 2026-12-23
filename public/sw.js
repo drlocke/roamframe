@@ -9,6 +9,7 @@ const PUBLIC = [
   "media.css",
   "transport.css",
   "export.css",
+  "import.css",
   "fonts.css",
   "app.js",
   "model.js",
@@ -30,6 +31,8 @@ const PUBLIC = [
   "direct-path.js",
   "legs.js",
   "day-calendar.js",
+  "trips.js",
+  "gpx.js",
   "place-names.js",
   "place-labels.js",
   "town-labels.js",
@@ -149,10 +152,15 @@ async function receive(request) {
     if (
       !files.length ||
       files.length > 20 ||
-      files.some((f) => !(f instanceof File) || !/\.json$/i.test(f.name)) ||
+      files.some(
+        (f) =>
+          !(f instanceof File) ||
+          // Some apps share a recording under a name without an extension.
+          !(/\.(json|gpx)$/i.test(f.name) || /json|gpx|xml/i.test(f.type)),
+      ) ||
       files.reduce((s, f) => s + f.size, 0) > 50 * 1024 * 1024
     )
-      throw new Error("Choose JSON files totalling at most 50 MiB.");
+      throw new Error("Choose JSON or GPX files totalling at most 50 MiB.");
     const d = await db();
     await new Promise((resolve, reject) => {
       const tx = d.transaction("shares", "readwrite"),
@@ -167,7 +175,7 @@ async function receive(request) {
     return Response.redirect(`${BASE}?shared=1`, 303);
   } catch {
     return new Response(
-      "Could not receive that file. Open Roamframe and use Import Timeline with JSON files up to 50 MiB.",
+      "Could not receive that file. Open Roamframe and use Import Timeline with JSON or GPX files up to 50 MiB.",
       {
         status: 400,
         headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" },
