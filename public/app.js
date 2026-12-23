@@ -535,6 +535,15 @@ const editor = {
   },
   /** Draws the current frame again, after a photo or video became available. */
   repaint: paint,
+  /** Plans the film again after something outside the journey changed, such as
+   * which files are in this browser. */
+  refresh() {
+    if (!project) return;
+    invalidateFilm(project);
+    render();
+  },
+  /** Earlier states of the journey that undo can still bring back. */
+  history: () => undo,
   toast,
   error,
   confirm: confirmAction,
