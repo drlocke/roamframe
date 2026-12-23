@@ -1709,7 +1709,7 @@ $("#clearSessionBtn").onclick = async () => {
   if (
     !(await confirmAction(
       "Clear this browser session?",
-      "This removes the journey, undo history and generated film from this tab. Download a journey backup first if you want to keep your edits. Downloaded files are yours to keep or delete.",
+      "This removes the journey, its photos and videos, undo history and generated film from this tab. Your own files stay where they are. Download a journey backup first if you want to keep your edits. Downloaded files are yours to keep or delete.",
     ))
   )
     return;
