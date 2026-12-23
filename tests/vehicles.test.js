@@ -9,6 +9,8 @@ import {
   transportSize,
   vehicleInfo,
 } from "../public/vehicles.js";
+import { underWay } from "../public/film-style.js";
+import { filmTimeline } from "../public/film-time.js";
 
 const read = (name) =>
   readFile(new URL(`../public/${name}`, import.meta.url), "utf8");
@@ -244,6 +246,47 @@ test("the wake belongs to a ship under way", () => {
     }
     assert.equal(pictures("van", 0), pictures("van", 1));
   });
+});
+
+test("a ship gets under way and comes to rest without a jump", () => {
+  const segments = (...types) => {
+      let start = 0;
+      return types.map(([type, duration]) => {
+        const segment = { type, start, duration };
+        start += duration;
+        return segment;
+      });
+    },
+    days = [
+      { segments: segments(["travel", 3], ["stop", 1]) },
+      { segments: segments(["travel", 2], ["travel", 2]) },
+    ],
+    plan = { days },
+    at = (dayIndex, index, since, more = {}) => {
+      const segment = days[dayIndex].segments[index];
+      return underWay(plan, {
+        phase: segment.type,
+        segment,
+        dayIndex,
+        dayLocal: segment.start + since,
+        ...more,
+      });
+    };
+  assert.equal(at(0, 0, 0), 0);
+  assert.equal(at(0, 0, 0.25), 0.5);
+  assert.equal(at(0, 0, 1.5), 1);
+  assert.equal(at(0, 0, 3), 0);
+  assert.equal(at(0, 1, 0.5), 0);
+  assert.equal(at(1, 0, 0), 0, "the day before ended with a stop");
+  assert.equal(at(1, 0, 2), 1, "it sails on");
+  assert.equal(at(1, 1, 0), 1);
+  assert.equal(at(1, 1, 2), 0, "the journey ends");
+  assert.equal(underWay(plan, { phase: "intro" }), 0);
+  // Film and map run alike without inserts.
+  plan.film = { timeline: filmTimeline(8, []) };
+  assert.ok(Math.abs(at(0, 0, 1.5, { filmTime: 1.5 }) - 1) < 1e-9);
+  plan.film = { timeline: { mapTime: () => 1.5 } };
+  assert.equal(at(0, 0, 1.5, { filmTime: 2 }), 0, "a photo holds the map");
 });
 
 test("a rising aircraft leaves its shadow behind without a jump", () => {

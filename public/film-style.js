@@ -82,6 +82,32 @@ export function vehicleParts(plan, state, width, height, changeSeconds) {
   }
   return [part(state.vehicle ?? settings.vehicle)];
 }
+/** How far the vehicle is under way, from 0 where it stands to 1: a ship at its
+ * berth has no wake. It fades within half a second of the map's clock next to a
+ * stop, and with that clock itself while a photo or a video holds the map. */
+export function underWay(plan, state) {
+  const { segment, dayIndex, dayLocal, filmTime } = state;
+  if (state.phase !== "travel" || !segment) return 0;
+  const { segments } = plan.days[dayIndex],
+    i = segments.indexOf(segment),
+    before = segments[i - 1] ?? plan.days[dayIndex - 1]?.segments.at(-1),
+    after = segments[i + 1] ?? plan.days[dayIndex + 1]?.segments[0],
+    fade = Math.min(0.5, segment.duration / 2),
+    ramp = (seconds) => Math.max(0, Math.min(1, seconds / fade)),
+    since = dayLocal - segment.start,
+    // Map seconds per film second.
+    pace =
+      plan.film && filmTime > 0.02
+        ? (plan.film.timeline.mapTime(filmTime + 0.02) -
+            plan.film.timeline.mapTime(filmTime - 0.02)) /
+          0.04
+        : 1;
+  return (
+    (before && before.type !== "stop" ? 1 : ramp(since)) *
+    (after && after.type !== "stop" ? 1 : ramp(segment.duration - since)) *
+    Math.max(0, Math.min(1, pace))
+  );
+}
 export function storyInsets(width, height) {
   const short = Math.min(width, height),
     portrait = height > width;

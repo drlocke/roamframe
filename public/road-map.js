@@ -11,7 +11,12 @@ import {
 } from "./film-plan.js";
 import { filmState } from "./film-story.js";
 import { drawTransport } from "./vehicles.js";
-import { vehicleLength, vehicleParts, storyInsets } from "./film-style.js";
+import {
+  underWay,
+  vehicleLength,
+  vehicleParts,
+  storyInsets,
+} from "./film-style.js";
 import {
   PLACE_LABEL_SIZE,
   labelOffset,
@@ -491,6 +496,7 @@ export function composeRoadFrame(
         part.length,
         {
           lift: state.lift,
+          moving: underWay(plan, state),
           opacity: part.opacity,
           scale: part.scale,
           frame: u,
