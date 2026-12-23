@@ -37,6 +37,20 @@
           d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"
         />
       </symbol>
+      <symbol id="i-share" viewBox="0 0 24 24">
+        <path
+          d="M12 15V4m0 0L8 8m4-4 4 4M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16"
+        />
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="4" y="5" width="16" height="14" rx="2.5" />
+        <circle cx="9" cy="10" r="1.5" />
+        <path d="m4.5 17 4.7-4 3.2 2.6 3.1-3.1 4 3.5" />
+      </symbol>
+      <symbol id="i-safe-area" viewBox="0 0 24 24">
+        <rect x="6.5" y="3" width="11" height="18" rx="2.5" />
+        <path d="M6.5 7.5h11M6.5 16h11" />
+      </symbol>
       <symbol id="i-undo" viewBox="0 0 24 24">
         <path d="M9 14 4 9l5-5" />
         <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
@@ -210,6 +224,23 @@
                 </svg>
               </button>
             </div>
+            <div id="safeArea" class="safe-area" aria-hidden="true" hidden>
+              <div class="safe-top"><i></i><span></span><b></b></div>
+              <div class="safe-bottom"><span></span><i></i><i></i></div>
+            </div>
+            <button
+              id="safeAreaBtn"
+              class="expand safe-area-toggle"
+              type="button"
+              aria-label="Show what Instagram covers"
+              aria-pressed="false"
+              title="Show what Instagram covers"
+              hidden
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-safe-area" />
+              </svg>
+            </button>
             <button
               id="expandBtn"
               class="expand"
@@ -1040,29 +1071,179 @@
             <section id="transportSettings"></section>
           </div>
           <div class="export-area">
+            <details id="exportOptions" class="export-options">
+              <summary>
+                <span
+                  ><strong>Quality and clips</strong
+                  ><span id="exportSummary" class="export-summary"
+                    >1080 × 1920 · 30 fps</span
+                  ></span
+                ><svg class="icon chevron" aria-hidden="true">
+                  <use href="#i-chevron" />
+                </svg>
+              </summary>
+              <div class="two-col">
+                <label
+                  >Quality<select data-setting="quality">
+                    <option value="high" selected>High</option>
+                    <option value="standard">Smaller file</option>
+                  </select></label
+                ><label
+                  >Save as<select data-setting="clips">
+                    <option value="single" selected>One film</option>
+                    <option value="parts">Several parts</option>
+                    <option value="days">Daily clips</option>
+                  </select></label
+                >
+              </div>
+              <label id="clipSecondsControl" hidden
+                >Longest part<select
+                  data-setting="clipSeconds"
+                  data-needs="clips=parts"
+                >
+                  <option value="15">15 seconds</option>
+                  <option value="30">30 seconds</option>
+                  <option value="60" selected>60 seconds · one Story</option>
+                </select></label
+              >
+            </details>
+            <p id="clipsHint" class="hint clips-hint" hidden></p>
             <button id="exportBtn" class="primary full" disabled>
               <svg class="icon" aria-hidden="true"><use href="#i-film" /></svg
-              >Make my film
+              ><span id="exportBtnLabel">Make my film</span>
             </button>
             <p id="codecNote" class="hint">Checking video support…</p>
-            <div id="exportProgress" hidden>
+            <div id="exportProgress" class="export-progress" hidden>
               <progress
                 aria-label="Video export progress"
                 id="progress"
                 max="1"
                 value="0"
-              ></progress
-              ><span id="progressLabel">Preparing…</span
-              ><button id="cancelExport" class="quiet">Cancel export</button>
+              ></progress>
+              <p class="progress-line">
+                <span id="progressLabel">Preparing…</span
+                ><span id="progressTime"></span>
+              </p>
+              <p class="hint">
+                Keep this tab in the foreground until it is done.
+              </p>
+              <button id="cancelExport" class="quiet">Cancel export</button>
             </div>
-            <a id="downloadVideo" class="download-link" hidden
-              ><svg class="icon" aria-hidden="true">
-                <use href="#i-download" /></svg
-              >Download your film</a
+            <section
+              id="exportResult"
+              class="export-result"
+              aria-labelledby="exportResultTitle"
+              hidden
             >
-            <button id="creditsBtn" class="quiet full" hidden>
-              Download source acknowledgments (.txt)
-            </button>
+              <h3 id="exportResultTitle" tabindex="-1">Your film is ready</h3>
+              <video
+                id="resultVideo"
+                muted
+                loop
+                playsinline
+                controls
+                preload="metadata"
+                aria-label="Finished film"
+              ></video>
+              <p id="resultFacts" class="result-facts"></p>
+              <ol id="resultList" class="result-list" hidden></ol>
+              <button id="shareVideo" class="primary full" hidden>
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-share" /></svg
+                ><span id="shareVideoLabel">Share…</span>
+              </button>
+              <a id="downloadVideo" class="soft full" hidden
+                ><svg class="icon" aria-hidden="true">
+                  <use href="#i-download" /></svg
+                ><span id="downloadVideoLabel">Download your film</span></a
+              >
+              <button id="downloadAll" class="soft full" hidden>
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-download" /></svg
+                ><span id="downloadAllLabel">Download all</span>
+              </button>
+              <p id="shareHint" class="hint"></p>
+              <div id="longFilmHint" class="result-note" hidden>
+                <p>
+                  Instagram splits a Story after 60 seconds, wherever that
+                  falls.
+                </p>
+                <button id="splitFilm" class="quiet" type="button">
+                  Cut it into parts instead
+                </button>
+              </div>
+              <p id="staleHint" class="result-note" hidden>
+                You changed the journey since. Make the film again to include
+                the changes.
+              </p>
+              <button id="creditsBtn" class="quiet full" hidden>
+                Download source acknowledgments (.txt)
+              </button>
+            </section>
+            <details id="pictureTools" class="picture-tools">
+              <summary>
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-image" /></svg
+                >Save a picture<svg class="icon chevron" aria-hidden="true">
+                  <use href="#i-chevron" />
+                </svg>
+              </summary>
+              <label
+                >Show<select id="pictureContent">
+                  <option value="recap" selected>
+                    Route with title and numbers
+                  </option>
+                  <option value="names">Route with place names</option>
+                  <option value="route">Route only</option>
+                </select></label
+              >
+              <div class="two-col">
+                <label
+                  >Size<select id="pictureSize">
+                    <option value="story" selected>Story</option>
+                    <option value="square">Square</option>
+                    <option value="print">Large print</option>
+                  </select></label
+                ><label
+                  >File type<select id="pictureFormat">
+                    <option value="jpeg" selected>JPEG</option>
+                    <option value="png">PNG</option>
+                  </select></label
+                >
+              </div>
+              <button id="saveRoute" class="soft full" type="button" disabled>
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-route" /></svg
+                ><span>Save a picture of the route</span>
+              </button>
+              <button id="saveFrame" class="soft full" type="button" disabled>
+                <svg class="icon" aria-hidden="true">
+                  <use href="#i-image" /></svg
+                ><span>Save this frame</span>
+              </button>
+              <p class="hint">
+                “This frame” is where the preview stands now, in full
+                resolution: a cover for your Story, for example.
+              </p>
+              <div id="pictureResult" class="picture-result" hidden>
+                <img id="pictureImage" alt="Saved picture" />
+                <div>
+                  <p id="pictureFacts" class="result-facts"></p>
+                  <button id="sharePicture" class="primary" hidden>
+                    <svg class="icon" aria-hidden="true">
+                      <use href="#i-share" /></svg
+                    >Share…</button
+                  ><a id="downloadPicture" class="soft"
+                    ><svg class="icon" aria-hidden="true">
+                      <use href="#i-download" /></svg
+                    >Download</a
+                  >
+                  <button id="pictureCredits" class="quiet" type="button">
+                    Source notes (.txt)
+                  </button>
+                </div>
+              </div>
+            </details>
           </div>
         </aside>
       </section>

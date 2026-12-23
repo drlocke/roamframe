@@ -12,8 +12,6 @@ import {
 } from "./model.js";
 import {
   renderFrame,
-  supportedVideo,
-  exportVideo,
   chapterStart,
   dimensions,
   invalidateFilm,
@@ -29,13 +27,11 @@ import {
   fillRoadGaps,
   hasRoadFills,
   removeRoadFills,
-  ROAD_FILL_NOTES,
   ROAD_FILL_CREDIT,
 } from "./road-fill.js";
 import {
   loadPlaceIndex,
   nameStops,
-  PLACE_NAME_NOTES,
   PLACE_NAME_RADIUS_KM,
 } from "./place-names.js";
 import { dayCalendar, describeTotals, formatSpan } from "./day-calendar.js";
@@ -60,7 +56,6 @@ import {
   satelliteInfo,
   supportsCountryContext,
   mapCredits,
-  exportCredits,
 } from "./map-provider.js";
 import {
   readSession,
@@ -83,10 +78,6 @@ let project = null,
   undo = [],
   originalStops = new Map(),
   stopEditing = null,
-  exportController = null,
-  videoURL = null,
-  videoCreditText = "",
-  videoCreditName = "roamframe-source-notes.txt",
   installPrompt = null,
   dirty = false,
   zoomGestureSnapshot = false,
@@ -496,6 +487,8 @@ const editor = {
   project: () => project,
   day: selectedDay,
   settings: () => project?.settings ?? defaults,
+  /** The film second the preview shows. */
+  time: () => seconds,
   edit(change) {
     if (!project) return;
     snapshot();
@@ -552,11 +545,6 @@ function render() {
     : "READY WHEN YOU ARE";
   for (const id of ["#backupBtn", "#clearSessionBtn", "#playBtn", "#seek"])
     $(id).disabled = !has;
-  $("#exportBtn").disabled =
-    !!exportController ||
-    !has ||
-    !supportedVideo() ||
-    !filmDays(project).some((d) => d.trace.length);
   $("#undoBtn").disabled = !undo.length;
   $("#paintPreset").disabled = !has;
   $$("[data-setting]").forEach((input) => {
@@ -604,7 +592,6 @@ function render() {
     "unavailable",
     !has || !supportsCountryContext(project.settings.style),
   );
-  $("#creditsBtn").hidden = !videoCreditText || $("#downloadVideo").hidden;
   $("#zoomExampleWrap").hidden = !has;
   $("#previewZoom").disabled =
     !has ||
@@ -1724,7 +1711,6 @@ $("#clearSessionBtn").onclick = async () => {
     ))
   )
     return;
-  exportController?.abort();
   if (project) invalidateFilm(project);
   disposeRoadMap(canvas);
   for (const key of Object.keys(canvas.dataset)) delete canvas.dataset[key];
@@ -1740,79 +1726,12 @@ $("#clearSessionBtn").onclick = async () => {
   playing = false;
   seconds = 0;
   dirty = false;
-  if (videoURL) URL.revokeObjectURL(videoURL);
-  videoURL = null;
-  videoCreditText = "";
-  videoCreditName = "roamframe-source-notes.txt";
-  $("#downloadVideo").removeAttribute("href");
-  $("#downloadVideo").hidden = true;
-  $("#creditsBtn").hidden = true;
   saveTabSession();
   try {
     await clearShares();
   } catch {}
   render();
   toast("This tab’s journey and temporary shared files were cleared.");
-};
-$("#exportBtn").onclick = async () => {
-  if (!project || exportController) return;
-  playing = false;
-  const p = structuredClone(project);
-  const controller = new AbortController();
-  exportController = controller;
-  $("#exportProgress").hidden = false;
-  $("#downloadVideo").hidden = true;
-  $("#creditsBtn").hidden = true;
-  $("#exportBtn").disabled = true;
-  $("#progress").value = 0;
-  $("#progressLabel").textContent =
-    "Preparing the film… Keep this tab in the foreground.";
-  try {
-    const result = await exportVideo(p, {
-      signal: controller.signal,
-      onProgress: (value) => {
-        const f = typeof value === "number" ? value : value.progress || 0;
-        $("#progress").value = f;
-        $("#progressLabel").textContent =
-          `${value.message || "Rendering"} ${Math.round(f * 100)}% · keep this tab visible`;
-      },
-    });
-    // Clearing the session may race with the last encoder/muxer promise.
-    // Never recreate a discarded private film after cancellation.
-    if (controller.signal.aborted)
-      throw new DOMException("Export cancelled", "AbortError");
-    if (!result.blob.size)
-      throw new Error("The recorder returned an empty video.");
-    if (videoURL) URL.revokeObjectURL(videoURL);
-    videoURL = URL.createObjectURL(result.blob);
-    const a = $("#downloadVideo");
-    a.href = videoURL;
-    a.download = `${slug(p.title)}.${result.extension}`;
-    a.textContent = `Download ${result.extension.toUpperCase()} film ↓`;
-    a.hidden = false;
-    videoCreditText =
-      exportCredits(p.settings.style) +
-      (hasRoadFills(p) ? `\n\n${ROAD_FILL_NOTES}` : "") +
-      `\n\n${PLACE_NAME_NOTES}`;
-    videoCreditName = `${slug(p.title)}-sources.txt`;
-    $("#creditsBtn").hidden = false;
-    toast("Your film is ready. Download it below the film settings.");
-  } catch (e) {
-    if (e.name === "AbortError") toast("Video export cancelled.");
-    else error(e);
-  } finally {
-    exportController = null;
-    $("#exportProgress").hidden = true;
-    render();
-  }
-};
-$("#cancelExport").onclick = () => exportController?.abort();
-$("#creditsBtn").onclick = () => {
-  if (videoCreditText)
-    download(
-      new Blob([videoCreditText + "\n"], { type: "text/plain;charset=utf-8" }),
-      videoCreditName,
-    );
 };
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -1827,24 +1746,14 @@ $("#installBtn").onclick = async () => {
       "Android/Chrome: browser menu → Install app. iPhone/iPad: Safari Share → Add to Home Screen. File receiving is supported only by compatible Android/Chromium installations.",
     );
 };
-window.addEventListener("pagehide", (event) => {
-  saveTabSession();
-  if (!event.persisted && videoURL) {
-    URL.revokeObjectURL(videoURL);
-    videoURL = null;
-  }
-});
+window.addEventListener("pagehide", saveTabSession);
 window.addEventListener("beforeunload", (e) => {
   saveTabSession();
-  if (dirty || memoryOnly || exportController) {
+  if (dirty || memoryOnly) {
     e.preventDefault();
     e.returnValue = "";
   }
 });
-const codec = supportedVideo();
-$("#codecNote").textContent = codec
-  ? `${codec.extension.toUpperCase()} preferred · 9:16 / 1080 × 1920 Instagram Story preset. Map loading and encoding may take longer than the film. Keep this tab visible.`
-  : "Video export is unsupported here. Try a current Chrome, Edge, Firefox, or Safari with Canvas capture and MediaRecorder.";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
     .register(new URL("sw.js", import.meta.url))
