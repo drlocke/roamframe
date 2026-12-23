@@ -8,6 +8,7 @@ import {
 } from "../public/film-plan.js";
 import { parseCountryDataset } from "../public/country-data.js";
 import { planCountryLabels } from "../public/country-context.js";
+import { areasAt, titleAreas } from "../public/film-titles.js";
 
 const assets = parseCountryDataset(
   JSON.parse(
@@ -144,4 +145,68 @@ test("Without flags every name is planned as plain text", () => {
   });
   assert(result.labels.length >= 2);
   assert(result.labels.every((label) => label.flag === null));
+});
+
+test("Country names keep clear of the day cards", () => {
+  // The example stretched to twice its length, seen from further away.
+  const far = JSON.parse(JSON.stringify(example.days), (key, value) =>
+      typeof value?.lat === "number"
+        ? {
+            ...value,
+            lat: 50 + (value.lat - 44.84) * 2,
+            lng: 2 + (value.lng + 0.58) * 2,
+          }
+        : value,
+    ),
+    film = prepareFilm({
+      ...example,
+      days: far.map((day, i) => ({
+        ...day,
+        title: `${i + 1} long mornings and even longer evenings by the sea`,
+      })),
+      settings: {
+        ...example.settings,
+        duration: 15,
+        dayCards: "title",
+        showCaptions: false,
+      },
+    }),
+    width = 1080,
+    height = 1920,
+    areas = titleAreas(context, film, width, height),
+    { labels, step } = planCountryLabels(film, assets, {
+      width,
+      height,
+      context,
+      language: "en",
+    });
+  assert.equal(areas.length, film.days.length);
+  let named = 0;
+  for (const label of labels) {
+    context.font = `600 ${width * 0.0165}px Arial`;
+    const wide =
+        context.measureText(label.text).width +
+        (label.flag ? width * 0.035 : 0) +
+        width * 0.008,
+      tall = width * 0.029;
+    label.opacity.forEach((value, i) => {
+      if (!value) return;
+      named++;
+      const state = frameState(film, i * step, width, height),
+        scale = 2 ** state.zoom,
+        center = mercatorProject(state.center),
+        anchor = mercatorProject(label.anchor),
+        x = width / 2 + (anchor.x - center.x) * scale,
+        y = height / 2 + (anchor.y - center.y) * scale;
+      for (const area of areasAt(areas, i * step))
+        assert(
+          x + wide / 2 <= area.x ||
+            x - wide / 2 >= area.x + area.width ||
+            y + tall / 2 <= area.y ||
+            y - tall / 2 >= area.y + area.height,
+          `${label.name} at ${(i * step).toFixed(2)} s`,
+        );
+    });
+  }
+  assert(named > 0);
 });

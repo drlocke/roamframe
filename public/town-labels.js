@@ -15,6 +15,7 @@ import { labelScale, placeLabelBoxes, placeLabelSize } from "./place-labels.js";
 import { vehicleLength } from "./film-style.js";
 import { routeObstacleIndex, countryRectsOverlap } from "./country-layout.js";
 import { protectedAreas, visiblePaths } from "./country-context.js";
+import { areasAt, titleAreas } from "./film-titles.js";
 
 /** Town name size as a share of the short frame side: quieter than stops. */
 export const TOWN_LABEL_SIZE = 0.0155;
@@ -155,6 +156,7 @@ export function planTownLabels(
       ...(plan.stays ?? []),
     ].map(({ stop }) => stop),
     taken = new Set(named.map((stop) => normalisePlaceName(stop.name))),
+    texts = titleAreas(context, plan, width, height),
     frames = [];
   let deepest = -Infinity;
   for (let i = 0; i < count; i++) {
@@ -190,7 +192,7 @@ export function planTownLabels(
         state,
         width,
         height,
-        cityBoxes,
+        [...cityBoxes, ...areasAt(texts, i * step)],
         car && {
           x: car.x - radius,
           y: car.y - radius,

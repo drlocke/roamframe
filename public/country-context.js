@@ -14,6 +14,7 @@ import { clipRoute, routeViewport } from "./route-clip.js";
 import { endingLayout } from "./trip-stats.js";
 import { storyInsets } from "./film-style.js";
 import { fadeRuns } from "./label-layout.js";
+import { areasAt, titleAreas } from "./film-titles.js";
 const geometry = new WeakMap(),
   routeGeometry = new WeakMap(),
   positionsCache = new WeakMap(),
@@ -297,6 +298,7 @@ export function planCountryLabels(
       context.font = font;
       return context.measureText(text).width;
     },
+    texts = titleAreas(context, plan, width, height),
     frames = [];
   for (let i = 0; i < count; i++) {
     const state = frameState(plan, i * step, width, height),
@@ -333,6 +335,7 @@ export function planCountryLabels(
           ...(towns?.width === width && towns.height === height
             ? (towns.boxes[i] ?? [])
             : []),
+          ...areasAt(texts, i * step),
         ],
         car && {
           x: car.x - radius,

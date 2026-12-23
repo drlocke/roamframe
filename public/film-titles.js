@@ -16,6 +16,7 @@ import {
 } from "./film-text.js";
 import {
   PICTURE_COLORS,
+  REFERENCE,
   drawFigure,
   drawHalo,
   drawMoved,
@@ -61,6 +62,8 @@ const ENTER = 0.45,
   READABLE = 0.7,
   OPENING_LEAVE = 0.4;
 
+/** Seconds names on the map leave before a text arrives and wait after it. */
+const AREA_MARGIN = 0.15;
 /** Space on both sides of the line between the counter's date and distance. */
 const COUNTER_GAP = 22;
 
@@ -447,6 +450,52 @@ function titleLayout(c, plan, width, height) {
   layouts.set(plan, value);
   return value;
 }
+
+/** What the film's texts take of the frame, and when: `{ from, to, x, y, width,
+ * height }` in map seconds and pixels of a `width` × `height` frame. Names on
+ * the map keep clear of these places. */
+export function titleAreas(c, plan, width, height) {
+  if (!plan.days.length) return [];
+  const { settings } = plan.project,
+    unit = Math.min(width, height) / REFERENCE,
+    layout = titleLayout(c, plan, width / unit, height / unit),
+    { zone, opening, odometer, style } = layout,
+    toMap = (time) => (plan.film ? plan.film.timeline.mapTime(time) : time),
+    areas = [],
+    add = (start, end, top, bottom, right) =>
+      areas.push({
+        from: toMap(start) - AREA_MARGIN,
+        to: toMap(end) + AREA_MARGIN,
+        x: zone.x * unit,
+        y: top * unit,
+        width: right * unit,
+        height: (bottom - top) * unit,
+      });
+  // Whoever measures next with this context expects normal spacing.
+  if ("letterSpacing" in c) c.letterSpacing = "0px";
+  if (opening)
+    add(0, settings.openingSeconds, opening.top, opening.bottom, opening.width);
+  for (const { start, end, fit, width } of layout.titles)
+    add(start, end, zone.top, zone.top + fit.height, width);
+  for (const [cues, base] of [
+    [layout.captions, layout.captionBase],
+    [layout.cards, layout.cardBase],
+  ])
+    for (const { start, end, fit, width } of cues)
+      add(start, end, base - fit.height, base, width);
+  if (odometer)
+    add(
+      0,
+      mainEnd(plan),
+      odometer.baseline - odometer.size * style.figure.cap,
+      odometer.baseline,
+      odometer.width,
+    );
+  return areas;
+}
+/** Of `titleAreas`, those in use at map time `time`. */
+export const areasAt = (areas, time) =>
+  areas.filter(({ from, to }) => time >= from && time <= to);
 
 /** Where the first line stands when the last one stands at `baseline`. */
 const lastRowAt = (baseline, { rows, size }, face) =>
