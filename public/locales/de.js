@@ -942,7 +942,7 @@ export default {
   // Export: while it runs
   "Making your film · {percent}%": "Film wird erstellt · {percent} %",
   "File {n} of {count} · {percent}%": "Datei {n} von {count} · {percent} %",
-  "about {n} min left": "noch etwa {n} min",
+  "about {n} min left": "noch etwa {n} Min.",
   "about {n} s left": "noch etwa {n} s",
   "a few seconds left": "noch ein paar Sekunden",
   "Keep this tab in the foreground until it is done.":
