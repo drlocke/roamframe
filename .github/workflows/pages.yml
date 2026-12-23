@@ -38,6 +38,7 @@ jobs:
           - country-context
           - example-film
           - film-media
+          - graphics-loss
           - import-dates
           - language
           - media
