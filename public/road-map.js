@@ -1024,8 +1024,11 @@ class RoadMapView {
       if (this.error) throw this.error;
       await new Promise((resolve, reject) => {
         let timer;
+        const stopPushing = redrawWhileHidden(this.map);
         const clean = () => {
           clearTimeout(timer);
+          stopPushing();
+          document.removeEventListener("visibilitychange", limit);
           this.map.off("render", check);
           this.map.off("idle", check);
           this.map.off("error", bad);
@@ -1056,15 +1059,24 @@ class RoadMapView {
         this.map.on("idle", check);
         this.map.on("error", bad);
         signal?.addEventListener("abort", abort, { once: true });
-        timer = setTimeout(
-          () =>
-            done(
-              new Error(
-                "Map loading timed out. Check your connection and retry; a complete map is required for export.",
-              ),
-            ),
-          timeout,
-        );
+        // Time in the background does not count: a map that has not read its
+        // style yet can only do so once the tab is back.
+        const limit = () => {
+          clearTimeout(timer);
+          timer = setTimeout(
+            () =>
+              document.hidden
+                ? limit()
+                : done(
+                    new Error(
+                      "Map loading timed out. Check your connection and retry; a complete map is required for export.",
+                    ),
+                  ),
+            timeout,
+          );
+        };
+        document.addEventListener("visibilitychange", limit);
+        limit();
         check();
       });
       if (!captureOnly) {
@@ -1178,6 +1190,39 @@ class RoadMapView {
       this.snapshotCanvas = null;
     }
   }
+}
+/** A tab in the background gets no animation frames, so its map would never
+ * finish. Until the returned function is called, the map is drawn as soon as
+ * new data arrives, and a few times more to settle its labels. */
+function redrawWhileHidden(map) {
+  const { port1, port2 } = new MessageChannel(),
+    SETTLE = 12;
+  let left = SETTLE,
+    queued = false;
+  const push = () => {
+    if (queued || !document.hidden) return;
+    queued = true;
+    port2.postMessage(0);
+  };
+  const more = () => {
+    left = SETTLE;
+    push();
+  };
+  port1.onmessage = () => {
+    queued = false;
+    if (!document.hidden || left-- <= 0) return;
+    map.redraw();
+    push();
+  };
+  map.on("data", more);
+  document.addEventListener("visibilitychange", more);
+  push();
+  return () => {
+    left = 0;
+    map.off("data", more);
+    document.removeEventListener("visibilitychange", more);
+    port1.close();
+  };
 }
 export function roadMapView(canvas) {
   let view = views.get(canvas);
