@@ -104,13 +104,17 @@ const finished = (page) =>
     null,
     { timeout: EXPORT_TIME },
   );
+/** The film is there; if not, the test says what the page told the person. */
+async function hasFilm(page) {
+  assert.ok(
+    await page.locator("#exportResult").isVisible(),
+    `No film: ${await page.locator("#toast").textContent()}`,
+  );
+}
 async function make(page) {
   await page.locator("#exportBtn").click();
   await finished(page);
-  assert.ok(
-    await page.locator("#exportResult").isVisible(),
-    await page.locator("#toast").textContent(),
-  );
+  await hasFilm(page);
 }
 async function save(page, click, count = 1) {
   const files = [],
@@ -218,7 +222,7 @@ try {
     assert.ok(await page.evaluate(() => window.locks[1].released));
     check("Screen kept awake during the export only");
 
-    assert.ok(await page.locator("#exportResult").isVisible());
+    await hasFilm(page);
     const share = page.locator("#shareVideo"),
       link = page.locator("#downloadVideo");
     assert.match(await share.getAttribute("class"), /primary/);
