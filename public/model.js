@@ -1,9 +1,18 @@
 /* Shared Timeline model; source coordinates are independent from story markers. */
+import {
+  CARS,
+  MODE_VEHICLES,
+  SECTION_PATHS,
+  VEHICLE_IDS,
+} from "./transport.js";
+
 export const limits = Object.freeze({
   bytes: 50 * 1024 * 1024,
   points: 300000,
   stops: 20000,
   days: 3660,
+  media: 300,
+  sections: 2000,
 });
 export const defaults = Object.freeze({
   minStopMinutes: 30,
@@ -44,7 +53,195 @@ export const defaults = Object.freeze({
   units: "km",
   music: "none",
   volume: 0,
+  // Travel other than by car: which vehicle draws it, and how flights run.
+  autoTransport: true,
+  walkVehicle: "walker",
+  cycleVehicle: "bicycle",
+  motorcycleVehicle: "motorcycle",
+  busVehicle: "coach",
+  railVehicle: "train",
+  tramVehicle: "tram",
+  boatVehicle: "ferry",
+  flightVehicle: "airliner",
+  vehicleSize: 100,
+  vehicleChange: "swap",
+  flightPath: "arc",
+  flightCurve: 40,
+  flightLift: true,
+  // Photos and videos: whether, where, how long and how they appear.
+  showPhotos: true,
+  showVideos: true,
+  mediaPlace: "stops",
+  mediaPerStop: 3,
+  mediaTime: "add",
+  photoSeconds: 1.6,
+  videoSeconds: 3,
+  mediaStyle: "full",
+  mediaFit: "cover",
+  mediaMotion: "gentle",
+  mediaTransition: "pin",
+  mediaBetween: "fade",
+  mediaTransitionSeconds: 0.5,
+  mediaCamera: "hold",
+  mediaText: "place",
+  // Titles and the way text, the recap and the film itself appear.
+  showOpening: false,
+  openingText: "",
+  openingSeconds: 1.8,
+  dayCards: "none",
+  textStyle: "editorial",
+  textMotion: "rise",
+  statsMotion: "count",
+  filmStart: "none",
+  filmEnd: "none",
+  routeWidth: 100,
+  // Output.
+  clips: "single",
+  clipSeconds: 60,
+  quality: "high",
 });
+/** Settings added after the first release of schema 1, filled in with their
+ * defaults when an older backup does not have them. */
+const NEWER_SETTINGS = Object.freeze([
+  "stopZoom",
+  "showStats",
+  "showCountries",
+  "showStays",
+  "clearLabels",
+  "showOdometer",
+  "countryLanguage",
+  "countryFill",
+  "countryLabelStyle",
+  "revealStops",
+  "mapNames",
+  "stopTiming",
+  "stopPause",
+  "stopSlowdown",
+  "stopRamp",
+  "camera",
+  "carHeading",
+  "opening",
+  "endingTitle",
+  "showCredits",
+  "autoTransport",
+  ...Object.values(MODE_VEHICLES).map(({ setting }) => setting),
+  "vehicleSize",
+  "vehicleChange",
+  "flightPath",
+  "flightCurve",
+  "flightLift",
+  "showPhotos",
+  "showVideos",
+  "mediaPlace",
+  "mediaPerStop",
+  "mediaTime",
+  "photoSeconds",
+  "videoSeconds",
+  "mediaStyle",
+  "mediaFit",
+  "mediaMotion",
+  "mediaTransition",
+  "mediaBetween",
+  "mediaTransitionSeconds",
+  "mediaCamera",
+  "mediaText",
+  "showOpening",
+  "openingText",
+  "openingSeconds",
+  "dayCards",
+  "textStyle",
+  "textMotion",
+  "statsMotion",
+  "filmStart",
+  "filmEnd",
+  "routeWidth",
+  "clips",
+  "clipSeconds",
+  "quality",
+]);
+/** The choices of every setting that is one of a fixed list. */
+export const SETTING_CHOICES = Object.freeze({
+  vehicle: CARS,
+  style: [
+    "road-clean",
+    "comic",
+    "postcard",
+    "night",
+    "satellite",
+    "satellite-clean",
+  ],
+  aspect: ["landscape", "portrait", "square"],
+  units: ["km", "mi"],
+  duration: [6, 8, 10, 15, 20, 30, 45, 60, 90],
+  countryLanguage: ["en", "de", "pt-BR"],
+  camera: ["smooth", "follow"],
+  opening: ["direct", "closeup"],
+  countryLabelStyle: ["caps", "plain"],
+  revealStops: ["arrival", "ahead"],
+  mapNames: ["planned", "map"],
+  stopTiming: ["auto", "custom"],
+  stopRamp: ["curve", "linear", "abrupt"],
+  music: ["none", "wander", "open-road"],
+  resolution: [720, 1080],
+  fps: [24, 30, 60],
+  ...Object.fromEntries(
+    Object.values(MODE_VEHICLES).map(({ setting, choices }) => [
+      setting,
+      ["car", ...choices],
+    ]),
+  ),
+  // The new vehicle replaces the old one in a short swap, a crossfade or a cut.
+  vehicleChange: ["swap", "fade", "cut"],
+  flightPath: ["arc", "straight", "recorded"],
+  // At the matching stop, at the moment it was taken, or all before the recap.
+  mediaPlace: ["stops", "moments", "finale"],
+  // On top of the film length, or taken out of it.
+  mediaTime: ["add", "within"],
+  mediaStyle: ["full", "card", "polaroid"],
+  mediaFit: ["cover", "contain"],
+  mediaMotion: ["none", "gentle", "lively"],
+  mediaTransition: [
+    "pin",
+    "fade",
+    "blur",
+    "circle",
+    "slide",
+    "push",
+    "wipe",
+    "zoom",
+    "cut",
+  ],
+  mediaBetween: ["fade", "blur", "slide", "push", "wipe", "zoom", "cut"],
+  mediaCamera: ["hold", "closeup"],
+  mediaText: ["none", "place", "date", "place-date"],
+  dayCards: ["none", "date", "day", "title"],
+  textStyle: ["editorial", "bold", "minimal"],
+  textMotion: ["none", "fade", "rise"],
+  statsMotion: ["fade", "count"],
+  filmStart: ["none", "black", "white", "blur"],
+  filmEnd: ["none", "black", "white", "blur"],
+  clips: ["single", "days", "parts"],
+  clipSeconds: [15, 30, 60],
+  quality: ["standard", "high"],
+});
+/** The bounds of every numeric setting with a range. */
+export const SETTING_RANGES = Object.freeze({
+  minStopMinutes: [0, 1440],
+  stopPause: [0, 10],
+  stopSlowdown: [0, 90],
+  carHeading: [0, 100],
+  volume: [0, 1],
+  vehicleSize: [60, 180],
+  flightCurve: [0, 100],
+  mediaPerStop: [1, 12],
+  photoSeconds: [0.5, 8],
+  videoSeconds: [1, 20],
+  mediaTransitionSeconds: [0, 1.5],
+  openingSeconds: [1, 5],
+  routeWidth: [50, 250],
+});
+/** The longest film the encoder accepts, photos and videos included. */
+export const MAX_FILM_SECONDS = 90;
 const object = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const finite = (x) => typeof x === "number" && Number.isFinite(x);
 const validCoord = (a, b) =>
@@ -148,6 +345,9 @@ export const travelModes = Object.freeze([
   "rail",
   "boat",
   "flight",
+  "bus",
+  "motorcycle",
+  "tram",
 ]);
 const activityModes = Object.freeze({
   IN_PASSENGER_VEHICLE: "drive",
@@ -155,8 +355,8 @@ const activityModes = Object.freeze({
   IN_CAR: "drive",
   DRIVING: "drive",
   IN_TAXI: "drive",
-  IN_BUS: "drive",
-  MOTORCYCLING: "drive",
+  IN_BUS: "bus",
+  MOTORCYCLING: "motorcycle",
   WALKING: "walk",
   RUNNING: "walk",
   ON_FOOT: "walk",
@@ -165,7 +365,7 @@ const activityModes = Object.freeze({
   ON_BICYCLE: "cycle",
   IN_TRAIN: "rail",
   IN_SUBWAY: "rail",
-  IN_TRAM: "rail",
+  IN_TRAM: "tram",
   IN_RAIL_VEHICLE: "rail",
   IN_FERRY: "boat",
   SAILING: "boat",
@@ -202,6 +402,8 @@ export function isStopIncluded(stop, index, stops, settings = defaults) {
     (settings.retainEndpoints && (index === 0 || index === stops.length - 1))
   );
 }
+/** The photos and videos of a journey; older journeys have none. */
+export const projectMedia = (p) => p.media ?? [];
 export function filmDays(p) {
   return p.days.filter(
     (d) => d.included && d.date >= p.startDate && d.date <= p.endDate,
@@ -681,7 +883,7 @@ export function mergeDays(existing, incoming) {
 /** Per-stop timing overrides the film's stop timing for one stop: seconds of
  * standstill, the percentage the car slows down around it when it does not
  * stop, and the shape of the speed change. */
-export const STOP_RAMPS = Object.freeze(["curve", "linear", "abrupt"]);
+export const STOP_RAMPS = SETTING_CHOICES.stopRamp;
 export function validStopTiming(t) {
   return (
     object(t) &&
@@ -696,7 +898,7 @@ export function validStopTiming(t) {
   );
 }
 /** Settings that belong to one journey and are never kept as preferences. */
-export const JOURNEY_SETTINGS = Object.freeze(["endingTitle"]);
+export const JOURNEY_SETTINGS = Object.freeze(["endingTitle", "openingText"]);
 /** The project with the user's saved film settings applied. Each saved value
  * is checked on its own; unknown, outdated or invalid ones keep the default,
  * and journey-specific settings are never taken from preferences. */
@@ -749,10 +951,122 @@ function keys(v, allowed, label) {
   );
 }
 const textField = (x, max) => typeof x === "string" && x.length <= max;
+/** A new entry for a photo or video. The file itself is never part of a
+ * journey: it stays in this browser (see media-library.js) and is found again
+ * by `id`. `null` means "as the film's settings say". */
+export function mediaItem(fields) {
+  return {
+    id: "",
+    kind: "photo",
+    name: "",
+    bytes: 0,
+    width: 0,
+    height: 0,
+    // Length of a video in seconds; 0 for a photo.
+    duration: 0,
+    takenAt: null,
+    lat: null,
+    lng: null,
+    // true: always in the film, false: never, null: automatic selection.
+    use: null,
+    place: { kind: "auto" },
+    seconds: null,
+    // Where the shown part of a video begins, in seconds.
+    trim: 0,
+    // The point of the picture that stays visible when it is cropped.
+    focusX: 0.5,
+    focusY: 0.5,
+    fit: null,
+    style: null,
+    transition: null,
+    caption: "",
+    ...fields,
+  };
+}
+/** Where a photo or video appears: chosen automatically, at a stop, at a moment
+ * of the journey, under the opening or right before the recap. */
+export const MEDIA_PLACES = Object.freeze([
+  "auto",
+  "stop",
+  "moment",
+  "opening",
+  "finale",
+]);
+function validMediaPlace(place) {
+  if (!object(place) || !MEDIA_PLACES.includes(place.kind)) return false;
+  const fields = Object.keys(place).length;
+  if (place.kind === "stop")
+    return fields === 2 && /^[A-Za-z0-9_-]{1,100}$/.test(place.stop ?? "");
+  if (place.kind === "moment") return fields === 2 && validTime(place.time);
+  return fields === 1;
+}
+function validateMedia(media) {
+  assert(
+    Array.isArray(media) && media.length <= limits.media,
+    "too many photos and videos.",
+  );
+  const fields = Object.keys(mediaItem()),
+    ids = new Set(),
+    choice = (key, value) =>
+      value === null || SETTING_CHOICES[key].includes(value),
+    share = (x) => finite(x) && x >= 0 && x <= 1;
+  for (const m of media) {
+    keys(m, fields, "photo or video");
+    assert(
+      typeof m.id === "string" &&
+        /^[A-Za-z0-9_-]{1,100}$/.test(m.id) &&
+        !ids.has(m.id),
+      "duplicate or invalid photo or video ID.",
+    );
+    ids.add(m.id);
+    assert(
+      ["photo", "video"].includes(m.kind) &&
+        textField(m.name, 200) &&
+        finite(m.bytes) &&
+        m.bytes >= 0 &&
+        [m.width, m.height].every((n) => Number.isInteger(n) && n >= 0) &&
+        finite(m.duration) &&
+        m.duration >= 0,
+      "photo or video details are invalid.",
+    );
+    assert(
+      (m.takenAt === null || validTime(m.takenAt)) &&
+        ((m.lat === null && m.lng === null) || validCoord(m.lat, m.lng)),
+      "photo or video time or coordinate is invalid.",
+    );
+    assert(
+      (m.use === null || typeof m.use === "boolean") &&
+        validMediaPlace(m.place) &&
+        (m.seconds === null ||
+          (finite(m.seconds) && m.seconds >= 0.5 && m.seconds <= 20)) &&
+        finite(m.trim) &&
+        m.trim >= 0 &&
+        share(m.focusX) &&
+        share(m.focusY) &&
+        choice("mediaFit", m.fit) &&
+        choice("mediaStyle", m.style) &&
+        choice("mediaTransition", m.transition) &&
+        textField(m.caption, 160),
+      "photo or video selection is invalid.",
+    );
+  }
+}
 export function validateProject(v) {
+  const projectFields = [
+    "schemaVersion",
+    "title",
+    "startDate",
+    "endDate",
+    "days",
+    "settings",
+  ];
+  // Photos, videos and own vehicles are optional: a journey without them, and
+  // every older backup, does not carry the field.
   keys(
     v,
-    ["schemaVersion", "title", "startDate", "endDate", "days", "settings"],
+    Object.hasOwn(v ?? {}, "media")
+      ? [...projectFields, "media"]
+      : projectFields,
     "project",
   );
   assert(v.schemaVersion === 1, "unsupported schema version.");
@@ -780,11 +1094,23 @@ export function validateProject(v) {
   const days = v.days.map((d) =>
     object(d) && !Object.hasOwn(d, "activities") ? { ...d, activities: [] } : d,
   );
-  let activityCount = 0;
+  let activityCount = 0,
+    sectionCount = 0;
+  const dayFields = [
+    "date",
+    "included",
+    "title",
+    "caption",
+    "trace",
+    "stops",
+    "activities",
+  ];
   for (const d of days) {
     keys(
       d,
-      ["date", "included", "title", "caption", "trace", "stops", "activities"],
+      Object.hasOwn(d ?? {}, "transport")
+        ? [...dayFields, "transport"]
+        : dayFields,
       "day",
     );
     assert(
@@ -842,6 +1168,25 @@ export function validateProject(v) {
         "activity interval or travel mode is invalid.",
       );
     }
+    assert(
+      !Object.hasOwn(d, "transport") || Array.isArray(d.transport),
+      "day transport must be an array.",
+    );
+    sectionCount += d.transport?.length ?? 0;
+    assert(sectionCount <= limits.sections, "record limit exceeded.");
+    for (const section of d.transport ?? []) {
+      keys(section, ["start", "end", "vehicle", "path"], "transport section");
+      assert(
+        validTime(section.start) &&
+          validTime(section.end) &&
+          Date.parse(section.end) > Date.parse(section.start) &&
+          section.start.slice(0, 10) === d.date &&
+          (section.vehicle === "car" ||
+            VEHICLE_IDS.includes(section.vehicle)) &&
+          SECTION_PATHS.includes(section.path),
+        "transport section is invalid.",
+      );
+    }
     for (const s of d.stops) {
       const stopFields = [
         "id",
@@ -892,28 +1237,7 @@ export function validateProject(v) {
   // pre-existing fields and unknown fields still fail the strict key check.
   const s = object(v.settings) ? { ...v.settings } : v.settings;
   if (object(s)) {
-    for (const key of [
-      "stopZoom",
-      "showStats",
-      "showCountries",
-      "showStays",
-      "clearLabels",
-      "showOdometer",
-      "countryLanguage",
-      "countryFill",
-      "countryLabelStyle",
-      "revealStops",
-      "mapNames",
-      "stopTiming",
-      "stopPause",
-      "stopSlowdown",
-      "stopRamp",
-      "camera",
-      "carHeading",
-      "opening",
-      "endingTitle",
-      "showCredits",
-    ])
+    for (const key of NEWER_SETTINGS)
       if (!Object.hasOwn(s, key)) s[key] = defaults[key];
   }
   keys(s, Object.keys(defaults), "settings");
@@ -937,59 +1261,28 @@ export function validateProject(v) {
     "showCredits",
     "intro",
     "outro",
+    "autoTransport",
+    "flightLift",
+    "showPhotos",
+    "showVideos",
+    "showOpening",
   ])
     assert(typeof s[k] === "boolean", `${k} must be boolean.`);
-  for (const [k, allowed] of Object.entries({
-    vehicle: ["bmw", "porsche", "defender"],
-    style: [
-      "road-clean",
-      "comic",
-      "postcard",
-      "night",
-      "satellite",
-      "satellite-clean",
-    ],
-    aspect: ["landscape", "portrait", "square"],
-    units: ["km", "mi"],
-    countryLanguage: ["en", "de", "pt-BR"],
-    camera: ["smooth", "follow"],
-    opening: ["direct", "closeup"],
-    countryLabelStyle: ["caps", "plain"],
-    revealStops: ["arrival", "ahead"],
-    mapNames: ["planned", "map"],
-    stopTiming: ["auto", "custom"],
-    stopRamp: STOP_RAMPS,
-    music: ["none", "wander", "open-road"],
-    resolution: [720, 1080],
-    fps: [24, 30, 60],
-  }))
+  for (const [k, allowed] of Object.entries(SETTING_CHOICES))
     assert(allowed.includes(s[k]), `${k} is unsupported.`);
   for (const k of ["paint", "routeColor"])
     assert(
       typeof s[k] === "string" && /^#[0-9a-fA-F]{6}$/.test(s[k]),
       `${k} must be a six-digit color.`,
     );
-  assert(
-    finite(s.duration) && [6, 8, 10, 15, 30, 60, 90].includes(s.duration),
-    "film duration must be 6, 8, 10, 15, 30, 60, or 90 seconds.",
-  );
-  assert(
-    finite(s.volume) && s.volume >= 0 && s.volume <= 1,
-    "music volume is invalid.",
-  );
-  assert(
-    finite(s.stopPause) && s.stopPause >= 0 && s.stopPause <= 10,
-    "stop pause must be 0–10 seconds.",
-  );
-  assert(
-    finite(s.stopSlowdown) && s.stopSlowdown >= 0 && s.stopSlowdown <= 90,
-    "stop slowdown must be 0–90 %.",
-  );
+  for (const [k, [low, high]] of Object.entries(SETTING_RANGES))
+    assert(
+      finite(s[k]) && s[k] >= low && s[k] <= high,
+      `${k} must be ${low}–${high}.`,
+    );
+  assert(Number.isInteger(s.mediaPerStop), "mediaPerStop must be whole.");
   assert(textField(s.endingTitle, 80), "ending title is too long.");
-  assert(
-    finite(s.carHeading) && s.carHeading >= 0 && s.carHeading <= 100,
-    "car steering must be 0–100.",
-  );
+  assert(textField(s.openingText, 80), "opening title is too long.");
   assert(
     finite(s.stopZoom) &&
       s.stopZoom >= 9 &&
@@ -997,5 +1290,6 @@ export function validateProject(v) {
       Number.isInteger(s.stopZoom * 2),
     "close-up zoom must be 9–16 in half-step increments.",
   );
+  if (Object.hasOwn(v, "media")) validateMedia(v.media);
   return structuredClone({ ...v, days, settings: s });
 }
