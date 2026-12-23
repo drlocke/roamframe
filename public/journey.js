@@ -12,7 +12,8 @@
  *    Implausible are a pace the mode cannot reach (a "walk" at 90 km/h, a
  *    "tram" at 160 km/h, see MODE_PACE), a "flight" that ends where it began
  *    or creeps along, and a blip of under BLIP_MINUTES inside other travel.
- * 3. It is far and fast like nothing on the ground: a flight.
+ * 3. It is far and fast like nothing on the ground, or so far without a single
+ *    sample that nobody drove it in that time: a flight.
  * 4. Anything else is the journey's own car. Doubt always means the car.
  */
 import { ROAD_MODES, VEHICLES } from "./transport.js";
@@ -27,6 +28,11 @@ export const SPIKE_KMH = 200;
 /** Unlabelled connections this long and this fast are flights. */
 export const FLIGHT_MIN_KM = 100;
 export const FLIGHT_MIN_KMH = 250;
+/** So is one connection this long without a sample on the way when even the
+ * average, with all waiting and every night, stays above this pace. */
+const SILENT_FLIGHT = Object.freeze({ minKm: 1000, minKmh: 60 });
+const silentFlight = (km, speed) =>
+  km >= SILENT_FLIGHT.minKm && speed >= SILENT_FLIGHT.minKmh;
 /** A labelled flight covers at least this distance between its ends, at least
  * this fast unless it is so far that waiting must be part of the label. */
 const LABELLED_FLIGHT = Object.freeze({ minKm: 30, minKmh: 70, anyKm: 300 });
@@ -175,7 +181,8 @@ export function classifyEdge(a, b, label = null) {
       (label === "flight" && believable) ||
       (!(label === "rail" && believable) &&
         km >= FLIGHT_MIN_KM &&
-        speed >= FLIGHT_MIN_KMH),
+        speed >= FLIGHT_MIN_KMH) ||
+      (!(label && believable) && silentFlight(km, speed)),
     mode = flight ? "flight" : (believable && label) || "drive";
   return {
     km,
@@ -262,7 +269,8 @@ export function classifyJourney(points, activities, landings = []) {
   for (const run of runs(edges, airborne))
     if (run.key && sum(edges, run, "km") >= FLIGHT_MIN_KM)
       for (let i = run.from; i < run.to; i++) edges[i].mode = "flight";
-  for (const edge of edges) edge.mode ??= "drive";
+  for (const edge of edges)
+    edge.mode ??= silentFlight(edge.km, edge.speed) ? "flight" : "drive";
   absorbBlips(edges);
   let flight = 0,
     previous = -2;

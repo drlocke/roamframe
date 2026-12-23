@@ -250,6 +250,14 @@ test("Closing framing uses exact Mercator for polar and antimeridian routes", ()
     stop("2026-06-01T08:00:00+02:00", 72, 179),
     stop("2026-06-01T17:00:00+02:00", 84, -178),
   ];
+  // Without this label so long a silence would count as a flight.
+  p.days[0].activities = [
+    {
+      start: "2026-06-01T08:00:00+02:00",
+      end: "2026-06-01T17:00:00+02:00",
+      mode: "drive",
+    },
+  ];
   assertFits(p, 1080, 1920);
   const plan = prepareFilm(p),
     native = endingCamera(plan, 1080, 1920),

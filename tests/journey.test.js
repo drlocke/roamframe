@@ -65,6 +65,24 @@ test("Flights are recognised from labels or speed, never routed by road", () => 
   );
 });
 
+test("A long silence is a flight only when nobody could have driven it", () => {
+  const athens = at(0, 37.94, 23.95),
+    later = (hours, lat, lng) => ({
+      ...at(0, lat, lng),
+      time: new Date(Date.UTC(2026, 4, 9, 8 + hours)).toISOString(),
+    });
+  // 2,200 km within a day and an hour, waiting and sleeping included.
+  assert.equal(classifyEdge(athens, later(25, 55.62, 12.65)).mode, "flight");
+  // The same way within three days may well have been a drive.
+  assert.equal(classifyEdge(athens, later(72, 55.62, 12.65)).mode, "drive");
+  // So may a night on the motorway, and any drive the recording confirms.
+  assert.equal(classifyEdge(athens, later(9, 43.3, 18)).mode, "drive");
+  assert.equal(
+    classifyEdge(athens, later(25, 55.62, 12.65), "drive").mode,
+    "drive",
+  );
+});
+
 test("Normal motorway sampling is not a gap; missing samples are", () => {
   // 12 km in 5 minutes: ordinary sparse sampling at speed.
   assert.equal(classifyEdge(at(0, 48, 9), at(5, 48.108, 9)).gap, false);
