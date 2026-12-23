@@ -4,6 +4,7 @@ import {
   copyFile,
   writeFile,
   readFile,
+  readdir,
   cp,
   mkdtemp,
   rm,
@@ -11,7 +12,7 @@ import {
 import path from "node:path";
 import os from "node:os";
 import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 import { createHash } from "node:crypto";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -34,6 +35,45 @@ for (const [name, digest] of Object.entries(provenance.sha256)) {
     throw new Error(
       `Preferred source changed without updated provenance: ${name}`,
     );
+}
+/** A tar archive of a folder in name order, without dates and owners, so the
+ * same sources give the same archive on every system. */
+async function tarball(folder) {
+  const names = (
+      await readdir(folder, { recursive: true, withFileTypes: true })
+    )
+      .filter((entry) => entry.isFile())
+      .map((entry) =>
+        path
+          .relative(folder, path.join(entry.parentPath, entry.name))
+          .replaceAll(path.sep, "/"),
+      )
+      .sort(),
+    parts = [];
+  for (const name of names) {
+    if (Buffer.byteLength(name) > 100)
+      throw new Error(`Name too long: ${name}`);
+    const data = await readFile(path.join(folder, name)),
+      header = Buffer.alloc(512),
+      octal = (n, size) => `${n.toString(8).padStart(size - 1, "0")}\0`;
+    header.write(name, 0);
+    header.write(octal(0o644, 8), 100);
+    header.write(octal(0, 8), 108);
+    header.write(octal(0, 8), 116);
+    header.write(octal(data.length, 12), 124);
+    header.write(octal(0, 12), 136);
+    header.write("        0", 148);
+    header.write("ustar\x0000", 257);
+    header.write(
+      `${header
+        .reduce((sum, byte) => sum + byte, 0)
+        .toString(8)
+        .padStart(6, "0")}\0 `,
+      148,
+    );
+    parts.push(header, data, Buffer.alloc(-data.length & 511));
+  }
+  return Buffer.concat([...parts, Buffer.alloc(1024)]);
 }
 await mkdir(vendor, { recursive: true });
 await build({
@@ -68,18 +108,10 @@ try {
   });
   for (const name of ["media-codecs-entry.mjs", "vendor-media.mjs"])
     await cp(path.join(root, "scripts", name), path.join(staging, name));
-  execFileSync("tar", [
-    "--sort=name",
-    "--mtime=@0",
-    "--owner=0",
-    "--group=0",
-    "--numeric-owner",
-    "-czf",
+  await writeFile(
     path.join(vendor, "media-sources.tar.gz"),
-    "-C",
-    staging,
-    ".",
-  ]);
+    gzipSync(await tarball(staging), { level: 9 }),
+  );
 } finally {
   await rm(staging, { recursive: true, force: true });
 }
@@ -100,9 +132,9 @@ await writeFile(
   path.join(vendor, "MEDIA-LICENSES.md"),
   `# Browser media dependencies
 
-The browser video encoder/muxer bundle contains **Mediabunny ${version}**, copyright Vanilagy and contributors, under Mozilla Public License 2.0. The complete MPL is supplied in **MEDIA-MPL-2.0.txt**. The application's original MIT source is separate.
+The browser video bundle contains **Mediabunny ${version}**, copyright Vanilagy and contributors, under Mozilla Public License 2.0. The complete MPL is supplied in **MEDIA-MPL-2.0.txt**. The application's original MIT source is separate.
 
-Complete preferred TypeScript source, all pinned shared parser helpers missing from the npm source package, original metadata/licenses, and the Roamframe bundle entry/build script are supplied in **media-sources.tar.gz**. The shared sources' upstream version, URL and hashes are in **scripts/media-shared/PROVENANCE.json**. Core library source is unmodified; Roamframe exports only the canvas H.264 encoder and MP4 muxer interfaces it needs. Preserve these source/license notices when redistributing.
+Complete preferred TypeScript source, all pinned shared parser helpers missing from the npm source package, original metadata/licenses, and the Roamframe bundle entry/build script are supplied in **media-sources.tar.gz**. The shared sources' upstream version, URL and hashes are in **scripts/media-shared/PROVENANCE.json**. Core library source is unmodified; Roamframe exports only the interfaces it needs: the canvas H.264 encoder and MP4 muxer for the film, and the MP4, MOV, WebM and Matroska readers for videos people add to it. Preserve these source/license notices when redistributing.
 
 Upstream source: https://github.com/Vanilagy/mediabunny/tree/v${version} . Install development dependencies and run **node scripts/vendor-media.mjs** to rebuild the local browser bundle and source archive. If updating Mediabunny, also update the pinned shared TypeScript sources and provenance; the build rejects a mismatched version/hash.
 
