@@ -5,6 +5,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
 import { readMp4 } from "./mp4-boxes.mjs";
+import { openSettingGroups } from "./setting-groups.js";
 
 const temp = await mkdtemp(path.join(os.tmpdir(), "roamframe-mp4-"));
 const app = await createApp({
@@ -18,6 +19,7 @@ try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ acceptDownloads: true }),
     page = await context.newPage();
+  await openSettingGroups(page);
   await page.addInitScript(() =>
     localStorage.setItem("roamframe-welcome", "seen"),
   );

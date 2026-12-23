@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
 import { readMp4 } from "./mp4-boxes.mjs";
+import { openSettingGroups } from "./setting-groups.js";
 
 const app = await createApp({ production: false });
 const server = app.listen(0);
@@ -44,6 +45,7 @@ async function open(project, { share = false, setup, ...options } = {}) {
     if (response.status() >= 400 && response.url().startsWith(base))
       errors.push(`${response.status()} ${response.url()}`);
   });
+  await openSettingGroups(page);
   await page.addInitScript(
     ({ project, share }) => {
       for (const store of [sessionStorage, localStorage])

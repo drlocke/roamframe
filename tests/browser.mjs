@@ -7,6 +7,7 @@ import path from "node:path";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
 import { Input, BufferSource, ALL_FORMATS } from "mediabunny";
+import { openSettingGroups } from "./setting-groups.js";
 const uiOnly = process.argv.includes("--ui-only");
 const temp = await mkdtemp(path.join(tmpdir(), "roamframe-browser-"));
 /** A port nothing else uses, so suites can run side by side. */
@@ -82,6 +83,7 @@ try {
     if (/\/(?:api|auth)(?:\/|$)/.test(new URL(request.url()).pathname))
       privateRequests.push(request.url());
   });
+  await openSettingGroups(page);
   await page.addInitScript(() =>
     sessionStorage.setItem("roamframe-welcome", "seen"),
   );
@@ -631,6 +633,7 @@ try {
   });
   const phone = await mobile.newPage();
   phone.on("pageerror", (e) => errors.push(e.message));
+  await openSettingGroups(phone);
   await phone.addInitScript(() =>
     sessionStorage.setItem("roamframe-welcome", "seen"),
   );
@@ -832,6 +835,30 @@ try {
     await unsupportedPage.locator("#codecNote").textContent(),
     /unsupported/i,
   );
+  // The film panel's groups: most start closed, say what they are set to, and
+  // stay the way they were left.
+  const group = (id) => unsupportedPage.locator(`#${id}`),
+    isOpen = (id) => group(id).evaluate((element) => element.open);
+  await unsupportedPage.locator("#tab-film").click();
+  assert.equal(await isOpen("mapSettings"), true);
+  assert.equal(await isOpen("cameraSettings"), false);
+  assert.match(
+    await group("cameraSettings").locator(".setting-brief").textContent(),
+    /^Smooth glide, City$/,
+  );
+  await group("cameraSettings").locator("summary").click();
+  await unsupportedPage
+    .locator('[data-setting="camera"]')
+    .selectOption("follow");
+  assert.doesNotMatch(
+    await group("cameraSettings").locator(".setting-brief").textContent(),
+    /Smooth glide/,
+  );
+  await group("mapSettings").locator("summary").click();
+  await unsupportedPage.reload();
+  assert.equal(await isOpen("mapSettings"), false);
+  assert.equal(await isOpen("cameraSettings"), true);
+  check("Groups of film settings say what they are set to and stay as left");
   await unsupported.close();
   check(
     "Unsupported recorder state keeps editing available and explains export limit",

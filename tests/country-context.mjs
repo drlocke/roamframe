@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
+import { openSettingGroups } from "./setting-groups.js";
 const app = await createApp({ production: false }),
   server = app.listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
@@ -24,6 +25,7 @@ try {
   page.on("request", (request) =>
     requests.push(new URL(request.url()).pathname),
   );
+  await openSettingGroups(page);
   await page.addInitScript(() => {
     sessionStorage.setItem("roamframe-welcome", "seen");
     window.countryCreditPaints = [];

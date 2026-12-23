@@ -1017,6 +1017,77 @@ body:has(.expanded) {
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
+/* A closed group shows its current choice beside the heading. */
+.setting-group {
+  margin: 0 -10px;
+  border-top: 1px solid var(--line);
+}
+.setting-group:first-of-type {
+  margin-top: 22px;
+}
+.setting-group > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+.setting-group > summary::-webkit-details-marker {
+  display: none;
+}
+.setting-group > summary:hover {
+  background: var(--paper);
+}
+.settings-content .setting-group h3 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  flex: none;
+  font-size: 13.5px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+.setting-brief {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12.5px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.setting-brief i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  vertical-align: -2px;
+}
+.setting-group[open] > summary > .setting-brief {
+  visibility: hidden;
+}
+.setting-group > summary::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 3px 0 0;
+  border: solid var(--muted);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.setting-group[open] > summary::after {
+  margin-top: 4px;
+  transform: rotate(225deg);
+}
+.setting-group > div {
+  padding: 0 10px 20px;
+}
 .settings-content hr,
 dialog hr {
   border: 0;

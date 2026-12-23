@@ -583,392 +583,491 @@
               A look sets many film settings at once. You can change all of
               them.
             </p>
-            <h3>Map</h3>
-            <label
-              >Map style<select data-setting="style">
-                <option value="road-clean">
-                  Clean road atlas · no video credit
-                </option>
-                <option value="comic">
-                  Detailed road map · credit required
-                </option>
-                <option value="postcard">
-                  Soft road map · credit required
-                </option>
-                <option value="night">Night road map · credit required</option>
-                <option value="satellite-clean">
-                  Satellite · clean (2000 / 30 m)
-                </option>
-                <option value="satellite">
-                  Satellite · detailed (2016 / 10 m, credit required)
-                </option>
-              </select></label
-            >
-            <p id="satelliteHint" class="hint satellite-hint" hidden>
-              Satellite imagery is historical; extra zoom cannot add detail.
-            </p>
-            <p id="atlasHint" class="hint" hidden>
-              A public-domain regional atlas with no credits inside your video,
-              including the overview. Fewer small roads and less close-up
-              detail; your imported red GPS trace stays unchanged.
-            </p>
-            <h3>Format</h3>
-            <label
-              >Frame<select data-setting="aspect">
-                <option value="landscape">Landscape · 16:9</option>
-                <option value="portrait" selected>
-                  Instagram Story · 9:16
-                </option>
-                <option value="square">Square · 1:1</option>
-              </select></label
-            ><label
-              >Total film length<select data-setting="duration">
-                <option value="6">6 seconds · quick transition</option>
-                <option value="8" selected>8 seconds · Story insert</option>
-                <option value="10">10 seconds · a little longer</option>
-                <option value="15">15 seconds · short chapter</option>
-                <option value="30">30 seconds · full journey</option>
-                <option value="60">60 seconds · extended</option>
-                <option value="90">90 seconds · extended</option>
-              </select></label
-            >
-            <p class="hint">
-              A short, silent insert between your photos and videos. Included
-              days share the available time; the opening and closing zooms are
-              brief.
-            </p>
-            <h3>Close-ups</h3>
-            <div class="zoom-control">
-              <label for="stopZoom" class="zoom-label">
-                <span>Close-up zoom</span>
-                <output id="zoomLevel" for="stopZoom" aria-live="off"
-                  >City</output
-                >
-              </label>
-              <input
-                id="stopZoom"
-                type="range"
-                data-setting="stopZoom"
-                min="9"
-                max="16"
-                step="0.5"
-                value="11.5"
-                aria-describedby="zoomHint"
-              />
-              <div class="zoom-scale" aria-hidden="true">
-                <span>Regional</span
-                ><span id="zoomMaxLabel">Magnified atlas</span>
-              </div>
-              <p class="hint" id="zoomHint">
-                Move the slider to see a selected stop at this zoom. It sets the
-                opening and stop close-ups.
-              </p>
-              <button
-                id="previewZoom"
-                class="quiet zoom-preview-button"
-                type="button"
-                aria-controls="preview"
-              >
-                <svg class="icon" aria-hidden="true">
-                  <use href="#i-target" /></svg
-                >Preview at a stop
-              </button>
-              <div id="zoomExampleWrap" class="zoom-example" hidden>
-                <canvas
-                  id="zoomExample"
-                  width="300"
-                  height="200"
-                  aria-label="Live detail from the journey preview"
-                ></canvas>
-                <p id="zoomExampleStatus">Live detail from your preview</p>
-                <p id="zoomExampleCredit" class="zoom-credit"></p>
-              </div>
-            </div>
-            <h3>Output</h3>
-            <div class="two-col">
-              <label
-                >Resolution<select data-setting="resolution">
-                  <option value="720">720p</option>
-                  <option value="1080" selected>1080p</option>
-                </select></label
-              ><label
-                >Target frame rate<select data-setting="fps">
-                  <option value="24">24 fps</option>
-                  <option value="30" selected>30 fps</option>
-                  <option value="60">60 fps · smoother, larger file</option>
-                </select></label
-              >
-            </div>
-            <h3>Route &amp; labels</h3>
-            <label
-              >Driven trail color<input
-                type="color"
-                data-setting="routeColor"
-                value="#dc3545" /></label
-            ><label class="switch-line"
-              ><input type="checkbox" data-setting="showLabels" checked />Stop
-              labels</label
-            ><label class="switch-line"
-              ><input type="checkbox" data-setting="showStays" checked />Keep
-              overnight places on the map</label
-            ><label class="switch-line"
-              ><input type="checkbox" data-setting="clearLabels" checked />Keep
-              place names clear of the route</label
-            ><label
-              >Town names of the atlas<select data-setting="mapNames">
-                <option value="planned">Above the route, beside it</option>
-                <option value="map">Drawn by the map</option>
-              </select></label
-            ><label
-              >Show stop names<select data-setting="revealStops">
-                <option value="arrival">When the car arrives</option>
-                <option value="ahead">Ahead of the car</option>
-              </select></label
-            >
-            <h3>Countries</h3>
-            <label id="countryContextControl" class="switch-line">
-              <input
-                type="checkbox"
-                data-setting="showCountries"
-                checked
-                aria-describedby="countryContextHint"
-              />Country borders, names &amp; flags
-            </label>
-            <label class="switch-line"
-              ><input type="checkbox" data-setting="countryFill" />Tint
-              countries in their flag colours</label
-            >
-            <label
-              >Country name style<select data-setting="countryLabelStyle">
-                <option value="caps">Spaced capitals</option>
-                <option value="plain">Like place names</option>
-              </select></label
-            >
-            <p id="countryContextHint" class="hint">
-              Country context fades at close zoom. Names or flags are omitted
-              where they would touch the route or city labels. Available in the
-              clean road atlas and satellite views; the other road maps name
-              countries themselves.
-            </p>
-            <h3>Pace at stops</h3>
-            <label
-              >Stop timing<select data-setting="stopTiming">
-                <option value="auto">Automatic</option>
-                <option value="custom">Same for every stop</option>
-              </select></label
-            >
-            <div class="two-col">
-              <label
-                >Pause (seconds)<input
-                  type="number"
-                  data-setting="stopPause"
-                  min="0"
-                  max="10"
-                  step="0.1" /></label
-              ><label
-                >Slow down around it (%)<input
-                  type="number"
-                  data-setting="stopSlowdown"
-                  min="0"
-                  max="90"
-                  step="5"
-              /></label>
-            </div>
-            <label
-              >Speed ramp<select data-setting="stopRamp">
-                <option value="curve">Smooth curve</option>
-                <option value="linear">Linear</option>
-                <option value="abrupt">Abrupt</option>
-              </select></label
-            >
-            <p class="hint" id="stopTimingHint">
-              Automatic pauses briefly where the film has time and otherwise
-              drives through. With a pause the car comes to a halt; without one
-              it slows down to the chosen share around the stop. Pauses come out
-              of the film length. Each stop can have its own timing in its
-              editor.
-            </p>
-            <h3>Camera, opening &amp; ending</h3>
-            <label
-              >Camera<select data-setting="camera">
-                <option value="smooth">Smooth glide</option>
-                <option value="follow">Close follow</option>
-              </select></label
-            >
-            <div class="two-col">
-              <label class="switch-line"
-                ><input type="checkbox" data-setting="intro" checked />Opening
-                zoom</label
-              ><label class="switch-line"
-                ><input type="checkbox" data-setting="outro" checked />Closing
-                zoom &amp; recap</label
-              >
-            </div>
-            <label
-              >Opening<select data-setting="opening">
-                <option value="direct">Straight to the drive</option>
-                <option value="closeup">Close-up of the departure first</option>
-              </select></label
-            >
-            <label id="tripStatsControl" class="switch-line">
-              <input
-                type="checkbox"
-                data-setting="showStats"
-                checked
-                aria-describedby="tripStatsHint"
-              />Trip stats at the end
-            </label>
-            <p id="tripStatsHint" class="hint">
-              Shows estimated route distance, included days, story stops and
-              overnight stays when recorded. The closing zoom keeps the full
-              route in view.
-            </p>
-            <label
-              >Ending title<input
-                type="text"
-                data-setting="endingTitle"
-                maxlength="80"
-                placeholder="Automatic: departure → destination"
-            /></label>
-            <section id="titleSettings">
-              <h3>Titles &amp; text</h3>
-              <label
-                >Text style<select data-setting="textStyle">
-                  <option value="editorial">Editorial · classic serif</option>
-                  <option value="bold">Bold · large and heavy</option>
-                  <option value="minimal">Minimal · small and light</option>
-                </select></label
-              >
-              <div class="two-col">
+            <details class="setting-group" id="mapSettings" open>
+              <summary>
+                <h3>Map</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
                 <label
-                  >Text animation<select data-setting="textMotion">
-                    <option value="none">None</option>
-                    <option value="fade">Fade</option>
-                    <option value="rise">Fade and rise</option>
+                  >Map style<select data-setting="style" data-brief>
+                    <option value="road-clean">
+                      Clean road atlas · no video credit
+                    </option>
+                    <option value="comic">
+                      Detailed road map · credit required
+                    </option>
+                    <option value="postcard">
+                      Soft road map · credit required
+                    </option>
+                    <option value="night">
+                      Night road map · credit required
+                    </option>
+                    <option value="satellite-clean">
+                      Satellite · clean (2000 / 30 m)
+                    </option>
+                    <option value="satellite">
+                      Satellite · detailed (2016 / 10 m, credit required)
+                    </option>
+                  </select></label
+                >
+                <p id="satelliteHint" class="hint satellite-hint" hidden>
+                  Satellite imagery is historical; extra zoom cannot add detail.
+                </p>
+                <p id="atlasHint" class="hint" hidden>
+                  A public-domain regional atlas with no credits inside your
+                  video, including the overview. Fewer small roads and less
+                  close-up detail; your imported red GPS trace stays unchanged.
+                </p>
+              </div>
+            </details>
+            <details class="setting-group" id="formatSettings" open>
+              <summary>
+                <h3>Format &amp; length</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <label
+                  >Frame<select data-setting="aspect" data-brief>
+                    <option value="landscape">Landscape · 16:9</option>
+                    <option value="portrait" selected>
+                      Instagram Story · 9:16
+                    </option>
+                    <option value="square">Square · 1:1</option>
                   </select></label
                 ><label
-                  >Language in the film<select data-setting="countryLanguage">
-                    <option value="en" lang="en">English</option>
-                    <option value="de" lang="de">Deutsch</option>
-                    <option value="pt-BR" lang="pt-BR">Português</option>
-                  </select></label
-                >
-              </div>
-              <label class="switch-line"
-                ><input type="checkbox" data-setting="showOpening" />Opening
-                title</label
-              >
-              <label
-                >Opening text<input
-                  type="text"
-                  data-setting="openingText"
-                  data-needs="showOpening"
-                  maxlength="80"
-                  placeholder="Automatic: journey title or month"
-                  aria-describedby="openingTextHint"
-              /></label>
-              <label
-                >Opening title stays (seconds)<input
-                  type="number"
-                  data-setting="openingSeconds"
-                  data-needs="showOpening"
-                  min="1"
-                  max="5"
-                  step="0.1"
-              /></label>
-              <p class="hint" id="openingTextHint">
-                The title comes before the drive and makes the film longer.
-                Without a text of your own it shows the journey’s title, or the
-                month when that title would give a destination away.
-              </p>
-              <label
-                >Day cards<select data-setting="dayCards">
-                  <option value="none">None</option>
-                  <option value="date">Date · Tue 9 June</option>
-                  <option value="day">Number · Day 3</option>
-                  <option value="title">Chapter title</option>
-                </select></label
-              >
-              <label class="switch-line"
-                ><input type="checkbox" data-setting="showCaptions" />Chapter
-                text</label
-              >
-              <label class="switch-line"
-                ><input type="checkbox" data-setting="showOdometer" />Date &amp;
-                distance counter</label
-              >
-              <div class="two-col">
-                <label
-                  >Recap numbers<select
-                    data-setting="statsMotion"
-                    data-needs="outro showStats"
+                  >Time for the journey<select
+                    data-setting="duration"
+                    data-brief
                   >
-                    <option value="count">Count up</option>
-                    <option value="fade">Fade in</option>
+                    <option value="6">6 seconds · quick transition</option>
+                    <option value="8" selected>8 seconds · quick insert</option>
+                    <option value="10">10 seconds · a little longer</option>
+                    <option value="15">15 seconds · short chapter</option>
+                    <option value="30">30 seconds · full journey</option>
+                    <option value="60">60 seconds · extended</option>
+                    <option value="90">90 seconds · extended</option>
                   </select></label
-                ><label
-                  >Extra recap time (s)<input
-                    type="number"
-                    data-setting="recapSeconds"
-                    data-needs="outro showStats"
-                    min="0"
-                    max="5"
-                    step="0.5"
-                /></label>
+                >
+                <p class="hint" id="durationHint">
+                  Included days share the time for the journey. A title, photos
+                  and videos add to it. The time beside the preview counts
+                  everything.
+                </p>
+                <div class="two-col">
+                  <label
+                    >Resolution<select data-setting="resolution">
+                      <option value="720">720p</option>
+                      <option value="1080" selected>1080p</option>
+                    </select></label
+                  ><label
+                    >Target frame rate<select data-setting="fps">
+                      <option value="24">24 fps</option>
+                      <option value="30" selected>30 fps</option>
+                      <option value="60">60 fps · smoother, larger file</option>
+                    </select></label
+                  >
+                </div>
               </div>
-              <label class="switch-line"
-                ><input
-                  type="checkbox"
-                  data-setting="showModes"
-                  data-needs="outro showStats"
-                  checked
-                />Distance by plane, train and boat in the recap</label
-              >
-            </section>
-            <section id="transitionSettings">
-              <h3>Start &amp; end of the film</h3>
-              <div class="two-col">
+            </details>
+            <details class="setting-group" id="titleSettings">
+              <summary>
+                <h3>Titles &amp; text</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
                 <label
-                  >The film starts<select data-setting="filmStart">
-                    <option value="none">Right away</option>
-                    <option value="black">From black</option>
-                    <option value="white">From white</option>
-                    <option value="blur">Out of a blur</option>
+                  >Text style<select data-setting="textStyle" data-brief>
+                    <option value="editorial">Editorial · classic serif</option>
+                    <option value="bold">Bold · large and heavy</option>
+                    <option value="minimal">Minimal · small and light</option>
+                  </select></label
+                >
+                <div class="two-col">
+                  <label
+                    >Text animation<select data-setting="textMotion">
+                      <option value="none">None</option>
+                      <option value="fade">Fade</option>
+                      <option value="rise">Fade and rise</option>
+                    </select></label
+                  ><label
+                    >Language in the film<select data-setting="countryLanguage">
+                      <option value="en" lang="en">English</option>
+                      <option value="de" lang="de">Deutsch</option>
+                      <option value="pt-BR" lang="pt-BR">Português</option>
+                    </select></label
+                  >
+                </div>
+                <label class="switch-line"
+                  ><input
+                    type="checkbox"
+                    data-setting="showOpening"
+                    data-brief
+                  />Opening title</label
+                >
+                <label
+                  >Opening text<input
+                    type="text"
+                    data-setting="openingText"
+                    data-needs="showOpening"
+                    maxlength="80"
+                    placeholder="Automatic: journey title or month"
+                    aria-describedby="openingTextHint"
+                /></label>
+                <label
+                  >Opening title stays (seconds)<input
+                    type="number"
+                    data-setting="openingSeconds"
+                    data-needs="showOpening"
+                    min="1"
+                    max="5"
+                    step="0.1"
+                /></label>
+                <p class="hint" id="openingTextHint">
+                  The title comes before the drive and makes the film longer.
+                  Without a text of your own it shows the journey’s title, or
+                  the month when that title would give a destination away.
+                </p>
+                <label
+                  >Day cards<select data-setting="dayCards">
+                    <option value="none">None</option>
+                    <option value="date">Date · Tue 9 June</option>
+                    <option value="day">Number · Day 3</option>
+                    <option value="title">Chapter title</option>
+                  </select></label
+                >
+                <label class="switch-line"
+                  ><input type="checkbox" data-setting="showCaptions" />Chapter
+                  text</label
+                >
+                <label class="switch-line"
+                  ><input type="checkbox" data-setting="showOdometer" />Date
+                  &amp; distance counter</label
+                >
+              </div>
+            </details>
+            <details class="setting-group" id="transitionSettings">
+              <summary>
+                <h3>Opening &amp; ending</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <div class="two-col">
+                  <label
+                    >The film starts<select
+                      data-setting="filmStart"
+                      data-brief="not none"
+                    >
+                      <option value="none">Right away</option>
+                      <option value="black">From black</option>
+                      <option value="white">From white</option>
+                      <option value="blur">Out of a blur</option>
+                    </select></label
+                  ><label
+                    >The film ends<select
+                      data-setting="filmEnd"
+                      data-brief="not none"
+                    >
+                      <option value="none">Right away</option>
+                      <option value="black">Into black</option>
+                      <option value="white">Into white</option>
+                      <option value="blur">Into a blur</option>
+                    </select></label
+                  >
+                </div>
+                <p class="hint">
+                  A soft start and end suit a film that stands alone. Between
+                  your own photos and videos, “Right away” cuts cleanly.
+                </p>
+                <div class="two-col">
+                  <label class="switch-line"
+                    ><input
+                      type="checkbox"
+                      data-setting="intro"
+                      checked
+                    />Opening zoom</label
+                  ><label class="switch-line"
+                    ><input
+                      type="checkbox"
+                      data-setting="outro"
+                      checked
+                    />Closing zoom &amp; recap</label
+                  >
+                </div>
+                <label
+                  >Opening<select data-setting="opening">
+                    <option value="direct">Straight to the drive</option>
+                    <option value="closeup">
+                      Close-up of the departure first
+                    </option>
+                  </select></label
+                >
+                <label id="tripStatsControl" class="switch-line">
+                  <input
+                    type="checkbox"
+                    data-setting="showStats"
+                    data-brief
+                    checked
+                    aria-describedby="tripStatsHint"
+                  />Trip stats at the end
+                </label>
+                <p id="tripStatsHint" class="hint">
+                  Shows estimated route distance, included days, story stops and
+                  overnight stays when recorded. The closing zoom keeps the full
+                  route in view.
+                </p>
+                <label
+                  >Ending title<input
+                    type="text"
+                    data-setting="endingTitle"
+                    maxlength="80"
+                    placeholder="Automatic: departure → destination"
+                /></label>
+                <div class="two-col">
+                  <label
+                    >Recap numbers<select
+                      data-setting="statsMotion"
+                      data-needs="outro showStats"
+                    >
+                      <option value="count">Count up</option>
+                      <option value="fade">Fade in</option>
+                    </select></label
+                  ><label
+                    >Extra recap time (s)<input
+                      type="number"
+                      data-setting="recapSeconds"
+                      data-needs="outro showStats"
+                      min="0"
+                      max="5"
+                      step="0.5"
+                  /></label>
+                </div>
+                <label class="switch-line"
+                  ><input
+                    type="checkbox"
+                    data-setting="showModes"
+                    data-needs="outro showStats"
+                    checked
+                  />Distance by plane, train and boat in the recap</label
+                >
+              </div>
+            </details>
+            <details class="setting-group" id="cameraSettings">
+              <summary>
+                <h3>Camera &amp; close-ups</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <label
+                  >Camera<select data-setting="camera" data-brief>
+                    <option value="smooth">Smooth glide</option>
+                    <option value="follow">Close follow</option>
+                  </select></label
+                >
+                <div class="zoom-control">
+                  <label for="stopZoom" class="zoom-label">
+                    <span>Close-up zoom</span>
+                    <output
+                      id="zoomLevel"
+                      data-brief
+                      for="stopZoom"
+                      aria-live="off"
+                      >City</output
+                    >
+                  </label>
+                  <input
+                    id="stopZoom"
+                    type="range"
+                    data-setting="stopZoom"
+                    min="9"
+                    max="16"
+                    step="0.5"
+                    value="11.5"
+                    aria-describedby="zoomHint"
+                  />
+                  <div class="zoom-scale" aria-hidden="true">
+                    <span>Regional</span
+                    ><span id="zoomMaxLabel">Magnified atlas</span>
+                  </div>
+                  <p class="hint" id="zoomHint">
+                    Move the slider to see a selected stop at this zoom. It sets
+                    the opening and stop close-ups.
+                  </p>
+                  <button
+                    id="previewZoom"
+                    class="quiet zoom-preview-button"
+                    type="button"
+                    aria-controls="preview"
+                  >
+                    <svg class="icon" aria-hidden="true">
+                      <use href="#i-target" /></svg
+                    >Preview at a stop
+                  </button>
+                  <div id="zoomExampleWrap" class="zoom-example" hidden>
+                    <canvas
+                      id="zoomExample"
+                      width="300"
+                      height="200"
+                      aria-label="Live detail from the journey preview"
+                    ></canvas>
+                    <p id="zoomExampleStatus">Live detail from your preview</p>
+                    <p id="zoomExampleCredit" class="zoom-credit"></p>
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details class="setting-group" id="paceSettings">
+              <summary>
+                <h3>Pace at stops</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <label
+                  >Stop timing<select data-setting="stopTiming" data-brief>
+                    <option value="auto">Automatic</option>
+                    <option value="custom">Same for every stop</option>
+                  </select></label
+                >
+                <div class="two-col">
+                  <label
+                    >Pause (seconds)<input
+                      type="number"
+                      data-setting="stopPause"
+                      min="0"
+                      max="10"
+                      step="0.1" /></label
+                  ><label
+                    >Slow down around it (%)<input
+                      type="number"
+                      data-setting="stopSlowdown"
+                      min="0"
+                      max="90"
+                      step="5"
+                  /></label>
+                </div>
+                <label
+                  >Speed ramp<select data-setting="stopRamp">
+                    <option value="curve">Smooth curve</option>
+                    <option value="linear">Linear</option>
+                    <option value="abrupt">Abrupt</option>
+                  </select></label
+                >
+                <p class="hint" id="stopTimingHint">
+                  Automatic pauses briefly where the film has time and otherwise
+                  drives through. With a pause the car comes to a halt; without
+                  one it slows down to the chosen share around the stop. Pauses
+                  come out of the film length. Each stop can have its own timing
+                  in its editor.
+                </p>
+              </div>
+            </details>
+            <details class="setting-group" id="routeSettings">
+              <summary>
+                <h3>Route &amp; labels</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <label
+                  >Driven trail color<input
+                    type="color"
+                    data-setting="routeColor"
+                    data-brief
+                    value="#dc3545" /></label
+                ><label class="switch-line"
+                  ><input
+                    type="checkbox"
+                    data-setting="showLabels"
+                    checked
+                  />Stop labels</label
+                ><label class="switch-line"
+                  ><input
+                    type="checkbox"
+                    data-setting="showStays"
+                    checked
+                  />Keep overnight places on the map</label
+                ><label class="switch-line"
+                  ><input
+                    type="checkbox"
+                    data-setting="clearLabels"
+                    checked
+                  />Keep place names clear of the route</label
+                ><label
+                  >Town names of the atlas<select data-setting="mapNames">
+                    <option value="planned">Above the route, beside it</option>
+                    <option value="map">Drawn by the map</option>
                   </select></label
                 ><label
-                  >The film ends<select data-setting="filmEnd">
-                    <option value="none">Right away</option>
-                    <option value="black">Into black</option>
-                    <option value="white">Into white</option>
-                    <option value="blur">Into a blur</option>
+                  >Show stop names<select data-setting="revealStops">
+                    <option value="arrival">When the car arrives</option>
+                    <option value="ahead">Ahead of the car</option>
                   </select></label
                 >
               </div>
-              <p class="hint">
-                A soft start and end suit a film that stands alone. Between your
-                own photos and videos, “Right away” cuts cleanly.
-              </p>
-            </section>
-            <h3>Credits &amp; defaults</h3>
-            <label class="switch-line"
-              ><input type="checkbox" data-setting="showCredits" checked />Map
-              credits in the film</label
-            >
-            <p class="hint" id="creditsHint">
-              Shown when the map or route data requires a credit. Turning it off
-              limits how you may share the video.
-            </p>
-            <p class="hint">
-              Silent export. Add music or narration to your Story in Instagram.
-            </p>
-            <button id="resetPreferences" class="quiet full" type="button">
-              Reset film settings to defaults
-            </button>
-            <p class="hint">
-              Film settings are remembered in this browser as the defaults for
-              your next journey. They contain no places, dates, routes or
-              titles.
-            </p>
+            </details>
+            <details class="setting-group" id="countrySettings">
+              <summary>
+                <h3>Countries</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <label id="countryContextControl" class="switch-line">
+                  <input
+                    type="checkbox"
+                    data-setting="showCountries"
+                    data-brief="switch"
+                    checked
+                    aria-describedby="countryContextHint"
+                  />Country borders, names &amp; flags
+                </label>
+                <label class="switch-line"
+                  ><input type="checkbox" data-setting="countryFill" />Tint
+                  countries in their flag colours</label
+                >
+                <label
+                  >Country name style<select data-setting="countryLabelStyle">
+                    <option value="caps">Spaced capitals</option>
+                    <option value="plain">Like place names</option>
+                  </select></label
+                >
+                <p id="countryContextHint" class="hint">
+                  Country context fades at close zoom. Names or flags are
+                  omitted where they would touch the route or city labels.
+                  Available in the clean road atlas and satellite views; the
+                  other road maps name countries themselves.
+                </p>
+              </div>
+            </details>
+            <details class="setting-group" id="creditSettings">
+              <summary>
+                <h3>Credits &amp; defaults</h3>
+                <span class="setting-brief"></span>
+              </summary>
+              <div>
+                <label class="switch-line"
+                  ><input
+                    type="checkbox"
+                    data-setting="showCredits"
+                    checked
+                  />Map credits in the film</label
+                >
+                <p class="hint" id="creditsHint">
+                  Shown when the map or route data requires a credit. Turning it
+                  off limits how you may share the video.
+                </p>
+                <p class="hint">
+                  Silent export. Add music or narration to your Story in
+                  Instagram.
+                </p>
+                <button id="resetPreferences" class="quiet full" type="button">
+                  Reset film settings to defaults
+                </button>
+                <p class="hint">
+                  Film settings are remembered in this browser as the defaults
+                  for your next journey. They contain no places, dates, routes
+                  or titles.
+                </p>
+              </div>
+            </details>
           </div>
           <div
             id="panel-media"

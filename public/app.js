@@ -51,6 +51,7 @@ import { mediaPanel } from "./media-panel.js";
 import { transportPanel } from "./transport-panel.js";
 import { exportPanel } from "./export-panel.js";
 import { looksPanel } from "./looks.js";
+import { settingGroups } from "./setting-groups.js";
 import {
   isSatelliteStyle,
   satelliteInfo,
@@ -532,6 +533,7 @@ const panels = [
   transportPanel(editor),
   exportPanel(editor),
   looksPanel(editor),
+  settingGroups(),
 ];
 function render() {
   const has = !!project;

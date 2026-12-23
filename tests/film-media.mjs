@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
+import { openSettingGroups } from "./setting-groups.js";
 
 const app = await createApp({ production: false }),
   server = app.listen(0);
@@ -16,6 +17,7 @@ try {
     }),
     errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  await openSettingGroups(page);
   await page.addInitScript(() =>
     sessionStorage.setItem("roamframe-welcome", "seen"),
   );
