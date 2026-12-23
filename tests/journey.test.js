@@ -361,22 +361,22 @@ test("Overnight places stay on the map from the car's arrival", () => {
   });
   const route = (date, from, to) =>
     [0, 1, 2, 3].map((k) => ({
-      lat: 47.8,
+      lat: 43.9,
       lng: from + ((to - from) * k) / 3,
       time: `${date}T${String(9 + k * 3).padStart(2, "0")}:00:00.000+02:00`,
     }));
   const days = [
     dayOf("2026-05-09", route("2026-05-09", 8.4, 13.0), [
-      stay("a", "Harbour", "2026-05-09", 47.8, 13.0),
+      stay("a", "Harbour", "2026-05-09", 43.9, 13.0),
     ]),
     dayOf("2026-05-10", route("2026-05-10", 13.0, 19.7), [
-      stay("b", "Stop · 47.800, 19.700", "2026-05-10", 47.8, 19.7),
+      stay("b", "Stop · 43.900, 19.700", "2026-05-10", 43.9, 19.7),
       // A short visit is not a night.
-      stay("c", "Lunch", "2026-05-10", 47.8, 16, 60),
+      stay("c", "Lunch", "2026-05-10", 43.9, 16, 60),
     ]),
     dayOf("2026-05-11", route("2026-05-11", 19.7, 13.004), [
       // A second night in the same town keeps its first label.
-      stay("d", "Harbour", "2026-05-11", 47.8, 13.004),
+      stay("d", "Harbour", "2026-05-11", 43.9, 13.004),
     ]),
     dayOf("2026-05-12", route("2026-05-12", 13.004, 12.0)),
   ];

@@ -125,7 +125,7 @@ test("The cache transform supports portrait, landscape and square output at both
     [720, 720],
   ]) {
     const snapshot = {
-        center: { lat: 40.6, lng: 22.9 },
+        center: { lat: 39.4, lng: 21.7 },
         zoom: 13,
         width: Math.ceil(width * 1.4),
         height: Math.ceil(height * 1.4),
