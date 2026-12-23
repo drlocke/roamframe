@@ -1,8 +1,8 @@
 # Roamframe
 
-Turn a Google Maps Timeline JSON export into a short, editable map film. A chosen car follows the recorded coordinates, the camera visits selected stops, and a red trail marks the journey already travelled. New films use a silent **8-second, 9:16, 1080 × 1920, 30 fps** Instagram Story preset; **Target frame rate** also offers 24 fps and a smoother 60 fps, which renders about twice as long and makes a larger file. The optional ending pairs a fully fitted route with a departure-to-destination heading, original local dates and a clear distance-led recap.
+Turn a Google Maps Timeline export or GPX tracks into a short, editable map film for an Instagram Story. A fitting vehicle follows the recorded coordinates, flights cross the map as an arc, your own photos and videos open at the places where they were taken, and a red trail marks the journey already travelled. New films use a silent **8-second, 9:16, 1080 × 1920, 30 fps** Instagram Story preset; **Target frame rate** also offers 24 fps and a smoother 60 fps, which renders about twice as long and makes a larger file. The optional ending pairs a fully fitted route with a departure-to-destination heading, original local dates and a clear distance-led recap. The interface is available in English and German.
 
-**No sign-in, account, database, or journey upload is required.** Import, editing, preview, backups and video encoding run in the browser. The server serves public application files only. Google still requires a **manual on-device Timeline export**; a website cannot fetch the current Timeline or decrypt Google's encrypted backup. Searches and requested directions are not recorded GPS history.
+**No sign-in, account, database, or journey upload is required.** Import, editing, photos and videos, preview, backups and video encoding run in the browser. The server serves public application files only. Google still requires a **manual on-device Timeline export**; a website cannot fetch the current Timeline or decrypt Google's encrypted backup. Searches and requested directions are not recorded GPS history.
 
 ## Run locally
 
@@ -20,18 +20,19 @@ For deployment, a normal **HTTPS static web host is sufficient**: publish only t
 ## Make a film
 
 1. Follow the [Android / iPhone / computer field guide](docs/IMPORT-GUIDE.md), also available in the app at `/guide.html`. It includes original labelled menu illustrations, real application screenshots and Print / Save as PDF.
-2. Select or drop exported JSON files. Roamframe detects dates, groups original local calendar days and removes duplicates when merging subsequent imports. A calendar then shows which days hold records and how busy each one was; choose the first and last day before anything is evaluated. Only the chosen days are kept.
+2. Select or drop exported JSON or GPX files. Roamframe detects dates, groups original local calendar days and removes duplicates when merging subsequent imports. **Trips found** suggests journeys with nights away from where you usually are; one click chooses their dates. The calendar below shows which days hold records and how busy each one was; choose the first and last day before anything is evaluated. Only the chosen days are kept.
 3. Narrow the inclusive dates in the same calendar if needed, include or exclude days, edit titles/captions and review stops. Daily endpoints and visits of at least 30 minutes are selected by default; thresholds and individual overrides remain adjustable. Skipping or moving a story marker leaves the original trace unchanged.
-4. Choose the vehicle, paint and map. The BMW M3 Touring in Isle of Man Green is the default; Porsche 911 and Land Rover Defender are also available. The car changes in both preview and export. **Close-up zoom** offers levels 9–16 in half-steps, default 11.5, with a live stop preview.
-5. Play, pause and scrub. **Trip stats at the end** uses the closing zoom to frame the whole included route between a departure-to-destination heading and a distance-led recap. The calmer background, nearby pin labels and clear type are designed for a phone-sized Story. Distance is an estimate between recorded samples. Place and overnight counts reflect the available records; the app does not invent countries, hotel bookings or driving time.
-6. Select **Make my film**, keep the tab visible and download the actual video. H.264 MP4 is preferred when browser WebCodecs encoding supports it; WebM is a clearly labelled fallback. MIME types and extensions match the encoder. Rendering may take longer than the film's selected duration. Progress, cancellation and unsupported-browser errors are real. Export is always silent, including when opening old backups with legacy music fields.
-7. Download an editable JSON backup before leaving. Restore it through the import dialog to resume later. Use **Clear session** to remove the current tab's journey and local pending shares.
+4. Pick a **Look** as a starting point, then change whatever you like. Choose the vehicle, paint and map: twelve cars from a small hatchback to a motorhome, with the BMW M3 Touring in Isle of Man Green as the default. Trains, ferries, flights, bicycles and walks get their own vehicle where the recording names them, and every leg can be changed by hand. **Close-up zoom** offers levels 9–16 in half-steps, default 11.5, with a live stop preview.
+5. Add photos and videos in the **Photos** tab. Each finds its place on the route by itself; see [Photos and videos](#photos-and-videos).
+6. Play, pause and scrub. **Trip stats at the end** uses the closing zoom to frame the whole included route between a departure-to-destination heading and a distance-led recap. The calmer background, nearby pin labels and clear type are designed for a phone-sized Story. Distance is an estimate between recorded samples. Place and overnight counts reflect the available records; the app does not invent countries, hotel bookings or driving time.
+7. Select **Make my film** and keep the tab visible; the screen stays on meanwhile. Then **Share** the film straight to another app where the browser supports it, or download it. H.264 MP4 is preferred when browser WebCodecs encoding supports it; WebM is a clearly labelled fallback. MIME types and extensions match the encoder. Rendering may take longer than the film's selected duration. Progress, cancellation and unsupported-browser errors are real. Export is always silent, including when opening old backups with legacy music fields.
+8. Download an editable JSON backup before leaving. Restore it through the import dialog to resume later. Use **Clear session** to remove the current tab's journey, its photos and videos and local pending shares.
 
 ## Session lifetime and privacy
 
-The current journey stays in memory, with best-effort recovery in **this tab's `sessionStorage`**. It survives a normal reload when browser quota allows. It is not a permanent journey library. Large projects, restricted storage or private browsing can prevent recovery; the editor reports this and the open in-memory edit can still be downloaded. Closing a tab normally ends its session, but browser session-restore features can preserve it. Use **Clear session** before leaving a shared device; clearing site data removes browser storage too. Downloaded JSON/videos remain wherever you saved them and must be removed separately.
+The current journey stays in memory, with best-effort recovery in **this tab's `sessionStorage`**. It survives a normal reload when browser quota allows. It is not a permanent journey library. Large projects, restricted storage or private browsing can prevent recovery; the editor reports this and the open in-memory edit can still be downloaded. Photos and videos are kept in a local IndexedDB tied to the tab; they are deleted with the session, when the journey no longer needs them, or a day after the tab was last seen. Closing a tab normally ends its session, but browser session-restore features can preserve it. Use **Clear session** before leaving a shared device; clearing site data removes browser storage too. Downloaded JSON/videos remain wherever you saved them and must be removed separately.
 
-Roamframe does not send imported JSON, routes, stop names or generated videos to its own server. The only journey-derived request is the optional **Fill gaps along roads** action described below: after a confirmation it sends the start and end coordinates of each recording gap to the configured router. There are no Google login cookies, account APIs, analytics or cloud saves. The clean atlas uses fixed global public assets served by this installation; those requests do not identify a viewed map area. Other map styles fetch resources directly from the selected provider, revealing viewed geographic areas and connection metadata such as IP address. See [privacy](public/privacy.html) and [security boundaries](docs/SECURITY.md). The operator must replace the privacy/legal template with real contact, hosting and retention details before public launch.
+Roamframe does not send imported files, routes, stop names, photos, videos or generated films to its own server. The only journey-derived request is the optional **Fill gaps along roads** action described below: after a confirmation it sends the start and end coordinates of each recording gap to the configured router. There are no Google login cookies, account APIs, analytics or cloud saves. The clean atlas uses fixed global public assets served by this installation; those requests do not identify a viewed map area. Other map styles fetch resources directly from the selected provider, revealing viewed geographic areas and connection metadata such as IP address. See [privacy](public/privacy.html) and [security boundaries](docs/SECURITY.md). The operator must replace the privacy/legal template with real contact, hosting and retention details before public launch.
 
 The optional installed Android/Chromium Share Target receives JSON into a temporary **local IndexedDB** queue, deleted on consumption or when expired entries are next accessed after one hour. This is lazy expiry, not a reliable background deletion timer. It never uploads the shared file. The normal picker works everywhere. iPhone receiving through PWA `share_target` is not claimed. Installation simplifies import; it does not automate Google's export or provide background GPS recording.
 
@@ -41,6 +42,7 @@ The optional installed Android/Chromium Share Target receives JSON into a tempor
 - iPhone bare semantic arrays, `geo:` coordinates and minute offsets.
 - Legacy semantic `timelineObjects`, E7 coordinates, waypoint and simplified raw paths.
 - Raw `locations` with E7 coordinates and timestamp/timestampMs; local stationary-cluster detection.
+- GPX 1.0 and 1.1 tracks, routes and waypoints from Komoot, Strava, Garmin, OsmAnd and others; see the [import guide](docs/IMPORT-GUIDE.md#gpx-files-from-komoot-strava-garmin-osmand-and-others).
 - Activity labels (driving, walking, cycling, train, ferry, flight) from `semanticSegments` and legacy `activitySegment` records.
 - Multiple monthly files, duplicate merging, timezone-aware local dates and long/overnight visits. Warnings describe invalid records accurately.
 
@@ -48,9 +50,13 @@ Stops without a place name are named on import after a town within 10 km, using 
 
 Import batches are limited to 50 MiB; projects to 3,660 days, 300,000 trace samples and 20,000 stops. Browser memory and session-storage quota can impose lower practical limits. Restored project backups are strictly validated. Extract legacy Takeout ZIPs before importing JSON; ZIP import is not supported. Takeout is a legacy alternative, not a dependable current on-device export path.
 
-## Travel modes, recording gaps and flights
+## Vehicles, flights and recording gaps
 
-The route connects actual imported samples, and consecutive days join into one continuous journey, including drives across midnight. Google's activity labels decide how each leg is drawn: drives as a solid line, walks dotted with a walker badge, and flights as a dashed arc with an aircraft. Legs without a label are classified by speed; a jump of at least 100 km at 250 km/h or more counts as a flight. Isolated stale points, which Google sometimes places hundreds of kilometres off the route, are removed when they contradict both neighbours at an impossible speed. Trains, cycling and ferries follow their recorded samples with the chosen car icon.
+The route connects actual imported samples, and consecutive days join into one continuous journey, including drives across midnight. Everything is a drive by car unless the recording says otherwise. With **Garage → Use what the recording says** (on by default), activity labels that fit the speed and distance choose the vehicle and the line: drives solid, walks dotted, railways with sleepers, ferries and flights dashed. Without a label, only a jump of at least 100 km at 250 km/h or more counts as a flight. Isolated stale points, which Google sometimes places hundreds of kilometres off the route, are removed when they contradict both neighbours at an impossible speed.
+
+**Other ways to travel** chooses the vehicle for each means of transport: walker, bicycle, motorcycle, coach, regional or high-speed train, tram, ferry or sailing boat, airliner or propeller plane; each can also be your car. **How you travelled**, under each day of the Journey tab, lists that day's legs; each can get another vehicle, another line, or a change of vehicle at any time on the way. **Changing vehicles** sets how one replaces the other, and **Vehicle size** scales them all.
+
+A flight takes the direct way. **Flight path** draws it as a curved arc, a straight line or along the recorded positions, and **Curve of the arc** sets how far it bends. The camera frames the whole flight, and the aircraft lifts off the map and lands again.
 
 A drive with no samples over a long stretch (at least 20 km, or 8 km with seven minutes between samples) is a **recording gap** and appears as a dashed straight line. **Journey → Fill gaps along roads** is an opt-in action. After a confirmation it sends only the start and end coordinate of each gap to an [OSRM](https://project-osrm.org/) router, by default the public FOSSGIS server `routing.openstreetmap.de`. No times, names or other journey data are sent, and requests carry no cookies or referrer. Answers whose endpoints snap more than 1.5 km away, which detour far beyond the straight distance, or which would need more than 250 km/h are rejected; that gap stays dashed. Accepted roads are saved in the journey and its backup, marked as routed rather than recorded, and **Remove road fills** restores the original trace. Films with filled gaps credit _Route gaps © OpenStreetMap contributors_ beside the closing recap and in the source notes.
 
@@ -60,11 +66,27 @@ Distances are estimates rather than navigation distances; flights count their gr
 
 ## Film length and pacing
 
-When the film has time for its selected stops, the car pauses at each one and every day gets the same share of time. When there are too many stops for the chosen length, the film plays as one continuous drive instead: each day gets a quarter of an even share plus a share of the distance travelled, so a 1,200 km day is no longer as brief as a 15 km walk. The camera's zoom is smoothed between pauses rather than following every speed change. Eight seconds suit a few days; for multi-week trips, 15 seconds or more keep the travel legs readable.
+**Time for the journey** is the time the map gets. An opening title, photos and videos come on top, up to the **Longest film**: 60 seconds by default, as much as one Instagram Story takes, or 90. Beyond that pictures are shown a little shorter, and the map gives way last. Longer journeys can be saved as [several clips](#export-and-sharing).
+
+When the film has time for its selected stops, at least 1.2 seconds for each place, the car pauses at each one and every day gets the same share of time. When there are too many stops for the chosen length, the film plays as one continuous drive instead: each day gets a quarter of an even share plus a share of the distance travelled, so a 1,200 km day is no longer as brief as a 15 km walk. The camera's zoom is smoothed between pauses rather than following every speed change. Eight seconds suit a few days; for multi-week trips, 15 seconds or more keep the travel legs readable.
 
 A continuous film opens on its departure city a few zoom levels closer than the drive, never closer than the selected close-up. The camera then widens while the car pulls away from a standstill, so its on-screen speed stays steady and there is no cut. Before the ending the car slows to a halt, the camera holds its framing and the closing overview widens from there. Only the red trail that has been driven is drawn; the route ahead is not previewed.
 
 The default **Smooth glide** camera is computed once for the whole film: the smoothest path near the car's road that gives a little room ahead, meets the car exactly at every stop and before and after the drive, and bends early wherever the car would otherwise drift towards the frame edge. GPS zigzags, sharp bends and single samples never shake the frame, and the car always stays well inside it. **Close follow** keeps the earlier camera, which stays nearer the car and reacts to every turn.
+
+## Photos and videos
+
+The **Photos** tab takes JPEG, PNG, WebP, HEIC and similar photos and MP4, MOV or WebM videos, as far as the browser can decode them. Roamframe reads the time and position from the file and places each one at the matching stop; near-duplicates and surplus pictures are left out automatically. Tap one to see where it appears and why, to move it to another stop, a moment, the opening or the end, to choose the visible part of a picture or the shown part of a video, or to give it its own length, frame, transition and caption.
+
+**Settings** decides for the whole film whether photos and videos are used, where they appear, how many at each stop, how long each is shown, whether they make the film longer or share its length, how they are framed (full screen, card on the map, instant photo), how they move, which transition opens and closes them, and which words stand on them. Videos play without sound.
+
+Files never leave the browser and are not part of a journey backup, which only keeps their name, size, time and position. After restoring a backup, add the same files again and they return to their places.
+
+## Export and sharing
+
+**Quality and clips** beside **Make my film** sets the quality and how the film is saved: **One film**, **Several parts** of at most 15, 30 or 60 seconds that continue each other, or **Daily clips**, one for each day, the last of which ends with the recap of the whole journey. H.264 MP4 at 1080 × 1920 is preferred, with colours and key frames set for Instagram's own compression; WebM is a labelled fallback.
+
+**Share** hands the finished file to another app through the system's share sheet, if the browser offers one. Instagram has to be installed for it to appear there. **Save a picture** exports the whole route as JPEG or PNG, with or without place names, in Story, square or large print size; **Save this frame** does the same with the moment shown in the preview.
 
 ## Maps, labels and Instagram
 
@@ -126,11 +148,12 @@ npx playwright install-deps chromium
 npm run test:browser
 npm run test:import
 npm run test:media
+npm run test:language
 npm run test:mp4
 npm run test:example
 ```
 
-Tests cover import/model logic, static-server boundaries, real editor controls, session isolation and cleanup, desktop/mobile layout, keyboard access, Share Target queue behavior and actual browser video export/playback. A local browser test does not verify every phone, codec, Instagram upload path or hosting setup. Production Node installation uses `npm ci --omit=dev`; static deployment requires no npm installation.
+The GitHub workflow runs every suite before it publishes the site. Tests cover import/model logic, static-server boundaries, real editor controls, session isolation and cleanup, desktop/mobile layout, keyboard access, Share Target queue behavior and actual browser video export/playback. A local browser test does not verify every phone, codec, Instagram upload path or hosting setup. Production Node installation uses `npm ci --omit=dev`; static deployment requires no npm installation.
 
 Back up user work through downloadable journey JSON files. The operator only needs to back up application files and its hosting configuration: this release has no server journey store. Upgrading from an account-based release requires exporting saved journeys before removal; follow the [migration instructions](docs/HOSTING.md#upgrading-from-an-account-based-release). The offline `scripts/account-to-journeys.mjs` utility converts a previous account export into individual strict journey backups.
 
@@ -139,6 +162,7 @@ Back up user work through downloadable journey JSON files. The operator only nee
 ```text
 server.js, app.cjs       optional static HTTP server / Passenger startup
 public/                 complete deployable browser app
+public/locales/         interface translations
 public/docs/            actual screenshots using fictional demo data
 public/vendor/          mapping/media bundles, licences and media source
 examples/               synthetic Timeline fixtures

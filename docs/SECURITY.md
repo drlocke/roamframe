@@ -1,6 +1,6 @@
 # Security and operational boundary
 
-Roamframe 1.4 processes Timeline imports, edits and video exports in the browser. It has **no login, account API, upload endpoint, database or server journey store**. The optional Node process serves intended public files and a basic health response; ordinary HTTPS static hosting can serve the same application.
+Roamframe processes Timeline and GPX imports, photos and videos, edits and video exports in the browser. It has **no login, account API, upload endpoint, database or server journey store**. The optional Node process serves intended public files and a basic health response; ordinary HTTPS static hosting can serve the same application.
 
 ## Public server
 
@@ -21,6 +21,10 @@ Session storage is bounded by the browser. Large projects or restricted storage 
 The Share Target uses a temporary **local IndexedDB** queue, consumed/deleted when the editor opens. Entries older than one hour are discarded on later access. This is lazy expiry, not a timer guaranteed to run while the app is closed. Sharing is a supported Android/Chromium progressive enhancement; actual chooser availability requires physical-device testing. iPhone PWA file receiving is not claimed. Normal file selection remains available.
 
 The service worker caches only named public application assets. It does not cache private journeys, downloaded backups, old auth/API responses, remote provider tiles or journey-specific offline regions. Global country context is a named public shell asset; the larger clean-atlas map data and label glyphs use ordinary browser HTTP caching and are not precached by the service worker. Import validation bounds batch/project sizes and strictly validates restored backups. Story-marker edits are distinct from the retained GPS trace. Treat exported travel JSON and films as sensitive files when deciding where to save/share them.
+
+Photos and videos a user adds are kept in the local IndexedDB `roamframe-media`, tied to the tab that added them. They are deleted with **Clear session**, once neither the journey nor its undo history needs them, or on the next visit a day after their tab was last seen. The journey and its backup hold the file name, size, time and position of each, never the file. Metadata readers treat the files as untrusted input: they read bounded ranges, never execute or fetch anything a file refers to, and a file that cannot be read is refused with a message.
+
+GPX files are read by a small parser that does not expand entities a file defines itself. The finished film is handed to another app only when the user chooses it in the system's share sheet.
 
 ## External map requests and local encoding
 

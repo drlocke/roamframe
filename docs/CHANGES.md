@@ -1,5 +1,17 @@
-# Unreleased
+# Roamframe 1.9
 
+- **Photos and videos.** Add your own pictures and clips; each finds its place on the route by the time and position in its file, and near-duplicates stay out by themselves. For the whole film or a single picture you decide whether, where and how long it appears, how it is framed (full screen, card or instant photo), how it moves, and which of nine transitions opens and closes it. Files stay in the browser and are not part of a backup.
+- **Vehicles for every journey.** Twelve cars, from a small hatchback to a motorhome, plus bicycle, motorcycle, coach, trains, tram, ferry, sailing boat, airliner, propeller plane and a walker. The film uses the car unless the recording clearly says otherwise. **How you travelled** under each day changes the vehicle or the line of any leg, or changes the vehicle on the way.
+- **Flights as an arc.** A flight takes the direct way as a curved arc, a straight line or the recorded positions. The camera frames the whole flight, and the aircraft lifts off and lands.
+- **Trips found.** Importing a long history suggests the journeys in it, above the calendar. The suggestions are worked out in the browser and never stored.
+- **GPX import.** Tracks from Komoot, Strava, Garmin, OsmAnd and others, on their own or together with Timeline files.
+- **Share.** The finished film goes straight to Instagram or another app where the browser offers a share sheet. The screen stays on while a film is made.
+- **Several clips.** A long film can be saved in parts of at most 15, 30 or 60 seconds that continue each other, or as one clip per day.
+- **Save a picture.** The whole route, or the frame shown in the preview, as a still for a Story, a square post or a large print.
+- **Ready for Instagram.** Exports use the High profile, declared BT.709 colours, a key frame every two seconds and a bit rate that leaves Instagram's own compression enough to work with. **Longest film** keeps titles and pictures within the 60 seconds of one Story.
+- **German interface.** The app, the guide and the privacy page are available in German; the language follows the browser and can be changed.
+- **Tidier film settings.** The Film tab is divided into groups that open and close and say what they are set to.
+- **Names on the map are larger** and come in four sizes.
 - **Looks.** Six looks set the film's whole appearance in one undoable step: **Quick insert**, **Photo story**, **Cinematic**, **Day by day**, **Bold** and **Night drive**. They never touch dates, stops, pictures, units, language or the vehicle. **Quick insert** replaces the **Story insert** button and now also resets the text, picture and transition settings; it keeps the map style.
 - **Opening title.** An optional title before the drive shows your own text, the journey's title, or the month or season. It never names a later stop on its own.
 - **Day cards.** Each day can be announced with its date, number or title. On short days one card changes its text in place.
@@ -7,6 +19,9 @@
 - **The map stays visible behind text.** Chapter text and the counter no longer sit in boxes; the map is only shaded softly around the words. The counter moved to the lower left.
 - **One language for the whole film.** **Language in the film**, formerly **Country name language**, now also sets the dates, numbers and words of the titles, the counter and the recap.
 - **Livelier recap.** The numbers count up and come to rest, the finished recap can stay longer, and journeys with flights, trains or boats show those distances. The counter now counts flights with their real distance and agrees with the recap.
+- **Calmer camera.** The zoom no longer jumps where a journey begins with a flight or the film opens with a close-up, and a short film with many places drives through instead of closing in and widening several times a second.
+- **Days without a recorded route** no longer stop the film.
+- Every browser suite runs on GitHub before the site is published.
 
 # Roamframe 1.8
 
