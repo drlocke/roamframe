@@ -349,6 +349,28 @@ try {
     }
     return { opacity, range: lightest - darkest, data: c.toDataURL() };
   }
+  // Nine places in eight seconds: the car passes them. The slider still moves
+  // the camera, and says why it stays further out.
+  const filmZoom = () =>
+    page.locator("#preview").evaluate((c) => +c.dataset.filmZoom);
+  assert.match(await page.locator("#zoomHint").textContent(), /passes/);
+  await page.locator("#stopZoom").focus();
+  await page.keyboard.press("Home");
+  await page.waitForFunction(
+    () => +document.querySelector("#preview").dataset.filmZoom < 7,
+  );
+  const far = await filmZoom();
+  await page.keyboard.press("End");
+  await page.waitForFunction(
+    (before) =>
+      +document.querySelector("#preview").dataset.filmZoom > before + 2,
+    far,
+  );
+  await page.locator("#undoBtn").click();
+  await page.locator("#undoBtn").click();
+  check("The close-up zoom moves the camera of a film without halts as well");
+  await page.locator('[data-setting="duration"]').selectOption("15");
+  assert.match(await page.locator("#zoomHint").textContent(), /selected stop/);
   await page.locator("#journeyTitle").fill("Before a zoom gesture");
   await page.locator("#journeyTitle").press("Tab");
   await page.locator("#stopZoom").evaluate((el) => {
@@ -383,6 +405,30 @@ try {
   assert.equal(await page.locator("#zoomExampleCredit").textContent(), "");
   assert(await page.locator("#atlasHint").isVisible());
   assert.equal((await backup()).project.settings.stopZoom, 16);
+  // The way to the stop ends at the new depth: no cut on arrival.
+  const approach = await page.evaluate(
+    async (saved) => {
+      const { filmState, prepareStory } = await import("./film-story.js"),
+        { validateProject } = await import("./model.js"),
+        { width, height } = document.querySelector("#preview"),
+        plan = prepareStory(validateProject(saved)),
+        at = (time) => filmState(plan, time, width, height);
+      let time = 3;
+      while (at(time).phase === "stop") time += 0.01;
+      while (at(time).phase !== "stop") time += 0.01;
+      // The slider of the preview moves in steps of a twentieth of a second.
+      time = Math.floor((time - 0.03) * 20) / 20;
+      return { time, zoom: at(time).zoom };
+    },
+    (await backup()).project,
+  );
+  await page.locator("#seek").fill(String(approach.time));
+  await page.waitForFunction(
+    (zoom) =>
+      Math.abs(+document.querySelector("#preview").dataset.filmZoom - zoom) <
+      0.01,
+    approach.zoom,
+  );
   check(
     "Live zoom slider reaches regional and magnified atlas views with a painted mini example",
   );
@@ -651,6 +697,8 @@ try {
   await phone.locator("#seek").dispatchEvent("input");
   await phone.waitForFunction(() => document.querySelector("#toast").hidden);
   await phone.locator("#tab-film").click();
+  // Long enough to halt at the nine places of the demo.
+  await phone.locator('[data-setting="duration"]').selectOption("15");
   await phone.locator("#stopZoom").evaluate((el) => {
     el.value = "14";
     el.dispatchEvent(new Event("input", { bubbles: true }));

@@ -82,6 +82,7 @@ let project = null,
   installPrompt = null,
   dirty = false,
   zoomGestureSnapshot = false,
+  zoomOutdated = false,
   zoomPreviewFrame = 0,
   sessionTimer = 0,
   memoryOnly = false,
@@ -909,7 +910,22 @@ function updateZoomReadout() {
     "aria-valuetext",
     `${description} view, zoom ${value}`,
   );
+  $("#zoomHint").textContent =
+    !project ||
+    haltsAnywhere() ||
+    !getFilmPlan(project).days.some((day) => day.storyStops.length)
+      ? t(
+          "Move the slider to see a selected stop at this zoom. It sets the opening and stop close-ups.",
+        )
+      : t(
+          "In this film the car passes its places without stopping, so the camera stays further out. Choose a longer film, or a pause under “Pace at stops”, to get this close.",
+        );
 }
+/** Whether the car halts at any stop of the film. */
+const haltsAnywhere = () =>
+  getFilmPlan(project).days.some((day) =>
+    day.segments.some((segment) => segment.type === "stop"),
+  );
 function previewCloseUp() {
   if (!project) return false;
   const plan = getFilmPlan(project);
@@ -986,8 +1002,15 @@ stopZoom.oninput = () => {
   project.settings.stopZoom = value;
   dirty = true;
   scheduleSessionSave();
-  // The plan reads this camera-only setting from the same project object.
-  // Reuse its route geometry and heading table while the slider is moving.
+  // At a stop the plan reads this setting from the project itself: reuse it
+  // while the slider is moving. The way there is planned anew afterwards. Next
+  // to a flight, and without any halt, the depth is part of the plan.
+  zoomOutdated = true;
+  if (
+    !haltsAnywhere() ||
+    getFilmPlan(project).days.some((day) => day.flights.length)
+  )
+    planZoom();
   updateZoomReadout();
   if (!zoomPreviewFrame)
     zoomPreviewFrame = requestAnimationFrame(() => {
@@ -998,7 +1021,17 @@ stopZoom.oninput = () => {
 for (const event of ["change", "pointerup", "pointercancel", "blur"])
   stopZoom.addEventListener(event, () => {
     zoomGestureSnapshot = false;
+    if (project && zoomOutdated) {
+      planZoom();
+      render();
+    }
   });
+/** Plans the film for the chosen close-up zoom. The camera's way between two
+ * stops depends on it as well. */
+function planZoom() {
+  zoomOutdated = false;
+  invalidateFilm(project);
+}
 $("#previewZoom").onclick = () => {
   if (!previewCloseUp()) toast("Include a story stop to preview a close-up.");
 };
