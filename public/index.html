@@ -414,6 +414,145 @@
             class="settings-content"
             hidden
           >
+            <h3>Look</h3>
+            <div
+              class="looks"
+              role="group"
+              aria-label="Look of the film"
+              aria-describedby="lookStatus"
+            >
+              <button
+                type="button"
+                class="look"
+                data-look="quick"
+                aria-pressed="false"
+                id="reelPreset"
+              >
+                <svg
+                  class="look-art look-quick"
+                  viewBox="0 0 90 108"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="look-route"
+                    d="M22 82C44 78 28 60 46 52s26-10 20-30"
+                  />
+                  <circle cx="66" cy="22" r="3.4" /></svg
+                ><span>Quick insert</span
+                ><small>8 seconds, silent</small></button
+              ><button
+                type="button"
+                class="look"
+                data-look="photos"
+                aria-pressed="false"
+              >
+                <svg
+                  class="look-art look-photos"
+                  viewBox="0 0 90 108"
+                  aria-hidden="true"
+                >
+                  <path class="look-route" d="M14 96C30 92 22 80 34 74" />
+                  <rect
+                    class="look-photo"
+                    x="26"
+                    y="22"
+                    width="44"
+                    height="50"
+                    rx="3"
+                  />
+                  <path
+                    class="look-hill"
+                    d="M26 72V60l12-13 11 11 8-8 13 14v8Z"
+                  />
+                  <circle class="look-sun" cx="58" cy="35" r="5" /></svg
+                ><span>Photo story</span
+                ><small>Title and pictures</small></button
+              ><button
+                type="button"
+                class="look"
+                data-look="cinematic"
+                aria-pressed="false"
+              >
+                <svg
+                  class="look-art look-cinematic"
+                  viewBox="0 0 90 108"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="look-route"
+                    d="M18 82C40 76 34 60 50 54s24-6 24-20"
+                  />
+                  <rect class="look-bar" width="90" height="13" />
+                  <rect class="look-bar" y="95" width="90" height="13" />
+                  <path class="look-line" d="M18 28h26" /></svg
+                ><span>Cinematic</span
+                ><small>Satellite, slow fades</small></button
+              ><button
+                type="button"
+                class="look"
+                data-look="days"
+                aria-pressed="false"
+              >
+                <svg
+                  class="look-art look-days"
+                  viewBox="0 0 90 108"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="look-route"
+                    d="M20 62C40 58 34 42 50 38s22-6 20-18"
+                  />
+                  <circle cx="20" cy="62" r="3" />
+                  <circle cx="46" cy="40" r="3" />
+                  <circle cx="70" cy="20" r="3" />
+                  <text x="16" y="91">3</text>
+                  <path class="look-line" d="M32 82h26M32 90h16" /></svg
+                ><span>Day by day</span
+                ><small>Day cards, distance</small></button
+              ><button
+                type="button"
+                class="look"
+                data-look="bold"
+                aria-pressed="false"
+              >
+                <svg
+                  class="look-art look-bold"
+                  viewBox="0 0 90 108"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="look-route"
+                    d="M16 92C44 86 28 62 48 54s30-8 26-34"
+                  />
+                  <text x="13" y="42">Go</text></svg
+                ><span>Bold</span><small>Loud type, thick line</small></button
+              ><button
+                type="button"
+                class="look"
+                data-look="night"
+                aria-pressed="false"
+              >
+                <svg
+                  class="look-art look-night"
+                  viewBox="0 0 90 108"
+                  aria-hidden="true"
+                >
+                  <path
+                    class="look-road"
+                    d="M0 40C30 34 40 60 90 50M30 108C36 70 60 50 58 0"
+                  />
+                  <path
+                    class="look-route"
+                    d="M20 88C42 82 30 64 48 56s26-8 20-30"
+                  />
+                  <circle cx="68" cy="26" r="3.4" /></svg
+                ><span>Night drive</span><small>Dark, credit required</small>
+              </button>
+            </div>
+            <p id="lookStatus" class="hint">
+              A look sets many film settings at once. You can change all of
+              them.
+            </p>
             <h3>Map</h3>
             <label
               >Map style<select data-setting="style">
@@ -444,9 +583,6 @@
               detail; your imported red GPS trace stays unchanged.
             </p>
             <h3>Format</h3>
-            <button id="reelPreset" class="preset-button">
-              <span>Story insert</span><small>8 s · 1080 × 1920 · silent</small>
-            </button>
             <label
               >Frame<select data-setting="aspect">
                 <option value="landscape">Landscape · 16:9</option>
@@ -558,12 +694,6 @@
                 <option value="arrival">When the car arrives</option>
                 <option value="ahead">Ahead of the car</option>
               </select></label
-            ><label class="switch-line"
-              ><input type="checkbox" data-setting="showCaptions" />Chapter
-              text</label
-            ><label class="switch-line"
-              ><input type="checkbox" data-setting="showOdometer" />Date &amp;
-              distance counter</label
             >
             <h3>Countries</h3>
             <label id="countryContextControl" class="switch-line">
@@ -579,12 +709,6 @@
               countries in their flag colours</label
             >
             <label
-              >Country name language<select data-setting="countryLanguage">
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="pt-BR">Português (Brasil)</option>
-              </select></label
-            ><label
               >Country name style<select data-setting="countryLabelStyle">
                 <option value="caps">Spaced capitals</option>
                 <option value="plain">Like place names</option>
@@ -676,8 +800,127 @@
                 maxlength="80"
                 placeholder="Automatic: departure → destination"
             /></label>
-            <section id="titleSettings"></section>
-            <section id="transitionSettings"></section>
+            <section id="titleSettings">
+              <h3>Titles &amp; text</h3>
+              <label
+                >Text style<select data-setting="textStyle">
+                  <option value="editorial">Editorial · classic serif</option>
+                  <option value="bold">Bold · large and heavy</option>
+                  <option value="minimal">Minimal · small and light</option>
+                </select></label
+              >
+              <div class="two-col">
+                <label
+                  >Text animation<select data-setting="textMotion">
+                    <option value="none">None</option>
+                    <option value="fade">Fade</option>
+                    <option value="rise">Fade and rise</option>
+                  </select></label
+                ><label
+                  >Language in the film<select data-setting="countryLanguage">
+                    <option value="en" lang="en">English</option>
+                    <option value="de" lang="de">Deutsch</option>
+                    <option value="pt-BR" lang="pt-BR">
+                      Português (Brasil)
+                    </option>
+                  </select></label
+                >
+              </div>
+              <label class="switch-line"
+                ><input type="checkbox" data-setting="showOpening" />Opening
+                title</label
+              >
+              <label
+                >Opening text<input
+                  type="text"
+                  data-setting="openingText"
+                  data-needs="showOpening"
+                  maxlength="80"
+                  placeholder="Automatic: journey title or month"
+                  aria-describedby="openingTextHint"
+              /></label>
+              <label
+                >Opening title stays (seconds)<input
+                  type="number"
+                  data-setting="openingSeconds"
+                  data-needs="showOpening"
+                  min="1"
+                  max="5"
+                  step="0.1"
+              /></label>
+              <p class="hint" id="openingTextHint">
+                The title comes before the drive and makes the film longer.
+                Without a text of your own it shows the journey’s title, or the
+                month when that title would give a destination away.
+              </p>
+              <label
+                >Day cards<select data-setting="dayCards">
+                  <option value="none">None</option>
+                  <option value="date">Date · Tue 9 June</option>
+                  <option value="day">Number · Day 3</option>
+                  <option value="title">Chapter title</option>
+                </select></label
+              >
+              <label class="switch-line"
+                ><input type="checkbox" data-setting="showCaptions" />Chapter
+                text</label
+              >
+              <label class="switch-line"
+                ><input type="checkbox" data-setting="showOdometer" />Date &amp;
+                distance counter</label
+              >
+              <div class="two-col">
+                <label
+                  >Recap numbers<select
+                    data-setting="statsMotion"
+                    data-needs="outro showStats"
+                  >
+                    <option value="count">Count up</option>
+                    <option value="fade">Fade in</option>
+                  </select></label
+                ><label
+                  >Extra recap time (s)<input
+                    type="number"
+                    data-setting="recapSeconds"
+                    data-needs="outro showStats"
+                    min="0"
+                    max="5"
+                    step="0.5"
+                /></label>
+              </div>
+              <label class="switch-line"
+                ><input
+                  type="checkbox"
+                  data-setting="showModes"
+                  data-needs="outro showStats"
+                  checked
+                />Distance by plane, train and boat in the recap</label
+              >
+            </section>
+            <section id="transitionSettings">
+              <h3>Start &amp; end of the film</h3>
+              <div class="two-col">
+                <label
+                  >The film starts<select data-setting="filmStart">
+                    <option value="none">Right away</option>
+                    <option value="black">From black</option>
+                    <option value="white">From white</option>
+                    <option value="blur">Out of a blur</option>
+                  </select></label
+                ><label
+                  >The film ends<select data-setting="filmEnd">
+                    <option value="none">Right away</option>
+                    <option value="black">Into black</option>
+                    <option value="white">Into white</option>
+                    <option value="blur">Into a blur</option>
+                  </select></label
+                >
+              </div>
+              <p class="hint">
+                A soft start and end suit a film that stands alone. Between your
+                own photos and videos, “Right away” cuts cleanly.
+              </p>
+            </section>
             <h3>Credits &amp; defaults</h3>
             <label class="switch-line"
               ><input type="checkbox" data-setting="showCredits" checked />Map

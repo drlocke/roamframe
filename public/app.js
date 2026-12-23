@@ -54,6 +54,7 @@ import { garage } from "./garage.js";
 import { mediaPanel } from "./media-panel.js";
 import { transportPanel } from "./transport-panel.js";
 import { exportPanel } from "./export-panel.js";
+import { looksPanel } from "./looks.js";
 import {
   isSatelliteStyle,
   satelliteInfo,
@@ -107,28 +108,6 @@ canvas.addEventListener("mapstate", (event) => {
       : message;
   $("#retryMap").hidden = state !== "error";
 });
-$("#reelPreset").onclick = () => {
-  if (!project) {
-    toast("Import a journey first.");
-    return;
-  }
-  snapshot();
-  Object.assign(project.settings, {
-    aspect: "portrait",
-    resolution: 1080,
-    fps: 30,
-    routeColor: "#dc3545",
-    duration: 8,
-    stopZoom: defaults.stopZoom,
-    music: "none",
-    volume: 0,
-    showCaptions: false,
-    showStats: true,
-    intro: true,
-    outro: true,
-  });
-  changed();
-};
 $("#retryMap").onclick = () => {
   retryRoadMap(canvas);
   paint();
@@ -559,6 +538,7 @@ const panels = [
   mediaPanel(editor),
   transportPanel(editor),
   exportPanel(editor),
+  looksPanel(editor),
 ];
 function render() {
   const has = !!project;
@@ -583,13 +563,9 @@ function render() {
     input.disabled =
       !has ||
       (input.dataset.setting === "showStats" && !project.settings.outro) ||
-      (["showCountries", "countryLanguage", "countryFill"].includes(
-        input.dataset.setting,
-      ) &&
+      (["showCountries", "countryFill"].includes(input.dataset.setting) &&
         !supportsCountryContext(project.settings.style)) ||
-      (["countryLanguage", "countryFill", "countryLabelStyle"].includes(
-        input.dataset.setting,
-      ) &&
+      (["countryFill", "countryLabelStyle"].includes(input.dataset.setting) &&
         !project.settings.showCountries) ||
       (input.dataset.setting === "countryLabelStyle" &&
         !supportsCountryContext(project.settings.style)) ||

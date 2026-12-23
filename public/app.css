@@ -283,6 +283,10 @@ label textarea {
 .switch-line input {
   margin: 0;
 }
+#titleSettings .switch-line {
+  min-height: 40px;
+  margin: 4px 0;
+}
 .switch-line.unavailable {
   color: var(--muted);
 }
@@ -1008,35 +1012,123 @@ body:has(.expanded) {
   padding-top: 0;
   border-top: 0;
 }
+.settings-content section > h3:first-child {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
 .settings-content hr,
 dialog hr {
   border: 0;
   border-top: 1px solid var(--line);
   margin: 22px 0;
 }
-.preset-button {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+.looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  width: 100%;
-  margin: 10px 0 2px;
-  padding: 11px 14px;
-  border-radius: 10px;
-  border: 1px dashed var(--line-strong);
-  font-size: 13.5px;
+  margin: 12px 0 0;
+}
+.look {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.3;
   text-align: left;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
 }
-.preset-button small {
-  font-weight: 500;
+.look span {
+  margin: 6px 3px 0;
+}
+.look small {
+  margin: 0 3px;
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.35;
   color: var(--muted);
-  font-size: 12px;
 }
-.preset-button:hover:not(:disabled) {
-  border-style: solid;
+.look:hover {
   border-color: var(--green);
-  background: var(--sage);
+}
+.look[aria-pressed="true"] {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1.5px var(--green);
+}
+/* Little frames of the film: the map's colours, its route and its lettering. */
+.look-art {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  background: #e8ecdf;
+  color: #dc3545;
+  fill: currentColor;
+}
+.look-art path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.look-art .look-line {
+  stroke: #1f3a30;
+  stroke-width: 2;
+  opacity: 0.45;
+}
+.look-art text {
+  fill: #173b30;
+  font:
+    400 21px Georgia,
+    serif;
+}
+.look-photos .look-photo {
+  fill: #a9c4cb;
+  stroke: #fffdf8;
+  stroke-width: 3;
+}
+.look-photos .look-hill {
+  fill: #5f7d5e;
+  stroke: none;
+}
+.look-photos .look-sun {
+  fill: #f3dcae;
+}
+.look-cinematic {
+  background: linear-gradient(150deg, #64744f, #45583d 45%, #1f3b4a 46%);
+  color: #ff6b4a;
+}
+.look-cinematic .look-bar {
+  fill: #0b1514;
+}
+.look-cinematic .look-line {
+  stroke: #fffdf5;
+  opacity: 0.9;
+}
+.look-bold {
+  color: #ff4326;
+}
+.look-bold .look-route {
+  stroke-width: 5;
+}
+.look-bold text {
+  font: 800 25px var(--sans);
+  letter-spacing: -1px;
+}
+.look-night {
+  background: #131a1d;
+  color: #ffb03b;
+}
+.look-night .look-road {
+  stroke: #37444a;
+  stroke-width: 2;
 }
 .satellite-hint {
   margin: -6px 0 14px;

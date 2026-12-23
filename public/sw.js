@@ -25,6 +25,7 @@ const PUBLIC = [
   "film-text.js",
   "film-type.js",
   "film-titles.js",
+  "looks.js",
   "film-time.js",
   "film-story.js",
   "media-panel.js",
