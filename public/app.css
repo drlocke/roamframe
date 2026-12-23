@@ -509,6 +509,7 @@ main {
   min-width: 0;
 }
 .project-bar {
+  scroll-margin-top: 84px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -1219,13 +1220,26 @@ footer .text-button:hover {
 dialog {
   width: min(560px, calc(100% - 28px));
   max-height: min(88dvh, 860px);
-  padding: 28px;
+  --dialog-pad: 28px;
+  padding: var(--dialog-pad);
   overflow: auto;
+  overscroll-behavior: contain;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-l);
+}
+/* The sticky bars carry the outer padding themselves: browsers measure sticky
+   offsets from inside a scroll container's own padding. */
+dialog:has(.dialog-top) {
+  padding-top: 0;
+}
+#importDialog {
+  padding-bottom: 0;
+}
+#importPick {
+  padding-bottom: var(--dialog-pad);
 }
 dialog::backdrop {
   background: #10261d73;
@@ -1239,11 +1253,17 @@ dialog p {
   color: var(--ink-soft);
 }
 .dialog-top {
+  /* Stays in reach while a long dialog scrolls. */
+  position: sticky;
+  top: calc(12px - var(--dialog-pad));
+  z-index: 2;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 10px;
+  margin: 0 calc(-1 * var(--dialog-pad));
+  padding: var(--dialog-pad) var(--dialog-pad) 10px;
+  background: var(--surface);
 }
 .dialog-top h2,
 .dialog-top .eyebrow {
@@ -1311,6 +1331,184 @@ dialog p {
   border: 0;
   background: none;
   box-shadow: none;
+}
+/* Import calendar: the fill of a day shows how much was recorded on it. */
+.range-ends {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.range-ends button {
+  padding: 8px 14px 9px;
+  text-align: left;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+}
+.range-ends button[aria-pressed="true"] {
+  border-color: var(--green);
+  box-shadow: 0 0 0 1px var(--green);
+}
+.range-ends span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.range-ends strong {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+.calendar-bar select {
+  flex: 1;
+  font-weight: 600;
+}
+.calendar-bar .flip {
+  transform: scaleX(-1);
+}
+.calendar-week,
+.calendar-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calendar-week {
+  margin-bottom: 4px;
+  font-size: 11.5px;
+  text-align: center;
+  color: var(--muted);
+}
+.calendar-days {
+  /* Always six weeks high, so nothing moves when the month changes. */
+  grid-template-rows: repeat(6, 40px);
+}
+.calendar-day,
+.legend-day {
+  --base: #fffef9;
+  --fill: #f0cfae;
+  border: 1px solid #d9c3a4;
+  border-radius: 8px;
+  background: linear-gradient(
+    to top,
+    var(--fill) calc(var(--level, 0) * 100%),
+    var(--base) 0
+  );
+}
+.calendar-day {
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+  .calendar-day:hover:not(:disabled) {
+    border-color: var(--green);
+  }
+}
+.calendar-day.in-range {
+  --base: #f1f5ec;
+  --fill: #a9c7b0;
+  border-color: #7fa38a;
+}
+.calendar-day.range-end {
+  --base: #1c3f31;
+  --fill: #39705a;
+  color: #fff;
+  border-color: #1c3f31;
+}
+.calendar-day:disabled,
+.legend-day.none {
+  border-color: transparent;
+  background: none;
+}
+.calendar-day:disabled {
+  font-weight: 400;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.calendar-day.in-range:disabled {
+  background: #f1f5ec;
+}
+.calendar-detail {
+  min-height: 1.6em;
+  margin: 8px 0 6px;
+  font-size: 13px;
+}
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.calendar-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.legend-day {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.legend-day:last-of-type {
+  margin-right: 3px;
+}
+.legend-day.none {
+  position: relative;
+  border: 1px dashed var(--line-strong);
+}
+.legend-day.low {
+  --level: 0.15;
+}
+.legend-day.mid {
+  --level: 0.5;
+}
+.legend-day.high {
+  --level: 1;
+}
+.calendar-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 6px;
+}
+.import-notes {
+  margin: 12px 0;
+  font-size: 13px;
+}
+.import-notes summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.import-notes ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: var(--ink-soft);
+  line-height: 1.5;
+}
+.dialog-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 14px calc(-1 * var(--dialog-pad)) 0;
+  padding: 12px var(--dialog-pad) 18px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.dialog-actions p {
+  margin: 0;
+  font-size: 13px;
+}
+.dialog-actions .button-row {
+  margin-top: 10px;
+}
+.dialog-actions .primary {
+  flex: 1;
 }
 .welcome-steps {
   margin: 18px 0 8px;
@@ -1763,7 +1961,7 @@ a[href^="http"]:not(.button)::after {
     gap: 12px;
   }
   dialog {
-    padding: 22px;
+    --dialog-pad: 22px;
   }
   .document h1 {
     font-size: 38px;

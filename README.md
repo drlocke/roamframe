@@ -20,8 +20,8 @@ For deployment, a normal **HTTPS static web host is sufficient**: publish only t
 ## Make a film
 
 1. Follow the [Android / iPhone / computer field guide](docs/IMPORT-GUIDE.md), also available in the app at `/guide.html`. It includes original labelled menu illustrations, real application screenshots and Print / Save as PDF.
-2. Select or drop exported JSON files. Roamframe detects dates, groups original local calendar days and removes duplicates when merging subsequent imports.
-3. Choose inclusive dates, include or exclude days, edit titles/captions and review stops. Daily endpoints and visits of at least 30 minutes are selected by default; thresholds and individual overrides remain adjustable. Skipping or moving a story marker leaves the original trace unchanged.
+2. Select or drop exported JSON files. Roamframe detects dates, groups original local calendar days and removes duplicates when merging subsequent imports. A calendar then shows which days hold records and how busy each one was; choose the first and last day before anything is evaluated. Only the chosen days are kept.
+3. Narrow the inclusive dates if needed, include or exclude days, edit titles/captions and review stops. Daily endpoints and visits of at least 30 minutes are selected by default; thresholds and individual overrides remain adjustable. Skipping or moving a story marker leaves the original trace unchanged.
 4. Choose the vehicle, paint and map. The BMW M3 Touring in Isle of Man Green is the default; Porsche 911 and Land Rover Defender are also available. The car changes in both preview and export. **Close-up zoom** offers levels 9–16 in half-steps, default 11.5, with a live stop preview.
 5. Play, pause and scrub. **Trip stats at the end** uses the closing zoom to frame the whole included route between a departure-to-destination heading and a distance-led recap. The calmer background, nearby pin labels and clear type are designed for a phone-sized Story. Distance is an estimate between recorded samples. Place and overnight counts reflect the available records; the app does not invent countries, hotel bookings or driving time.
 6. Select **Make my film**, keep the tab visible and download the actual video. H.264 MP4 is preferred when browser WebCodecs encoding supports it; WebM is a clearly labelled fallback. MIME types and extensions match the encoder. Rendering may take longer than the film's selected duration. Progress, cancellation and unsupported-browser errors are real. Export is always silent, including when opening old backups with legacy music fields.
@@ -118,6 +118,7 @@ npx playwright install chromium
 # On Linux, if required:
 npx playwright install-deps chromium
 npm run test:browser
+npm run test:import
 npm run test:mp4
 npm run test:example
 ```

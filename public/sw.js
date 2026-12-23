@@ -1,6 +1,6 @@
 /* Cache only named public app assets. Journeys are never uploaded or cached.
  * Shared files use a temporary local queue, removed immediately on consumption. */
-const VERSION = "roamframe-shell-v15";
+const VERSION = "roamframe-shell-v16";
 const BASE = new URL("./", self.location).pathname;
 const PUBLIC = [
   "",
@@ -15,6 +15,7 @@ const PUBLIC = [
   "atlas-style.js",
   "film-plan.js",
   "journey.js",
+  "day-calendar.js",
   "place-names.js",
   "place-labels.js",
   "town-labels.js",

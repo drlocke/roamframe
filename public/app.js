@@ -35,6 +35,7 @@ import {
   PLACE_NAME_NOTES,
   PLACE_NAME_RADIUS_KM,
 } from "./place-names.js";
+import { dayCalendar, describeTotals, formatSpan } from "./day-calendar.js";
 import { drawVehicle, vehicleInfo } from "./vehicles.js";
 import {
   isSatelliteStyle,
@@ -1184,50 +1185,145 @@ $$("[role=tablist]").forEach((list) =>
 );
 $("#importBtn").onclick = () => modal("#importDialog");
 $("#firstRunBtn").onclick = () => modal("#welcomeDialog");
+// Import runs in two steps: read the files, then choose the dates. Stops are
+// named and the journey is built only from the chosen days.
+let pendingImport = null,
+  // Closing the dialog starts a new run, so late results of an old one are
+  // dropped instead of reappearing.
+  importRun = 0;
+const calendar = dayCalendar($("#importCalendar"), {
+  onChange: (range, totals) => {
+    $("#importContinue").disabled = !totals.days;
+    $("#importContinue").textContent = totals.days
+      ? `Continue with ${totals.days.toLocaleString("en-GB")} ${totals.days === 1 ? "day" : "days"}`
+      : "Continue";
+    $("#rangeSummary").className = "";
+    $("#rangeSummary").textContent = totals.days
+      ? `${formatSpan(range.start, range.end)}: ${describeTotals(totals, importUnits())}`
+      : "Choose the first and last day of your trip.";
+  },
+});
+const importUnits = () =>
+  project?.settings.units ?? readPreferences()?.units ?? defaults.units;
+function showImportStep(dates) {
+  $("#importPick").hidden = dates;
+  $("#importDates").hidden = !dates;
+  $("#importTitle").textContent = dates
+    ? "Choose your dates."
+    : "Bring your journey along.";
+  $("#importDialog").scrollTop = 0;
+}
+function resetImport() {
+  importRun++;
+  pendingImport = null;
+  calendar.clear();
+  $("#importFound").textContent = "";
+  $("#rangeSummary").textContent = "";
+  $("#importNotes ul").replaceChildren();
+  $("#importNotes").open = false;
+  $("#importFeedback").className = "";
+  $("#importFeedback").replaceChildren();
+  $("#timelineFiles").disabled = false;
+  $("#timelineFiles").value = "";
+  showImportStep(false);
+}
+$("#importDialog").addEventListener("close", resetImport);
+$("#importBack").onclick = () => {
+  resetImport();
+  $("#importTitle").focus();
+};
 async function importFiles(files) {
   if (!files.length) return;
-  const feedback = $("#importFeedback");
+  const run = ++importRun,
+    feedback = $("#importFeedback");
   feedback.className = "";
-  feedback.textContent = "Reading and organizing your Timeline…";
+  feedback.textContent = "Reading your Timeline…";
   $("#timelineFiles").disabled = true;
   try {
     if (files.reduce((s, f) => s + f.size, 0) > 50 * 1024 * 1024)
       throw new Error("The import batch exceeds 50 MiB. Select fewer files.");
     let days = [],
-      warnings = [],
-      records = 0;
+      warnings = [];
     for (const f of files) {
       if (!/\.json$/i.test(f.name))
         throw new Error("Choose JSON files. Extract Takeout ZIPs first.");
       const parsed = parseTimeline(await f.text());
       days = mergeDays(days, parsed.days);
       warnings.push(...parsed.warnings);
-      records += parsed.days.reduce(
-        (n, d) => n + d.trace.length + d.stops.length,
-        0,
-      );
       await new Promise((r) => setTimeout(r, 0));
+      if (run !== importRun) return;
     }
     if (!days.length)
       throw new Error(
         "No valid Timeline records were found. Check the device export and JSON format.",
       );
+    chooseDates(days, [...new Set(warnings)], files.length);
+  } catch (e) {
+    if (run !== importRun) return;
+    feedback.className = "warning";
+    feedback.textContent = e.message;
+  } finally {
+    if (run === importRun) {
+      $("#timelineFiles").disabled = false;
+      $("#timelineFiles").value = "";
+    }
+  }
+}
+function chooseDates(days, warnings, fileCount) {
+  pendingImport = days;
+  $("#importFeedback").replaceChildren();
+  $("#importFound").textContent =
+    `${fileCount === 1 ? "Your file has" : `Your ${fileCount} files have`} records on ${days.length.toLocaleString("en-GB")} ${days.length === 1 ? "day" : "days"}, ${formatSpan(days[0].date, days.at(-1).date)}. Only these days can be chosen.`;
+  $("#mergeRow").hidden = !project;
+  $("#importNotes").hidden = !warnings.length;
+  $("#importNotes summary").textContent =
+    `${warnings.length} import ${warnings.length === 1 ? "note" : "notes"}`;
+  $("#importNotes ul").replaceChildren(
+    ...warnings.map((warning) => {
+      const item = document.createElement("li");
+      item.textContent = warning;
+      return item;
+    }),
+  );
+  calendar.setDays(days, { units: importUnits() });
+  showImportStep(true);
+  $("#importTitle").focus();
+}
+$("#importContinue").onclick = async () => {
+  const { start, end } = calendar.range,
+    run = importRun,
+    button = $("#importContinue"),
+    label = button.textContent;
+  if (!pendingImport || !start) return;
+  button.disabled = true;
+  button.textContent = "Preparing your days…";
+  try {
+    let days = pendingImport.filter((d) => d.date >= start && d.date <= end),
+      renamed = 0;
     try {
       // Offline: the bundled atlas place list, never an online geocoder.
       const named = nameStops(days, await loadPlaceIndex());
       days = named.days;
-      if (named.renamed)
-        warnings.push(
-          `${named.renamed} unnamed stops were named after a town within ${PLACE_NAME_RADIUS_KM} km, using the bundled offline atlas. Edit any name in the stop list.`,
-        );
+      renamed = named.renamed;
     } catch {
       // Without the place list, stops keep their neutral editable names.
     }
+    if (run !== importRun) return;
     const merged = project && $("#mergeImport").checked;
     if (merged) {
-      const proposed = { ...project, days: mergeDays(project.days, days) };
-      proposed.startDate = proposed.days[0].date;
-      proposed.endDate = proposed.days.at(-1).date;
+      const proposed = {
+        ...project,
+        days: mergeDays(project.days, days),
+        // Keep the film's own dates and extend them to the added days.
+        startDate:
+          project.startDate && project.startDate < days[0].date
+            ? project.startDate
+            : days[0].date,
+        endDate:
+          project.endDate > days.at(-1).date
+            ? project.endDate
+            : days.at(-1).date,
+      };
       validateProject(proposed);
       snapshot();
       project = proposed;
@@ -1244,29 +1340,26 @@ async function importFiles(files) {
         return;
       setProject(preferred(createProject(days)));
     }
-    feedback.className = warnings.length ? "warning" : "success";
-    feedback.replaceChildren();
-    const p = document.createElement("p");
-    p.textContent = `${merged ? "Merged" : "Imported"} ${files.length} file(s); ${project.days.length} days available. Duplicate records are removed.`;
-    feedback.append(p);
-    for (const warning of [...new Set(warnings)].slice(0, 12)) {
-      const p = document.createElement("p");
-      p.textContent =
-        typeof warning === "string" ? warning : JSON.stringify(warning);
-      feedback.append(p);
-    }
-    if (!warnings.length) {
-      setTimeout(() => $("#importDialog").close(), 850);
-    }
-    toast("Your dates and story stops are ready.");
+    $("#importDialog").close();
+    // On narrow screens the journey starts below the introduction.
+    if (matchMedia("(max-width: 980px)").matches)
+      $(".project-bar").scrollIntoView();
+    toast(
+      `${days.length.toLocaleString("en-GB")} ${days.length === 1 ? "day is" : "days are"} ${merged ? "merged into your journey" : "ready to edit"}.` +
+        (renamed
+          ? ` ${renamed} unnamed ${renamed === 1 ? "stop was" : "stops were"} named after a town within ${PLACE_NAME_RADIUS_KM} km; edit any name in the stop list.`
+          : ""),
+    );
   } catch (e) {
-    feedback.className = "warning";
-    feedback.textContent = e.message;
+    $("#rangeSummary").className = "warning";
+    $("#rangeSummary").textContent = e.message;
   } finally {
-    $("#timelineFiles").disabled = false;
-    $("#timelineFiles").value = "";
+    if (run === importRun) {
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
-}
+};
 $("#timelineFiles").onchange = (e) => importFiles([...e.target.files]);
 const drop = $("#dropzone");
 for (const type of ["dragenter", "dragover"])
@@ -1392,7 +1485,7 @@ $("#clearSessionBtn").onclick = async () => {
   detail.getContext("2d").clearRect(0, 0, detail.width, detail.height);
   $("#stopForm").reset();
   stopEditing = null;
-  $("#importFeedback").replaceChildren();
+  resetImport();
   project = null;
   undo = [];
   originalStops.clear();
@@ -1539,7 +1632,12 @@ try {
 }
 await sharedFiles();
 try {
-  if (!sessionStorage.getItem("roamframe-welcome") && !project) {
+  // A shared file may already be waiting in the import dialog.
+  if (
+    !sessionStorage.getItem("roamframe-welcome") &&
+    !project &&
+    !$("#importDialog").open
+  ) {
     modal("#welcomeDialog");
     sessionStorage.setItem("roamframe-welcome", "seen");
   }

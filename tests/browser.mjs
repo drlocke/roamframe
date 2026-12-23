@@ -53,6 +53,14 @@ try {
   });
   const page = await context.newPage(),
     errors = [];
+  /** Accept the preselected dates of a short import. */
+  async function continueImport(p) {
+    await p.locator("#importDates").waitFor({ state: "visible" });
+    await p.locator("#importContinue").click();
+    await p.waitForFunction(
+      () => !document.querySelector("#importDialog").open,
+    );
+  }
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("dialog", (d) => d.accept());
   const privateRequests = [];
@@ -244,12 +252,7 @@ try {
   check("A separate tab starts without another tab's private journey");
   await page.locator("#importBtn").click();
   await page.locator("#timelineFiles").setInputFiles("public/demo.json");
-  await page.waitForFunction(() =>
-    document
-      .querySelector("#importFeedback")
-      .textContent.includes("days available"),
-  );
-  await page.locator("#importDialog [data-close]").click();
+  await continueImport(page);
   b = await backup();
   assert.equal(b.project.days.length, 3);
   assert.equal(b.project.days[0].trace.length, originalTrace.length);
@@ -666,11 +669,7 @@ try {
   check("390px mobile editor without horizontal overflow");
   await phone.locator("#importBtn").click();
   await phone.locator("#timelineFiles").setInputFiles("examples/iphone.json");
-  await phone.waitForFunction(() =>
-    document
-      .querySelector("#importFeedback")
-      .textContent.includes("days available"),
-  );
+  await continueImport(phone);
   check("Mobile normal JSON picker");
   await phone.goto(base + "/guide.html");
   assert.ok(
@@ -710,11 +709,7 @@ try {
   assert.ok(shared.ok);
   assert.equal(shared.privateCached, false);
   await page.goto(base + "/?shared=1");
-  await page.waitForFunction(() =>
-    document
-      .querySelector("#importFeedback")
-      .textContent.includes("days available"),
-  );
+  await page.locator("#importDates").waitFor({ state: "visible" });
   const staging = await page.evaluate(async () => {
     const { database } = await import("/storage.js"),
       db = await database();
@@ -731,8 +726,7 @@ try {
   check(
     "Share Target is local, consumed files are deleted and no private APIs are cached",
   );
-  if (await page.locator("#importDialog").isVisible())
-    await page.locator("#importDialog [data-close]").click();
+  await continueImport(page);
   await page.locator("[data-stop-edit]").first().click();
   await page.locator("#stopName").fill("Private edit to erase");
   await page.locator("#stopDialog [data-close]").click();

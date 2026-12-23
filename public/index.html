@@ -66,6 +66,9 @@
       <symbol id="i-arrow" viewBox="0 0 24 24">
         <path d="M5 12h14m0 0-5.5-5.5M19 12l-5.5 5.5" />
       </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="m9.5 6 6 6-6 6" />
+      </symbol>
       <symbol id="i-external" viewBox="0 0 24 24">
         <path
           d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4"
@@ -771,48 +774,123 @@
         </div>
       </footer>
     </main>
-    <dialog id="importDialog">
+    <dialog id="importDialog" aria-labelledby="importTitle">
       <div class="dialog-top">
-        <h2>Bring your journey along.</h2>
+        <h2 id="importTitle" tabindex="-1">Bring your journey along.</h2>
         <button data-close class="icon-button" aria-label="Close import">
           <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
         </button>
       </div>
-      <p>
-        Export Timeline manually from the phone that recorded your trip, then
-        choose its JSON here. No Google sign-in is needed; your journey is never
-        uploaded to this server.
-      </p>
-      <a href="guide.html" class="text-link"
-        >Show me how to export<svg class="icon" aria-hidden="true">
-          <use href="#i-arrow" /></svg></a
-      ><label id="dropzone" class="dropzone"
-        ><svg class="drop-icon" aria-hidden="true"><use href="#i-upload" /></svg
-        ><strong>Choose Timeline JSON files</strong
-        ><small>or drop them here · multiple monthly files welcome</small
-        ><input
-          id="timelineFiles"
-          type="file"
-          accept=".json,application/json"
-          multiple
-      /></label>
-      <p class="hint">
-        Up to 50 MiB per import batch; very large histories may need to be
-        split. Older Takeout ZIPs must be extracted first. Processing stays in
-        your browser.
-      </p>
-      <label class="switch-line"
-        ><input type="checkbox" id="mergeImport" checked />Merge with the
-        current journey and remove duplicates</label
-      >
-      <div id="importFeedback" role="status"></div>
-      <hr />
-      <label class="backup-picker"
-        >Restore an editable Roamframe backup<input
-          id="backupFile"
-          type="file"
-          accept=".json,application/json"
-      /></label>
+      <div id="importPick">
+        <p>
+          Export Timeline manually from the phone that recorded your trip, then
+          choose its JSON here. No Google sign-in is needed; your journey is
+          never uploaded to this server.
+        </p>
+        <a href="guide.html" class="text-link"
+          >Show me how to export<svg class="icon" aria-hidden="true">
+            <use href="#i-arrow" /></svg></a
+        ><label id="dropzone" class="dropzone"
+          ><svg class="drop-icon" aria-hidden="true">
+            <use href="#i-upload" /></svg
+          ><strong>Choose Timeline JSON files</strong
+          ><small>or drop them here · multiple monthly files welcome</small
+          ><input
+            id="timelineFiles"
+            type="file"
+            accept=".json,application/json"
+            multiple
+        /></label>
+        <div id="importFeedback" role="status"></div>
+        <p class="hint">
+          You choose the dates in the next step. Up to 50 MiB per import batch;
+          very large histories may need to be split. Older Takeout ZIPs must be
+          extracted first. Processing stays in your browser.
+        </p>
+        <hr />
+        <label class="backup-picker"
+          >Restore an editable Roamframe backup<input
+            id="backupFile"
+            type="file"
+            accept=".json,application/json"
+        /></label>
+      </div>
+      <div id="importDates" hidden>
+        <p id="importFound"></p>
+        <div id="importCalendar" class="calendar">
+          <div class="range-ends" role="group" aria-label="Date range">
+            <button type="button" data-range-end="start" aria-pressed="true">
+              <span>From</span><strong>Choose a day</strong></button
+            ><button type="button" data-range-end="end" aria-pressed="false">
+              <span>To</span><strong>Choose a day</strong>
+            </button>
+          </div>
+          <div class="calendar-bar">
+            <button
+              type="button"
+              data-calendar-prev
+              class="icon-button"
+              aria-label="Previous month with records"
+            >
+              <svg class="icon flip" aria-hidden="true">
+                <use href="#i-chevron" />
+              </svg></button
+            ><select data-calendar-month aria-label="Month"></select
+            ><button
+              type="button"
+              data-calendar-next
+              class="icon-button"
+              aria-label="Next month with records"
+            >
+              <svg class="icon" aria-hidden="true">
+                <use href="#i-chevron" />
+              </svg>
+            </button>
+          </div>
+          <div class="calendar-week" aria-hidden="true">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span
+            ><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+          <div
+            data-calendar-days
+            class="calendar-days"
+            role="group"
+            aria-label="Days with records"
+          ></div>
+          <p data-calendar-detail class="calendar-detail"></p>
+          <div class="calendar-legend">
+            <span><i class="legend-day none"></i>No records</span
+            ><span
+              ><i class="legend-day low"></i><i class="legend-day mid"></i
+              ><i class="legend-day high"></i>Quiet to busy, by distance and
+              visits</span
+            >
+          </div>
+          <div class="calendar-quick">
+            <button type="button" data-range-month class="quiet">
+              Select this month</button
+            ><button type="button" data-range-all class="quiet">
+              Select all days
+            </button>
+          </div>
+        </div>
+        <label id="mergeRow" class="switch-line"
+          ><input type="checkbox" id="mergeImport" checked />Merge with the
+          current journey and remove duplicates</label
+        >
+        <details id="importNotes" class="import-notes">
+          <summary></summary>
+          <ul></ul>
+        </details>
+        <div class="dialog-actions">
+          <p id="rangeSummary" role="status"></p>
+          <div class="button-row">
+            <button id="importContinue" type="button" class="primary">
+              Continue</button
+            ><button id="importBack" type="button" class="soft">Back</button>
+          </div>
+        </div>
+      </div>
     </dialog>
     <dialog id="welcomeDialog" aria-labelledby="welcomeTitle">
       <div class="dialog-top">
