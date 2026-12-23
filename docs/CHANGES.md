@@ -19,7 +19,7 @@
 - **The map stays visible behind text.** Chapter text and the counter no longer sit in boxes; the map is only shaded softly around the words. The counter moved to the lower left.
 - **One language for the whole film.** **Language in the film**, formerly **Country name language**, now also sets the dates, numbers and words of the titles, the counter and the recap.
 - **Livelier recap.** The numbers count up and come to rest, the finished recap can stay longer, and journeys with flights, trains or boats show those distances. The counter now counts flights with their real distance and agrees with the recap.
-- **Calmer camera.** The zoom no longer jumps where a journey begins with a flight or the film opens with a close-up, and a short film with many places drives through instead of closing in and widening several times a second.
+- **Calmer camera.** The zoom no longer jumps where a journey begins with a flight or the film opens with a close-up, and a short film with many places drives through instead of closing in and widening several times a second. On busy days it halts at the longest stays and passes the rest, and near a halt the zoom moves only as fast as the eye can follow.
 - **Days without a recorded route** no longer stop the film.
 - Every browser suite runs on GitHub before the site is published.
 

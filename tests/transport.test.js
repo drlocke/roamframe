@@ -908,3 +908,52 @@ test("The preview finds the moment of a leg", () => {
   assert.equal(middle(flight), "airliner");
   assert.equal(middle(drive), "bmw");
 });
+
+test("The camera stays calm on days full of short hops and long ways", () => {
+  // Five days, each with several places a few minutes apart, a long way, and
+  // an evening that the next morning leaves again at once.
+  const bases = [
+      [43.26, -2.93],
+      [39.47, -0.38],
+      [41.65, -0.89],
+      [44.84, -0.58],
+      [47.22, -1.55],
+      [43.6, 1.44],
+    ],
+    near = ([lat, lng], n) => [lat + 0.02 * n, lng + 0.03 * n],
+    days = bases.slice(1).map((goal, i) => {
+      const from = bases[i],
+        date = `2026-07-0${i + 2}`,
+        town = [from, near(from, 1), near(from, 3), near(from, 4)];
+      return day(
+        [
+          way(town[0], town[1], "08:00", "08:10", 3, date),
+          way(town[1], town[2], "09:00", "09:15", 4, date),
+          way(town[2], town[3], "10:00", "10:08", 3, date),
+          way(town[3], goal, "11:00", "15:30", 40, date),
+        ],
+        {
+          date,
+          stops: [
+            stop("Bakery", town[1], "08:10", 50, date),
+            stop("Museum", town[2], "09:15", 45, date),
+            stop("Garden", town[3], "10:08", 52, date),
+            stop(`Evening ${i + 1}`, goal, "15:30", 400, date),
+          ],
+        },
+      );
+    });
+  for (const opening of ["direct", "closeup"])
+    for (const duration of [8, 15, 30, 60]) {
+      const plan = prepareFilm(journey(days, { opening, duration })),
+        states = frames(plan, 30),
+        zooms = states.map(({ zoom }) => zoom);
+      for (let i = 1; i < zooms.length - 1; i++) {
+        const jolt = Math.abs(zooms[i + 1] - 2 * zooms[i] + zooms[i - 1]);
+        assert.ok(
+          jolt < 0.45,
+          `${opening}, ${duration} s: ${jolt.toFixed(2)} at ${(i / 30).toFixed(2)}`,
+        );
+      }
+    }
+});

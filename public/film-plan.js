@@ -90,9 +90,21 @@ const MIN_LEG_SECONDS = 1.2;
 /** Halts closer together than this, such as an evening and the next morning,
  * are one place for the camera. */
 const SAME_PLACE_KM = 2;
-/** A drive this short between two pauses keeps their close-up: a few hundred
- * metres to the first stop of the day are no reason to widen the view. */
-const BRIEF_SECONDS = 0.3;
+/** Beside a pause the zoom may only be as far from the pause's as it can move in
+ * the time between: slowly at first, then up to this many levels per second. */
+const ZOOM_RATE = 12;
+const zoomReach = (seconds) => (ZOOM_RATE * seconds ** 2) / (seconds + 0.3);
+/** A leg on which the map would otherwise run by at more than this share of the
+ * picture's height per second widens faster, up to this many times. */
+const MAP_SPEED = 0.6;
+const ZOOM_HURRY = 4;
+/** Automatic pauses lie at least this many seconds of driving apart, unless the
+ * places are so near each other that one close-up shows the way between them. */
+const MIN_HOP_SECONDS = 0.8;
+const NEAR_KM = 6;
+/** Stops with less driving than this between them share the depth of their
+ * close-up. */
+const SHORT_HOP_SECONDS = 0.5;
 /** Share of film movement split evenly between days; the rest follows
  * distance. A film that pauses at its stops tells the trip day by day, one
  * equal chapter each. A continuous drive (many days or stops for its length)
@@ -414,7 +426,8 @@ function paceDay(
   const segments = [];
   let cursor = 0,
     previous = anchors[0];
-  const pauses = (anchor) => dwell > 0 && anchor.entries.length > 0;
+  const chosen = dwell > 0 ? chooseHalts(day, anchors, travelBudget) : null,
+    pauses = (anchor) => !!chosen?.has(anchor);
   if (pauses(previous)) {
     segments.push({
       type: "stop",
@@ -465,6 +478,29 @@ function paceDay(
   // Floating point accumulation must not leave a blank/slightly shorter tail.
   if (segments.length) segments.at(-1).duration += duration - cursor;
   day.segments = segments;
+}
+
+/** The stops an automatically paced day halts at. Where there is no time for all
+ * of them the longest stays win; the vehicle passes the others, whose names
+ * and markers appear as it does. */
+function chooseHalts(day, anchors, travelBudget) {
+  const minutes = ({ entries }) =>
+      Math.max(...entries.map(({ stop }) => Number(stop.durationMinutes) || 0)),
+    chosen = [];
+  for (const anchor of anchors
+    .filter(({ entries }) => entries.length)
+    .sort((a, b) => minutes(b) - minutes(a)))
+    if (
+      chosen.every((other) => {
+        const share = Math.abs(other.progress - anchor.progress);
+        return (
+          share * travelBudget >= MIN_HOP_SECONDS ||
+          share * day.distanceKm <= NEAR_KM
+        );
+      })
+    )
+      chosen.push(anchor);
+  return new Set(chosen);
 }
 
 /** Anchors of a day's travel: its start, every stop group, and its end. */
@@ -840,20 +876,20 @@ function closeUps(segment, dayIndex, closeOpening, intro) {
   return [
     segment.easeIn &&
       (closeOpening || !opening) &&
-      (segment.fromEntries?.length > 0 || (opening && intro > 0)),
-    segment.easeOut && segment.toEntries?.length > 0,
+      (segment.leavesHalt ||
+        segment.fromEntries?.length > 0 ||
+        (opening && intro > 0)),
+    segment.easeOut && (segment.reachesHalt || segment.toEntries?.length > 0),
   ];
 }
 
-/** Mark the drives too short to widen the view between two pauses. */
-function briefSegments(days) {
+/** Mark the drives that set off from a pause or end in one, also where the
+ * pause belongs to the day before or after. */
+function markHalts(days) {
   const segments = days.flatMap((day) => day.segments);
   segments.forEach((segment, i) => {
-    segment.brief =
-      segment.type === "travel" &&
-      segment.duration < BRIEF_SECONDS &&
-      segments[i - 1]?.type === "stop" &&
-      segments[i + 1]?.type === "stop";
+    segment.leavesHalt = segments[i - 1]?.type === "stop";
+    segment.reachesHalt = segments[i + 1]?.type === "stop";
   });
 }
 
@@ -896,15 +932,15 @@ function flightSegments(project, days, intro, { width, height }) {
       if (k >= 0 && k < limits.length) limits[k] = Math.min(limits[k], limit);
   });
   // Stops that follow each other, such as an evening and the next morning in
-  // one place, share one close-up.
+  // one place, share one close-up, also across a few metres between them.
+  const joined = (item) =>
+    item &&
+    (item.segment.type === "stop" || item.segment.duration < SHORT_HOP_SECONDS);
   for (const order of [1, -1])
     segments.forEach((_, k) => {
       const i = order > 0 ? k : segments.length - 1 - k,
         j = i - order;
-      if (
-        segments[i].segment.type === "stop" &&
-        segments[j]?.segment.type === "stop"
-      )
+      if (joined(segments[i]) && joined(segments[j]))
         limits[i] = Math.min(limits[i], limits[j]);
     });
   segments.forEach(({ day, segment }, i) => {
@@ -1324,16 +1360,27 @@ export function prepareFilm(project) {
     cursor += day.duration;
   }
   if (days.length) days.at(-1).duration += movement - cursor;
+  const halts = (day, atEnd) => {
+    const groups = pause ? stopGroups(day) : [],
+      group = atEnd ? groups.at(-1) : groups[0];
+    if (!group) return false;
+    if (day.distanceKm <= EPSILON) return true;
+    return (
+      (atEnd ? group.progress > 1 - 1e-7 : group.progress < 1e-7) &&
+      (!timing || timing.of(group).pause > 0)
+    );
+  };
   for (const day of days) {
     paceDay(day, day.duration, {
       timing: timing?.of ?? null,
-      first: day.index === 0,
-      last: day.index === days.length - 1,
+      // The vehicle also sets off from, or halts for, a neighbouring day's pause.
+      first: day.index === 0 || halts(days[day.index - 1], true),
+      last: day.index === days.length - 1 || halts(days[day.index + 1], false),
       pause,
     });
   }
   const reference = referenceSize({ project });
-  briefSegments(days);
+  markHalts(days);
   if (built.flights.length) flightSegments(project, days, intro, reference);
   const plan = {
     project,
@@ -1944,10 +1991,6 @@ function cameraTables(plan, count, step) {
     for (let i = 0; i <= count; i++)
       if (inDrive(i) && !Number.isNaN(raw[i]) && pauseDistance[i] > 0)
         raw[i] = mix(framing.zooms[i], closeUp[i], closeness[i]);
-  // A direct opening waits at the departure in the framing it drives off with,
-  // which a flight ahead may have widened.
-  for (let i = count - 1; i >= 0; i--)
-    if (departing[i] && inDrive(i) && inDrive(i + 1)) raw[i] = raw[i + 1];
   // A day without movement holds the zoom of the drive around it.
   for (let i = 0; i <= count; i++) {
     if (!Number.isNaN(raw[i])) continue;
@@ -1965,6 +2008,23 @@ function cameraTables(plan, count, step) {
         ? before
         : mix(before, after, (i - a) / (b - a));
   }
+  if (!continuous)
+    reachPauses(raw, {
+      pauseDistance,
+      departing,
+      inDrive,
+      count,
+      step,
+      carX,
+      carY,
+      height,
+      // The close-up opening hands over like a pause.
+      opened: start > 0 && plan.project.settings.opening === "closeup",
+    });
+  // A direct opening waits at the departure in the framing it drives off with,
+  // which a flight ahead may have widened.
+  for (let i = count - 1; i >= 0; i--)
+    if (departing[i] && inDrive(i) && inDrive(i + 1)) raw[i] = raw[i + 1];
   for (let i = 1; i <= count; i++)
     pauseDistance[i] = Math.min(pauseDistance[i], pauseDistance[i - 1] + step);
   for (let i = count - 1; i >= 0; i--)
@@ -1976,30 +2036,31 @@ function cameraTables(plan, count, step) {
     const hold = clamp(Math.round((end - plan.clock.landing) / step), 0, count);
     for (let i = hold + 1; i <= count && inDrive(i); i++) raw[i] = raw[hold];
   }
-  const zooms = Float64Array.from(raw),
-    sigma = ZOOM_SMOOTHING / step,
-    reach = Math.ceil(sigma * 3),
-    kernel = Array.from({ length: reach * 2 + 1 }, (_, k) =>
-      Math.exp(-(((k - reach) / sigma) ** 2) / 2),
-    );
+  const zooms = Float64Array.from(raw);
   for (let i = 0; i <= count; i++) {
     const time = i * step;
     if (continuous ? !inDrive(i) : time <= start || time >= end) continue;
+    // Towards a pause the average narrows, so that it ends exactly in the
+    // pause's zoom and still leaves no edge on the way there.
+    const sigma =
+      (continuous
+        ? ZOOM_SMOOTHING
+        : Math.min(
+            ZOOM_SMOOTHING,
+            Math.min(time - start, end - time, pauseDistance[i]) / 2,
+          )) / step;
+    if (sigma < 0.1) continue;
+    const reach = Math.ceil(sigma * 3);
     let sum = 0,
       weight = 0;
     for (let k = -reach; k <= reach; k++) {
       const j = i + k;
       if (j < 0 || j > count || j * step < start || j * step > end) continue;
-      sum += raw[j] * kernel[k + reach];
-      weight += kernel[k + reach];
+      const share = Math.exp(-((k / sigma) ** 2) / 2);
+      sum += raw[j] * share;
+      weight += share;
     }
-    const edge = continuous
-      ? 1
-      : smooth(
-          Math.min(time - start, end - time, pauseDistance[i]) /
-            (2 * ZOOM_SMOOTHING),
-        );
-    zooms[i] = mix(raw[i], sum / weight, edge);
+    zooms[i] = sum / weight;
   }
   const selected = Number(plan.project.settings.stopZoom),
     launchZoom =
@@ -2042,6 +2103,76 @@ function cameraTables(plan, count, step) {
   };
 }
 
+/** Keep the zoom of a pausing film within reach of its pauses, so that no short
+ * way between two of them, and no day that sets off at once, cuts from one view
+ * to another. The pauses themselves keep their zoom. */
+function reachPauses(
+  raw,
+  {
+    pauseDistance,
+    departing,
+    inDrive,
+    count,
+    step,
+    carX,
+    carY,
+    height,
+    opened,
+  },
+) {
+  const low = new Float64Array(count + 1).fill(-Infinity),
+    high = new Float64Array(count + 1).fill(Infinity),
+    isPause = (i) =>
+      inDrive(i) &&
+      ((pauseDistance[i] === 0 && !departing[i]) ||
+        (opened && (i === 0 || !inDrive(i - 1)))),
+    // The closest view in which the map does not run by too fast.
+    calmZoom = (i) => {
+      const a = Math.max(0, i - 1),
+        b = Math.min(count, i + 1),
+        speed =
+          Math.hypot(carX[b] - carX[a], carY[b] - carY[a]) / ((b - a) * step);
+      return Math.log2((MAP_SPEED * height) / Math.max(EPSILON, speed));
+    };
+  for (const direction of [1, -1]) {
+    const within = (i) => i >= 0 && i <= count;
+    for (let i = direction > 0 ? 0 : count; within(i); i += direction) {
+      const next = i + direction;
+      if (!isPause(i) || !within(next) || !inDrive(next) || isPause(next))
+        continue;
+      let hurry = 1;
+      const leg = (use) => {
+        for (
+          let j = next;
+          within(j) && inDrive(j) && !isPause(j);
+          j += direction
+        )
+          use(j, zoomReach(Math.abs(j - i) * step));
+      };
+      leg((j, reach) => {
+        hurry = Math.max(hurry, (raw[i] - calmZoom(j)) / reach);
+      });
+      hurry = Math.min(hurry, ZOOM_HURRY);
+      leg((j, reach) => {
+        low[j] = Math.max(low[j], raw[i] - reach * hurry);
+        high[j] = Math.min(high[j], raw[i] + reach);
+      });
+    }
+  }
+  let last = -1;
+  for (let i = 0; i <= count; i++) {
+    if (!inDrive(i)) continue;
+    last = i;
+    if (!isPause(i))
+      raw[i] =
+        low[i] > high[i]
+          ? (low[i] + high[i]) / 2
+          : clamp(raw[i], low[i], high[i]);
+  }
+  // The ending widens from the zoom the drive arrived at.
+  if (last >= 0 && last < count) raw[last + 1] = raw[last];
+}
+
 /** Lead the camera into and out of the framing of flights. On the ground next
  * to a flight the zoom may differ from the flight's only as far as
  * FLIGHT_ZOOM_RATE allows in the time between, so the view widens early, closes
@@ -2074,13 +2205,15 @@ function flightFraming({
         flight = null;
         continue;
       }
+      limit += FLIGHT_ZOOM_RATE * step;
       if (flights[i]) {
+        // A hop beside a long flight keeps the view the long one needs.
         flight = flights[i];
-        base = limit = travel[i];
+        base = limit = Math.min(limit, travel[i]);
+        zooms[i] = Math.min(zooms[i], limit);
         weights[i] = 1;
         continue;
       }
-      limit += FLIGHT_ZOOM_RATE * step;
       if (limit < zooms[i]) zooms[i] = limit;
       const weight = flight ? 1 - smooth(limit - base) : 0;
       if (weight > weights[i]) {
@@ -2477,7 +2610,7 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
         share = segment.flightZoom ? FLIGHT_CLOSE_UP_SHARE : 0.3,
         departure = hasDepartureFocus ? 1 - smooth(u / share) : 0;
       const arrival = hasArrivalFocus ? smooth((u - 1 + share) / share) : 0;
-      closeness = segment.brief ? 1 : Math.max(departure, arrival);
+      closeness = Math.max(departure, arrival);
       const deep =
         departure > arrival ? segment.closeUpFrom : segment.closeUpTo;
       if (deep) closeUpZoom = deep + zoomOffset;
@@ -2504,13 +2637,8 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
       plan.clock && plan.intro > 0 && Number.isFinite(table?.launchZoom)
         ? table.launchZoom + zoomOffset
         : null;
-  if (
-    tableMatches &&
-    (phase === "travel" || departing) &&
-    !inIntro &&
-    (!inOutro || plan.clock)
-  )
-    // A continuous ending widens from the smoothed drive zoom it arrived at.
+  if (tableMatches && (phase === "travel" || departing) && !inIntro)
+    // The ending widens from the zoom the drive arrived at.
     zoom =
       tableValue(
         table.zooms,
