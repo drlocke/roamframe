@@ -1,33 +1,169 @@
 /**
- * Original vector vehicle artwork for the animated map.
- * Coordinates are centred on the car, its nose faces +x, and heading is in
+ * Original vector artwork for everything that travels along the map's route.
+ * Coordinates are centred on the vehicle, its nose faces +x, and heading is in
  * screen-space radians. No downloaded manufacturer imagery is used.
+ *
+ * The artwork itself is in vehicle-originals.js, vehicle-cars.js and
+ * vehicle-travel.js. This module describes the vehicles, gives them their size
+ * and puts them on a canvas.
  */
+import { VEHICLES } from "./transport.js";
+import { tones } from "./vehicle-brush.js";
+import {
+  classic,
+  convertible,
+  electric,
+  hatchback,
+  motorhome,
+  pickup,
+  sedan,
+  suv,
+  van,
+} from "./vehicle-cars.js";
+import { bmw, defender, porsche } from "./vehicle-originals.js";
+import {
+  airliner,
+  bicycle,
+  coach,
+  ferry,
+  ferryGround,
+  highspeed,
+  motorcycle,
+  propeller,
+  propellerAir,
+  sailboat,
+  sailboatGround,
+  train,
+  tram,
+  walker,
+} from "./vehicle-travel.js";
+
+const info = (id, defaultPaint, description, more = {}) =>
+  Object.freeze({
+    name: VEHICLES[id].name,
+    ...more,
+    defaultPaint,
+    description,
+  });
 export const vehicleInfo = Object.freeze({
-  bmw: Object.freeze({
-    name: "BMW M3 Touring",
-    generation: "G81",
-    paintName: "Isle of Man Green metallic",
-    defaultPaint: "#165c45",
-    description:
-      "Full-length estate roof and rails, rear cargo quarter windows, upright hatch, M twin-kidney nose and four exhaust outlets.",
-  }),
-  porsche: Object.freeze({
-    name: "Porsche 911",
-    generation: "992",
-    paintName: "Guards Red",
-    defaultPaint: "#b74636",
-    description:
-      "Rounded 911 nose, oval headlights, short coupé cabin and a wide rear engine deck.",
-  }),
-  defender: Object.freeze({
-    name: "Land Rover Defender",
-    generation: "110",
-    paintName: "Sahara Sand",
-    defaultPaint: "#d3bf95",
-    description:
-      "Upright squared body, contrast roof, round front lamps and rear-mounted spare wheel.",
-  }),
+  bmw: info(
+    "bmw",
+    "#165c45",
+    "Full-length estate roof and rails, rear cargo quarter windows, upright hatch, M twin-kidney nose and four exhaust outlets.",
+    { generation: "G81", paintName: "Isle of Man Green metallic" },
+  ),
+  porsche: info(
+    "porsche",
+    "#b74636",
+    "Rounded 911 nose, oval headlights, short coupé cabin and a wide rear engine deck.",
+    { generation: "992", paintName: "Guards Red" },
+  ),
+  defender: info(
+    "defender",
+    "#d3bf95",
+    "Upright squared body, contrast roof, round front lamps and rear-mounted spare wheel.",
+    { generation: "110", paintName: "Sahara Sand" },
+  ),
+  hatchback: info(
+    "hatchback",
+    "#e0a93b",
+    "Short and round, with a contrasting roof and big friendly headlights.",
+  ),
+  sedan: info(
+    "sedan",
+    "#3f5f7d",
+    "Long bonnet, separate boot and slim chrome lines around the windows.",
+  ),
+  suv: info(
+    "suv",
+    "#7d8f86",
+    "Tall family car with dark cladding, silver rails and a holiday roof box.",
+  ),
+  electric: info(
+    "electric",
+    "#8fb9c9",
+    "One smooth shape with a full glass roof, closed wheels and light bars front and rear.",
+  ),
+  convertible: info(
+    "convertible",
+    "#b23b3b",
+    "Roof down, tan leather seats and the folded hood behind them.",
+  ),
+  classic: info(
+    "classic",
+    "#7fb3a8",
+    "Sixties curves, chrome bumpers, whitewall tyres and a suitcase on the rack.",
+  ),
+  pickup: info(
+    "pickup",
+    "#a4512f",
+    "Double cab with roof lamps in front of a long open bed.",
+  ),
+  van: info(
+    "van",
+    "#5f9aa6",
+    "Raised pop-top, surfboard, solar panel and a rolled-up awning.",
+  ),
+  motorhome: info(
+    "motorhome",
+    "#2f6f8f",
+    "Long white living box with skylights, solar panels and air conditioning.",
+  ),
+  motorcycle: info(
+    "motorcycle",
+    "#c4452f",
+    "Touring motorcycle with hard cases and its rider.",
+  ),
+  coach: info(
+    "coach",
+    "#2f6f8f",
+    "Touring coach with a panoramic screen and forward mirrors.",
+  ),
+  bicycle: info(
+    "bicycle",
+    "#d9694b",
+    "Cyclist in a coloured jersey on a touring bicycle.",
+  ),
+  walker: info(
+    "walker",
+    "#165c45",
+    "A hiker with backpack and pole on a round badge that always stays upright.",
+  ),
+  train: info(
+    "train",
+    "#c4452f",
+    "Three short carriages with a driver's cab at both ends.",
+  ),
+  highspeed: info(
+    "highspeed",
+    "#2c5d8f",
+    "Sleek carriages with bullet noses, a smooth pale roof and speed stripes.",
+  ),
+  tram: info(
+    "tram",
+    "#d1a02f",
+    "Five short modules with panoramic glass at both ends.",
+  ),
+  ferry: info(
+    "ferry",
+    "#24557a",
+    "Car ferry with an open vehicle deck, lifeboats and a coloured funnel.",
+  ),
+  sailboat: info(
+    "sailboat",
+    "#24557a",
+    "Yacht under full sail with a teak deck and a coloured band in the sails.",
+  ),
+  airliner: info(
+    "airliner",
+    "#165c45",
+    "Twin-engined airliner with coloured engines, wing tips and tail fin.",
+  ),
+  propeller: info(
+    "propeller",
+    "#c4452f",
+    "Small high-winged touring aeroplane with a turning propeller.",
+  ),
 });
 
 export const vehicleArtwork = Object.freeze({
@@ -36,778 +172,302 @@ export const vehicleArtwork = Object.freeze({
   noseDirection: "+x",
 });
 
-function polygon(c, points, fill, stroke = "#122c25", width = 1.2) {
-  c.beginPath();
-  points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-  c.closePath();
-  if (fill) {
-    c.fillStyle = fill;
-    c.fill();
+/** How each vehicle is drawn. `length` and `width` are what the solid artwork
+ * covers, in the units of `vehicleArtwork`: this is what makes a coach longer
+ * than a car. `min` is the smallest length, in pixels of a 1080 pixel wide
+ * frame, at which it can still be recognised. `ground` and `air` are
+ * translucent parts below and above it that reach as far as `reach`. */
+const art = (draw, length, width, min, more = {}) =>
+  Object.freeze({ draw, length, width, min, ...more });
+/** The three original cars take a plain colour and share one drawing size. */
+const original =
+  (draw, stretch = 1) =>
+  (c, tone) => {
+    c.scale(1, stretch);
+    draw(c, tone.base);
+  };
+/** Two-wheelers are drawn larger than life, or they would vanish next to a car. */
+const enlarged = (draw, factor) => (c, tone) => {
+  c.scale(factor, factor);
+  draw(c, tone);
+};
+const ARTWORK = Object.freeze({
+  // The Touring is a long, relatively slim estate: a slightly narrower
+  // silhouette makes the long roof read as a wagon.
+  bmw: art(original(bmw, 0.9), 164, 68, 0),
+  porsche: art(original(porsche), 152, 76, 0),
+  defender: art(original(defender), 166, 80, 0),
+  hatchback: art(hatchback, 134, 76, 0),
+  sedan: art(sedan, 166, 76, 0),
+  suv: art(suv, 164, 84, 0),
+  electric: art(electric, 156, 76, 0),
+  convertible: art(convertible, 154, 76, 0),
+  classic: art(classic, 154, 64, 0),
+  pickup: art(pickup, 188, 88, 0),
+  van: art(van, 186, 88, 0),
+  motorhome: art(motorhome, 242, 94, 34),
+  motorcycle: art(enlarged(motorcycle, 1.12), 128, 68, 36),
+  coach: art(coach, 326, 88, 44),
+  bicycle: art(enlarged(bicycle, 1.22), 124, 46, 38),
+  walker: art(walker, 84, 84, 38, { upright: true }),
+  train: art(train, 398, 62, 58),
+  highspeed: art(highspeed, 434, 56, 62),
+  tram: art(tram, 314, 52, 50),
+  ferry: art(ferry, 276, 90, 58, { ground: ferryGround, reach: [214, 72] }),
+  sailboat: art(sailboat, 158, 76, 44, {
+    ground: sailboatGround,
+    reach: [118, 46],
+  }),
+  airliner: art(airliner, 264, 230, 80),
+  propeller: art(propeller, 208, 236, 68, { air: propellerAir }),
+});
+
+/** Width of the pale edge around every vehicle, in drawing units. It keeps a
+ * dark car legible against roads, labels, water and imagery. */
+const EDGE = 4.3,
+  EDGE_COLOR = "#fffef3",
+  MARGIN = EDGE + 3;
+const known = (id) => (Object.hasOwn(ARTWORK, id) ? id : "bmw");
+const validPaint = (paint, id) =>
+  typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint)
+    ? paint.toLowerCase()
+    : vehicleInfo[id].defaultPaint;
+/** Pixels per drawing unit where a car would be `length` pixels long. */
+function unitsToPixels(entry, length, frame) {
+  return Math.max(
+    length / vehicleArtwork.width,
+    (entry.min * frame) / 1080 / entry.length,
+  );
+}
+
+/** The room a vehicle takes on screen, pale edge included, for keeping labels
+ * clear of it: `length` along its heading and `width` across. The argument is
+ * the size a car would have at this zoom, `frame` the short side of the frame. */
+export function transportSize(id, length, frame = 1080) {
+  if (![length, frame].every(Number.isFinite) || length <= 0 || frame < 0)
+    return { length: 0, width: 0 };
+  const entry = ARTWORK[known(id)],
+    s = unitsToPixels(entry, length, frame);
+  return {
+    length: (entry.length + EDGE * 2) * s,
+    width: (entry.width + EDGE * 2) * s,
+  };
+}
+
+/* ---------------------------------------------------------------- sprites
+ * The artwork has far too many paths and gradients to draw it for each of the
+ * thousands of frames in a film. Every vehicle is therefore drawn once per
+ * paint and resolution. A sprite depends on nothing else, so a frame looks the
+ * same no matter which frames were drawn before it. */
+const sprites = new Map(),
+  SPRITE_PIXELS = 12e6;
+let spritePixels = 0;
+
+function surface(width, height) {
+  if (typeof OffscreenCanvas === "function")
+    return new OffscreenCanvas(width, height);
+  if (typeof document === "undefined") return null;
+  return Object.assign(document.createElement("canvas"), { width, height });
+}
+function cached(key, create) {
+  let sprite = sprites.get(key);
+  if (sprite) {
+    // Most recently used last: the first ones are dropped when room is needed.
+    sprites.delete(key);
+    sprites.set(key, sprite);
+    return sprite;
   }
-  if (stroke) {
-    c.strokeStyle = stroke;
-    c.lineWidth = width;
-    c.stroke();
+  sprite = create();
+  if (!sprite) return null;
+  sprites.set(key, sprite);
+  spritePixels += sprite.width * sprite.height;
+  for (const [old, { width, height }] of sprites) {
+    if (spritePixels <= SPRITE_PIXELS || old === key) break;
+    sprites.delete(old);
+    spritePixels -= width * height;
   }
+  return sprite;
 }
-
-function rounded(c, x, y, w, h, radius, fill, stroke = null, width = 1) {
-  c.beginPath();
-  c.roundRect(x, y, w, h, radius);
-  if (fill) {
-    c.fillStyle = fill;
-    c.fill();
-  }
-  if (stroke) {
-    c.strokeStyle = stroke;
-    c.lineWidth = width;
-    c.stroke();
-  }
+/** Half the extent of everything that belongs to a vehicle, in units. */
+function reach(entry) {
+  return [
+    Math.max(entry.length / 2 + MARGIN, entry.reach?.[0] ?? 0),
+    Math.max(entry.width / 2 + MARGIN, entry.reach?.[1] ?? 0),
+  ];
 }
-
-function line(c, points, stroke, width = 1) {
-  c.beginPath();
-  points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-  c.strokeStyle = stroke;
-  c.lineWidth = width;
-  c.stroke();
-}
-
-function ellipse(c, x, y, rx, ry, fill, stroke = null, width = 1) {
-  c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  c.fillStyle = fill;
-  c.fill();
-  if (stroke) {
-    c.strokeStyle = stroke;
-    c.lineWidth = width;
-    c.stroke();
-  }
-}
-
-function metalPaint(c, paint, y = 33) {
-  const gradient = c.createLinearGradient(0, -y, 0, y);
-  gradient.addColorStop(0, "#d9e8e160");
-  gradient.addColorStop(0.2, paint);
-  gradient.addColorStop(0.63, paint);
-  gradient.addColorStop(1, "#072e24");
-  return gradient;
-}
-
-function wheelPair(c, x, width = 22) {
-  for (const side of [-1, 1]) {
-    const y = side < 0 ? -36.5 : 29.5;
-    rounded(c, x - width / 2, y, width, 7, 2.2, "#14201e", "#08120f", 0.8);
-    // A visible strip of forged rim, with separate double-spoke highlights.
-    line(
-      c,
-      [
-        [x - width * 0.34, side * 33],
-        [x + width * 0.34, side * 33],
-      ],
-      "#899b98",
-      1.25,
-    );
-    for (let i = -1; i <= 1; i++)
-      line(
-        c,
-        [
-          [x + i * 4 - 1, side * 31.3],
-          [x + i * 4 + 1.8, side * 34.2],
-        ],
-        "#c6d2ce",
-        0.65,
-      );
-  }
-}
-
-function glass(c) {
-  const gradient = c.createLinearGradient(-25, -25, 30, 25);
-  gradient.addColorStop(0, "#a5c1c1");
-  gradient.addColorStop(0.22, "#4d727b");
-  gradient.addColorStop(0.65, "#223e49");
-  gradient.addColorStop(1, "#658b94");
-  return gradient;
-}
-
-function mBadge(c, x, y, scale = 1) {
-  c.save();
-  c.translate(x, y);
-  c.scale(scale, scale);
-  ["#59a4df", "#294d95", "#c84442"].forEach((color, i) =>
-    polygon(
-      c,
-      [
-        [i * 2.3, -2],
-        [i * 2.3 + 1.5, -2],
-        [i * 2.3 + 0.2, 2],
-        [i * 2.3 - 1.3, 2],
-      ],
-      color,
-      null,
+function layer(entry, resolution) {
+  const [rx, ry] = reach(entry),
+    canvas = surface(
+      Math.ceil(rx * 2 * resolution),
+      Math.ceil(ry * 2 * resolution),
     ),
-  );
-  c.fillStyle = "#f4f6ef";
-  c.font = "italic 700 5px Arial,sans-serif";
-  c.textAlign = "left";
-  c.textBaseline = "middle";
-  c.fillText("M3", 7, 0.4);
-  c.restore();
+    c = canvas?.getContext("2d");
+  if (!c) return null;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  return { canvas, c };
 }
-
-function bmw(c, paint) {
-  wheelPair(c, -48, 23);
-  wheelPair(c, 43, 24);
-  // G81 wagon plan: broad shoulders, a long cargo roof and a tapered M nose.
-  polygon(
-    c,
-    [
-      [-78, -24],
-      [-74, -29],
-      [-58, -34],
-      [-31, -32],
-      [23, -31],
-      [38, -34],
-      [55, -33],
-      [68, -28],
-      [76, -21],
-      [77, 21],
-      [68, 28],
-      [55, 33],
-      [38, 34],
-      [23, 31],
-      [-31, 32],
-      [-58, 34],
-      [-74, 29],
-      [-78, 24],
-    ],
-    metalPaint(c, paint),
-    "#102b22",
-    1.6,
-  );
-  // A near-vertical tailgate and short rear glass leave no saloon-like boot
-  // deck. The continuous black roof reaches the cargo area almost to the tail.
-  rounded(c, -80, -24, 5, 48, 1.8, "#162e28");
-  for (const y of [-23, -16, 16, 23])
-    ellipse(c, -79.5, y, 2.8, 2.8, "#9caeab", "#111c18", 1.1);
-  rounded(c, -77, -28, 3.5, 16, 1, "#dd4f49");
-  rounded(c, -77, 12, 3.5, 16, 1, "#dd4f49");
-  for (const side of [-1, 1])
-    line(
-      c,
-      [
-        [-75, side * 26],
-        [-68, side * 24],
-        [-66, side * 18],
-      ],
-      "#ff9f87",
-      1.1,
-    );
-
-  // The estate glazing envelope runs through the full rear load compartment.
-  polygon(
-    c,
-    [
-      [-72, -21],
-      [-64, -25],
-      [-34, -27],
-      [17, -25],
-      [33, -19],
-      [33, 19],
-      [17, 25],
-      [-34, 27],
-      [-64, 25],
-      [-72, 21],
-    ],
-    "#101f22",
-    "#0c241d",
-    1,
-  );
-  // The steep hatch window reads as a narrow strip from above, not a long
-  // sloping coupé rear screen. It ends immediately against the estate roof.
-  polygon(
-    c,
-    [
-      [-71, -20],
-      [-65, -22],
-      [-61, -19],
-      [-61, 19],
-      [-65, 22],
-      [-71, 20],
-    ],
-    glass(c),
-    "#173331",
-    0.8,
-  );
-
-  // A larger windshield leaves a restrained bonnet while the cabin/load roof
-  // occupies more than half the visible body length.
-  polygon(
-    c,
-    [
-      [17, -23],
-      [33, -18],
-      [33, 18],
-      [17, 23],
-      [14, 18],
-      [14, -18],
-    ],
-    glass(c),
-    "#0b2220",
-    0.9,
-  );
-
-  // Distinct, long quarter lights continue behind the rear doors. The pillars
-  // break the side strips into rear load, rear passenger and front windows.
-  for (const side of [-1, 1]) {
-    polygon(
-      c,
-      [
-        [-64, side * 23],
-        [-59, side * 27],
-        [-38, side * 28],
-        [-38, side * 23],
-        [-59, side * 22],
-      ],
-      side < 0 ? "#64868c" : "#284a54",
-      "#102c27",
-      0.8,
-    );
-    polygon(
-      c,
-      [
-        [-35, side * 23],
-        [-35, side * 28],
-        [-11, side * 28],
-        [-11, side * 23],
-      ],
-      side < 0 ? "#73979b" : "#315864",
-      "#102c27",
-      0.8,
-    );
-    polygon(
-      c,
-      [
-        [-8, side * 23],
-        [-8, side * 28],
-        [14, side * 27],
-        [24, side * 23],
-      ],
-      side < 0 ? "#88a8a9" : "#365e69",
-      "#102c27",
-      0.8,
-    );
-  }
-
-  // Gloss-black Touring roof: 79 drawing units from -62 to +17, versus the
-  // previous 58. The added length is cargo roof, not an enlarged windscreen.
-  rounded(c, -62, -20, 79, 40, 3.5, "#102522", "#354d43", 0.9);
-  polygon(
-    c,
-    [
-      [-59, -17],
-      [13, -17],
-      [8, -11],
-      [-59, -11],
-    ],
-    "#b6d0c624",
-    null,
-  );
-  line(
-    c,
-    [
-      [-59, 17],
-      [12, 17],
-    ],
-    "#071b18",
-    1.1,
-  );
-  // Full-length rails continue above the cargo quarter lights to the hatch.
-  for (const side of [-1, 1]) {
-    line(
-      c,
-      [
-        [-68, side * 26],
-        [-58, side * 29],
-        [-33, side * 30],
-        [10, side * 29],
-        [24, side * 25],
-      ],
-      "#102620",
-      2.5,
-    );
-    line(
-      c,
-      [
-        [-66, side * 26],
-        [-57, side * 28],
-        [-33, side * 29],
-        [12, side * 28],
-      ],
-      side < 0 ? "#9db6a6" : "#365547",
-      0.7,
-    );
-  }
-  // Rear spoiler sits over the hatch, distinct from the extended cargo roof.
-  rounded(c, -75, -28, 4, 56, 1.2, "#112820", "#536f62", 0.6);
-  // Subtle doors, flared front arches and characteristic sculpted bonnet lines.
-  for (const y of [-29, 29]) {
-    line(
-      c,
-      [
-        [-21, y],
-        [-17, y],
-      ],
-      "#b9d5c3",
-      1.1,
-    );
-    line(
-      c,
-      [
-        [6, y],
-        [10, y],
-      ],
-      "#b9d5c3",
-      1.1,
-    );
-    line(
-      c,
-      [
-        [-10, y - 1],
-        [-10, y + 1],
-      ],
-      "#113a2b",
-      0.8,
-    );
-  }
-  line(
-    c,
-    [
-      [34, -21],
-      [58, -19],
-      [67, -15],
-    ],
-    "#a6cfb263",
-    1.3,
-  );
-  line(
-    c,
-    [
-      [34, 21],
-      [58, 19],
-      [67, 15],
-    ],
-    "#08291e",
-    1.2,
-  );
-  line(
-    c,
-    [
-      [37, -17],
-      [59, -15],
-    ],
-    "#0c3c2b",
-    0.7,
-  );
-  line(
-    c,
-    [
-      [37, 17],
-      [59, 15],
-    ],
-    "#7bac8d70",
-    0.8,
-  );
-  // M mirrors sit on separate black stalks rather than body-colour blobs.
-  polygon(
-    c,
-    [
-      [25, -28],
-      [29, -37],
-      [37, -36],
-      [33, -30],
-    ],
-    "#162b27",
-    "#0b1c18",
-    0.8,
-  );
-  polygon(
-    c,
-    [
-      [25, 28],
-      [29, 37],
-      [37, 36],
-      [33, 30],
-    ],
-    "#162b27",
-    "#0b1c18",
-    0.8,
-  );
-  line(
-    c,
-    [
-      [30, -35],
-      [35, -34],
-    ],
-    "#75938a",
-    0.65,
-  );
-  line(
-    c,
-    [
-      [30, 35],
-      [35, 34],
-    ],
-    "#75938a",
-    0.65,
-  );
-  // The tall double kidney, signature vertical LED units and low air intakes.
-  rounded(c, 68, -16, 8, 14.5, 2.5, "#061713", "#a2b6a5", 0.65);
-  rounded(c, 68, 1.5, 8, 14.5, 2.5, "#061713", "#a2b6a5", 0.65);
-  for (const y of [-12, -8, -4, 5, 9, 13])
-    line(
-      c,
-      [
-        [69, y],
-        [75, y],
-      ],
-      "#31463d",
-      0.75,
-    );
-  polygon(
-    c,
-    [
-      [64, -27],
-      [72, -22],
-      [70, -17],
-      [63, -20],
-    ],
-    "#e7eee0",
-    "#172e25",
-    0.8,
-  );
-  polygon(
-    c,
-    [
-      [64, 27],
-      [72, 22],
-      [70, 17],
-      [63, 20],
-    ],
-    "#e7eee0",
-    "#172e25",
-    0.8,
-  );
-  for (const y of [-23, -19, 19, 23])
-    line(
-      c,
-      [
-        [65.5, y],
-        [70, y * 0.91],
-      ],
-      "#ffffff",
-      1.4,
-    );
-  line(
-    c,
-    [
-      [74, -21],
-      [77, -15],
-      [77, 15],
-      [74, 21],
-    ],
-    "#0a211a",
-    1.6,
-  );
-  // Small bonnet roundel is drawn geometrically, not sourced from a logo image.
-  ellipse(c, 62, 0, 2.8, 2.8, "#dbe5de", "#09221a", 0.65);
-  c.fillStyle = "#467dba";
-  c.beginPath();
-  c.moveTo(62, 0);
-  c.arc(62, 0, 1.9, 0, Math.PI / 2);
-  c.closePath();
-  c.fill();
-  c.beginPath();
-  c.moveTo(62, 0);
-  c.arc(62, 0, 1.9, Math.PI, Math.PI * 1.5);
-  c.closePath();
-  c.fill();
-  mBadge(c, 40, 0, 0.85);
-  // Rear glass wiper, shut lines and cargo roof highlight finish the Touring.
-  line(
-    c,
-    [
-      [-68, 0],
-      [-64, 7],
-    ],
-    "#102c2a",
-    1.2,
-  );
-  line(
-    c,
-    [
-      [-73, -23],
-      [-72, 0],
-      [-73, 23],
-    ],
-    "#476e55",
-    0.65,
-  );
-  line(
-    c,
-    [
-      [-74, -29],
-      [-51, -33],
-      [-29, -31],
-      [20, -30],
-    ],
-    "#c7e1cb7a",
-    0.8,
-  );
-}
-
-function porsche(c, paint) {
-  wheelPair(c, -43, 25);
-  wheelPair(c, 43, 22);
-  c.beginPath();
-  c.moveTo(-72, -14);
-  c.bezierCurveTo(-73, -29, -55, -35, -35, -33);
-  c.bezierCurveTo(-16, -31, 25, -30, 52, -28);
-  c.bezierCurveTo(80, -25, 81, 25, 52, 28);
-  c.bezierCurveTo(25, 30, -16, 31, -35, 33);
-  c.bezierCurveTo(-55, 35, -73, 29, -72, 14);
-  c.closePath();
-  c.fillStyle = metalPaint(c, paint);
-  c.fill();
-  c.strokeStyle = "#293126";
-  c.lineWidth = 1.6;
-  c.stroke();
-  // Short teardrop cabin and wide rear-engine shoulders distinguish the 911.
-  polygon(
-    c,
-    [
-      [-36, -23],
-      [-14, -27],
-      [14, -23],
-      [30, -16],
-      [30, 16],
-      [14, 23],
-      [-14, 27],
-      [-36, 23],
-    ],
-    "#15272a",
-    "#283a31",
-    1,
-  );
-  polygon(
-    c,
-    [
-      [12, -21],
-      [29, -15],
-      [29, 15],
-      [12, 21],
-      [5, 16],
-      [5, -16],
-    ],
-    glass(c),
-    "#142b29",
-    0.8,
-  );
-  polygon(
-    c,
-    [
-      [-33, -21],
-      [-18, -24],
-      [-11, -19],
-      [-11, 19],
-      [-18, 24],
-      [-33, 21],
-    ],
-    glass(c),
-    "#142b29",
-    0.8,
-  );
-  rounded(c, -10, -18, 22, 36, 6, paint, "#33443a", 0.8);
-  line(
-    c,
-    [
-      [-8, -15],
-      [9, -15],
-    ],
-    "#e6d4bf70",
-    1.2,
-  );
-  for (let x = -56; x < -37; x += 3.5)
-    line(
-      c,
-      [
-        [x, -18],
-        [x, 18],
-      ],
-      "#1d3029",
-      1.5,
-    );
-  rounded(c, -69, -26, 3.5, 52, 1.5, "#ca4946");
-  line(
-    c,
-    [
-      [-65, -24],
-      [-65, 24],
-    ],
-    "#e49d86",
-    0.8,
-  );
-  ellipse(c, 59, -21, 8, 6.3, "#e7eee4", "#27392f", 1);
-  ellipse(c, 59, 21, 8, 6.3, "#e7eee4", "#27392f", 1);
-  ellipse(c, 59, -21, 3.7, 3.5, "#7c9694");
-  ellipse(c, 59, 21, 3.7, 3.5, "#7c9694");
-  line(
-    c,
-    [
-      [31, -17],
-      [48, -15],
-    ],
-    "#d6ded18a",
-    1.2,
-  );
-  line(
-    c,
-    [
-      [31, 17],
-      [48, 15],
-    ],
-    "#4c40346b",
-    1,
-  );
-  rounded(c, 71, -15, 3.5, 30, 1, "#26332b");
-  for (const y of [-29, 29]) {
-    polygon(
-      c,
-      [
-        [17, y],
-        [22, y * 1.23],
-        [29, y * 1.2],
-        [24, y],
-      ],
-      "#1c302b",
-      "#14221d",
-      0.8,
-    );
-    line(
-      c,
-      [
-        [-5, y],
-        [0, y],
-      ],
-      "#eee6d2",
-      0.8,
-    );
-  }
-  for (const y of [-18, 18]) ellipse(c, -73, y, 3, 3, "#aebbb4", "#19251e", 1);
+function inUnits(target, resolution, draw) {
+  const { canvas, c } = target;
   c.save();
-  c.translate(-57, 0);
-  c.rotate(-Math.PI / 2);
-  c.fillStyle = "#c8d4c7";
-  c.font = "600 4.5px Arial,sans-serif";
-  c.textAlign = "center";
-  c.fillText("PORSCHE", 0, 0);
+  c.translate(canvas.width / 2, canvas.height / 2);
+  c.scale(resolution, resolution);
+  draw(c);
   c.restore();
 }
+/** The vehicle's outline, widened by the pale edge, in one flat colour. */
+function silhouette(entry, tone, resolution, color, artwork = null) {
+  const solid = artwork ?? layer(entry, resolution),
+    flat = layer(entry, resolution),
+    wide = layer(entry, resolution);
+  if (!solid || !flat || !wide) return null;
+  if (!artwork) inUnits(solid, resolution, (c) => entry.draw(c, tone));
+  flat.c.drawImage(solid.canvas, 0, 0);
+  flat.c.globalCompositeOperation = "source-in";
+  flat.c.fillStyle = color;
+  flat.c.fillRect(0, 0, flat.canvas.width, flat.canvas.height);
+  // Enough steps for a smooth rim at this resolution.
+  const steps = Math.max(16, Math.ceil(EDGE * resolution * 5));
+  for (let i = 0; i < steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    wide.c.drawImage(
+      flat.canvas,
+      Math.cos(angle) * EDGE * resolution,
+      Math.sin(angle) * EDGE * resolution,
+    );
+  }
+  wide.c.drawImage(flat.canvas, 0, 0);
+  return wide;
+}
+function bodySprite(id, paint, resolution) {
+  return cached(`${id} ${paint} ${resolution}`, () => {
+    const entry = ARTWORK[id],
+      tone = tones(paint),
+      solid = layer(entry, resolution);
+    if (!solid) return null;
+    inUnits(solid, resolution, (c) => entry.draw(c, tone));
+    const edge = silhouette(entry, tone, resolution, EDGE_COLOR, solid),
+      result = layer(entry, resolution);
+    if (entry.ground) inUnits(result, resolution, (c) => entry.ground(c, tone));
+    result.c.drawImage(edge.canvas, 0, 0);
+    result.c.drawImage(solid.canvas, 0, 0);
+    if (entry.air) inUnits(result, resolution, (c) => entry.air(c, tone));
+    return result.canvas;
+  });
+}
+/** A blurred silhouette. One resolution serves every size: it has no detail,
+ * and a second one would make the shadow jump while the map zooms. */
+function shadowSprite(id, blur, color) {
+  return cached(`${id} shadow ${blur}`, () => {
+    const entry = ARTWORK[id],
+      shape = silhouette(entry, tones("#165c45"), 1, "#000000"),
+      canvas =
+        shape &&
+        surface(shape.canvas.width + blur * 4, shape.canvas.height + blur * 4),
+      c = canvas?.getContext("2d");
+    if (!c) return null;
+    // Only the shadow falls onto the sprite, its caster stays outside.
+    const away = canvas.width * 2;
+    c.shadowColor = color;
+    c.shadowBlur = blur;
+    c.shadowOffsetX = away;
+    c.drawImage(shape.canvas, blur * 2 - away, blur * 2);
+    return canvas;
+  });
+}
+/** Resolutions grow by √2, so a sprite is only ever reduced, and never by more
+ * than it takes to stay sharp at any angle. */
+function spriteResolution(pixelsPerUnit) {
+  const step = Math.ceil(Math.log2(pixelsPerUnit * 1.2) * 2) / 2;
+  return 2 ** Math.max(-2.5, Math.min(3, step));
+}
+function stamp(ctx, sprite, scale) {
+  const w = sprite.width * scale,
+    h = sprite.height * scale;
+  ctx.drawImage(sprite, -w / 2, -h / 2, w, h);
+}
 
-function defender(c, paint) {
-  wheelPair(c, -43, 25);
-  wheelPair(c, 43, 25);
-  rounded(c, -71, -32, 143, 64, 7, metalPaint(c, paint), "#25372a", 1.7);
-  // Squared wheel-arch protectors and upright proportions of the Defender 110.
-  for (const x of [-43, 43])
-    for (const side of [-1, 1])
-      rounded(
-        c,
-        x - 15,
-        side < 0 ? -35 : 28,
-        30,
-        7,
-        2,
-        "#25352c",
-        "#14241c",
-        0.8,
-      );
-  rounded(c, -66, -28, 94, 56, 3, "#eee9d8", "#465348", 1.2);
-  rounded(c, -62, -23, 16, 46, 2, glass(c), "#263a35", 1.2);
-  rounded(c, 17, -25, 17, 50, 2, glass(c), "#21362c", 1.4);
-  rounded(c, -43, -22, 58, 44, 3, "#dedfcf", "#9fa999", 0.9);
-  line(
-    c,
-    [
-      [-22, -21],
-      [-22, 21],
-    ],
-    "#acb6a6",
-    1.3,
-  );
-  line(
-    c,
-    [
-      [-39, -21],
-      [-39, 21],
-    ],
-    "#acb6a6",
-    1.3,
-  );
-  for (const y of [-29, 29]) {
-    line(
-      c,
-      [
-        [-58, y],
-        [13, y],
-      ],
-      "#1e3328",
-      2.7,
-    );
-    line(
-      c,
-      [
-        [-56, y - 1],
-        [12, y - 1],
-      ],
-      "#6d7e6a",
-      0.7,
-    );
+/** Draw any vehicle of the catalogue at any heading.
+ *
+ * `length` is the size on screen that a car would have at this zoom; every
+ * vehicle keeps its own proportion to it (see `transportSize`). Options:
+ * - `lift` 0…1 raises an aircraft: it grows a little while its shadow moves
+ *   away and softens.
+ * - `opacity` and `scale` are for one vehicle replacing another.
+ * - `frame` is the short side of the frame, for the smallest readable size. It
+ *   comes from the canvas unless the frame is only a part of it. */
+export function drawTransport(
+  ctx,
+  x,
+  y,
+  heading = 0,
+  id = "bmw",
+  paint = undefined,
+  length = 60,
+  options = {},
+) {
+  const { lift = 0, opacity = 1, scale = 1 } = options ?? {};
+  if (
+    !ctx ||
+    ![x, y, heading, length, lift, opacity, scale].every(Number.isFinite) ||
+    length <= 0 ||
+    opacity <= 0 ||
+    scale <= 0
+  )
+    return;
+  const vehicle = known(id),
+    entry = ARTWORK[vehicle],
+    color = validPaint(paint, vehicle),
+    m = ctx.getTransform?.(),
+    zoom = (m && Math.hypot(m.a, m.b)) || 1,
+    frame = Number.isFinite(options?.frame)
+      ? options.frame
+      : ctx.canvas
+        ? Math.min(ctx.canvas.width, ctx.canvas.height) / zoom
+        : 1080,
+    raised = Math.max(0, Math.min(1, lift)),
+    s =
+      unitsToPixels(entry, length, Math.max(0, frame)) *
+      scale *
+      (1 + 0.12 * raised),
+    angle = entry.upright ? 0 : heading,
+    resolution = spriteResolution(s * zoom),
+    sprite = bodySprite(vehicle, color, resolution);
+  ctx.save();
+  ctx.globalAlpha *= Math.min(1, opacity);
+  ctx.translate(x, y);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  if (!sprite) {
+    // No second canvas available: the bare artwork is still right.
+    ctx.rotate(angle);
+    ctx.scale(s, s);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    entry.draw(ctx, tones(color));
+    ctx.restore();
+    return;
   }
-  // The spare wheel is fixed to the rear door, not drawn as a roof accessory.
-  rounded(c, -76, -22, 7, 44, 2, "#203028");
-  ellipse(c, -75.5, 0, 6.8, 17.5, "#1a2721", "#0e1d15", 1.1);
-  ellipse(c, -76, 0, 4, 11.5, "#657463", "#0c2016", 1);
-  ellipse(c, -76.3, 0, 1.4, 3.4, "#a9b6a3");
-  rounded(c, 39, -24, 25, 48, 2, paint, "#56664b", 1);
-  rounded(c, 44, -15, 16, 30, 1.5, "#46533e", "#a4ae92", 0.7);
-  for (let y = -11; y <= 11; y += 4)
-    line(
-      c,
-      [
-        [46, y],
-        [58, y],
-      ],
-      "#182e24",
-      1,
-    );
-  rounded(c, 66, -19, 7, 38, 1.6, "#20382b", "#6f7d66", 0.8);
-  for (const y of [-25, 25]) {
-    ellipse(c, 65, y, 5.3, 5.3, "#e5eddb", "#263e2d", 1);
-    ellipse(c, 65, y, 2.4, 2.4, "#b8c9ad");
+  // Light comes from the top of the screen, whichever way the vehicle points.
+  // On the way up the contact shadow gives way to a wide, faint one.
+  const alpha = ctx.globalAlpha;
+  for (const [blur, shade, strength] of [
+    [9, "rgba(12,34,25,.5)", 1 - raised],
+    [30, "rgba(12,34,25,.37)", raised],
+  ]) {
+    if (strength <= 0) continue;
+    const shadow = shadowSprite(vehicle, blur, shade);
+    if (!shadow) continue;
+    ctx.save();
+    ctx.globalAlpha = alpha * strength;
+    ctx.translate((1.5 + 26 * raised) * s, (5 + 78 * raised) * s);
+    ctx.rotate(angle);
+    stamp(ctx, shadow, s);
+    ctx.restore();
   }
-  for (const side of [-1, 1]) {
-    rounded(c, 20, side < 0 ? -39 : 31, 12, 8, 1.3, "#1c3225", "#0e2618", 0.9);
-    rounded(c, -69, side < 0 ? -29 : 22, 3, 7, 1, "#d66b4a");
-  }
-  c.save();
-  c.translate(37, 0);
-  c.rotate(-Math.PI / 2);
-  c.fillStyle = "#e1e6ce";
-  c.font = "700 4px Arial,sans-serif";
-  c.textAlign = "center";
-  c.fillText("DEFENDER", 0, 0);
-  c.restore();
+  ctx.rotate(angle);
+  stamp(ctx, sprite, s / resolution);
+  ctx.restore();
 }
 
 /** Draw one vehicle at any heading. Callers can use a 0.5–2.5 scale for maps/gallery. */
@@ -820,48 +480,21 @@ export function drawVehicle(
   paint = "#165c45",
   scale = 1,
 ) {
-  if (!ctx || ![x, y, heading, scale].every(Number.isFinite) || scale <= 0)
-    return;
-  const color =
-    typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint)
-      ? paint
-      : vehicleInfo[vehicle]?.defaultPaint || "#165c45";
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(heading);
-  ctx.scale(scale, scale);
-  // The Touring is a long, relatively slim estate. Narrow its local silhouette
-  // slightly so the long roof reads as a wagon rather than a broad hatchback.
-  if (vehicle === "bmw") ctx.scale(1, 0.9);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  // A warm off-white separation edge keeps a dark car legible against road labels.
-  ctx.shadowColor = "rgba(12,34,25,.32)";
-  ctx.shadowBlur = 7;
-  ctx.shadowOffsetX = 1;
-  ctx.shadowOffsetY = 4;
-  rounded(
+  drawTransport(
     ctx,
-    vehicle === "bmw" ? -80 : -76,
-    -34,
-    vehicle === "bmw" ? 157 : 152,
-    68,
-    15,
-    "#fffef3",
+    x,
+    y,
+    heading,
+    vehicle,
+    paint,
+    scale * vehicleArtwork.width,
+    { frame: 0 },
   );
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 0;
-  if (vehicle === "porsche") porsche(ctx, color);
-  else if (vehicle === "defender") defender(ctx, color);
-  else bmw(ctx, color);
-  ctx.restore();
 }
 
-/** Original pictograms for travel that is not by car: a top-down aircraft for
- * flights, heading along the route, and an upright walker badge for walks.
- * `length` is the on-screen size the car would have at this zoom. */
+/** Travel that is not by car: a top-down aircraft for flights, heading along
+ * the route, and an upright walker badge for walks. Here `length` is close to
+ * the size of the aircraft itself. */
 export function drawTravelIcon(
   ctx,
   x,
@@ -871,88 +504,17 @@ export function drawTravelIcon(
   paint = "#165c45",
   length = 60,
 ) {
-  if (!ctx || ![x, y, heading, length].every(Number.isFinite) || length <= 0)
-    return;
-  const color =
-    typeof paint === "string" && /^#[0-9a-f]{6}$/i.test(paint)
-      ? paint
-      : "#165c45";
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  ctx.shadowColor = "rgba(12,34,25,.32)";
-  ctx.shadowBlur = Math.max(2, length * 0.06);
-  ctx.shadowOffsetY = Math.max(1, length * 0.03);
-  if (mode === "walk") {
-    // Upright badge: a walker never turns upside down with the route.
-    const r = Math.max(9, length * 0.24),
-      s = r / 10;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.shadowColor = "transparent";
-    ctx.lineWidth = Math.max(1.5, r * 0.14);
-    ctx.strokeStyle = "#fffef3";
-    ctx.stroke();
-    ctx.fillStyle = "#fffef3";
-    ctx.strokeStyle = "#fffef3";
-    ctx.beginPath();
-    ctx.arc(0.6 * s, -5.4 * s, 1.5 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.lineWidth = 1.7 * s;
-    ctx.beginPath();
-    // Torso, stride and swinging arms.
-    ctx.moveTo(0.2 * s, -3.4 * s);
-    ctx.lineTo(-0.6 * s, 1.4 * s);
-    ctx.lineTo(-3.2 * s, 6 * s);
-    ctx.moveTo(-0.6 * s, 1.4 * s);
-    ctx.lineTo(1.8 * s, 3.6 * s);
-    ctx.lineTo(2.6 * s, 6.4 * s);
-    ctx.moveTo(-3.2 * s, -0.6 * s);
-    ctx.lineTo(-0.1 * s, -2.6 * s);
-    ctx.lineTo(2.4 * s, 0.4 * s);
-    ctx.stroke();
-  } else {
-    // Swept-wing airliner seen from above, nose along +x like the cars.
-    const s = length / 100;
-    ctx.rotate(heading);
-    ctx.scale(s, s);
-    ctx.beginPath();
-    ctx.moveTo(48, 0);
-    ctx.bezierCurveTo(46, -5, 38, -6.5, 30, -6.5);
-    ctx.lineTo(6, -6.5);
-    ctx.lineTo(-14, -44);
-    ctx.lineTo(-24, -44);
-    ctx.lineTo(-10, -6.5);
-    ctx.lineTo(-34, -6);
-    ctx.lineTo(-42, -20);
-    ctx.lineTo(-49, -20);
-    ctx.lineTo(-45, 0);
-    ctx.lineTo(-49, 20);
-    ctx.lineTo(-42, 20);
-    ctx.lineTo(-34, 6);
-    ctx.lineTo(-10, 6.5);
-    ctx.lineTo(-24, 44);
-    ctx.lineTo(-14, 44);
-    ctx.lineTo(6, 6.5);
-    ctx.lineTo(30, 6.5);
-    ctx.bezierCurveTo(38, 6.5, 46, 5, 48, 0);
-    ctx.closePath();
-    ctx.fillStyle = "#fffef3";
-    ctx.fill();
-    ctx.shadowColor = "transparent";
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = "#1e3d31";
-    ctx.stroke();
-    // Paint-coloured fuselage stripe ties the aircraft to the chosen car.
-    ctx.beginPath();
-    ctx.moveTo(40, 0);
-    ctx.lineTo(-40, 0);
-    ctx.lineWidth = 4.5;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-  }
-  ctx.restore();
+  const id = mode === "walk" ? "walker" : "airliner";
+  drawTransport(
+    ctx,
+    x,
+    y,
+    heading,
+    id,
+    paint,
+    id === "airliner"
+      ? (length * vehicleArtwork.width) / ARTWORK.airliner.length
+      : length,
+    { frame: 0 },
+  );
 }
