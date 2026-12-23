@@ -136,8 +136,13 @@ function toast(s) {
   toast.timer = setTimeout(() => ($("#toast").hidden = true), 6000);
 }
 function error(e) {
+  // What the browser itself complains about helps nobody in a toast.
+  const known = e?.constructor === Error && e.message;
+  if (!known) console.error(e);
   toast(
-    translateMessage(e.message) || t("Something went wrong. Please try again."),
+    known
+      ? translateMessage(e.message)
+      : t("Something went wrong. Please try again."),
   );
 }
 function modal(id) {
@@ -1721,7 +1726,12 @@ $("#backupFile").onchange = async (e) => {
     const f = e.target.files[0];
     if (!f) return;
     if (f.size > 50 * 1024 * 1024) throw new Error("Backup exceeds 50 MiB.");
-    const b = JSON.parse(await f.text());
+    let b = null;
+    try {
+      b = JSON.parse(await f.text());
+    } catch {
+      // Not JSON at all: refused below like any other file.
+    }
     if (
       !b ||
       b.format !== "roamframe-journey" ||
