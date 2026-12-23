@@ -33,6 +33,26 @@ const COMPUTED = [
     },
   },
   {
+    call: "t(vehicleInfo[settings.vehicle].description)",
+    texts: async () =>
+      Object.values((await load("vehicles.js")).vehicleInfo).map(
+        ({ description }) => description,
+      ),
+  },
+  {
+    call: 't(id === "car" ? "My car" : VEHICLES[id].name)',
+    texts: async () => [
+      "My car",
+      ...Object.values((await load("transport.js")).VEHICLES).map(
+        ({ name }) => name,
+      ),
+    ],
+  },
+  ...["t(look.name)", "t(current.name)"].map((call) => ({
+    call,
+    texts: async () => (await load("looks.js")).LOOKS.map(({ name }) => name),
+  })),
+  {
     // The names and captions of the bundled journeys; places stay as they are.
     call: "translateMessage(stop.name)",
     texts: async () => {
@@ -74,7 +94,9 @@ const ALLOWED = [
   // Map credits and source notes are quoted as their providers ask.
   ["map-provider.js", /./],
   // The film speaks the language chosen for it, not that of the interface.
-  ["trip-stats.js", /^(days?|places?|nights?|\w+ · est\.)$/],
+  ["film-text.js", /./],
+  ["film-titles.js", /./],
+  ["film-type.js", /./],
   // Names of the importer that the film recognises; the editor translates them.
   ["model.js", /^(Day start|Day end|Stationary GPS cluster|Stop · )/],
   ["day-calendar.js", /^Day (start|end)$/],
@@ -82,6 +104,13 @@ const ALLOWED = [
   ["atlas-style.js", /./],
   ["*", /px Arial,sans-serif$|^Polygon$/],
   ["model.js", /^Preferences$/],
+  // The app passes a translated title.
+  ["model.js", /^My new journey$/],
+  ["trips.js", /^quiet trips-toggle$/],
+  ["video-frames.js", /^#version/],
+  ["media-panel.js", /^icon flip$/],
+  // Kept with the drawings, but not shown.
+  ["vehicles.js", /^(Isle of Man Green metallic|Guards Red)$/],
   // Credits and source notes, as in map-provider.js.
   ["road-fill.js", /OpenStreetMap|FOSSGIS/],
   ["place-names.js", /GeoNames/],
@@ -276,7 +305,7 @@ function messagesOf(node, file) {
       return args.slice(0, 1);
     if (name === "DOMException" && args[1]?.value !== "AbortError")
       return args.slice(0, 1);
-    if (name === "push" && node.callee.object.name === "warnings") return args;
+    if (name === "push" && node.callee.object?.name === "warnings") return args;
     if (name === "status" || name === "placeholder") return args.slice(1, 2);
     if (file === "model.js" && name === "assert") return args.slice(1, 2);
     if (file === "model.js" && name === "keys") return args.slice(2, 3);
@@ -288,6 +317,43 @@ function messagesOf(node, file) {
     return [node.value];
   return [];
 }
+/** Functions of a module that hand a parameter on to `t()` or `tn()`, such as
+ * `const text = (source) => esc(t(source))`: their calls hold the texts.
+ * `wrappers` maps a name to the positions of its texts, `inner` holds the
+ * calls inside of these functions. */
+function wrappersOf(module) {
+  const wrappers = new Map(),
+    inner = new Set(),
+    visit = (node) => {
+      const keys =
+        node.type === "CallExpression" && TRANSLATORS.get(calleeName(node));
+      if (keys)
+        for (const { parent: outer } of module.ancestors(node)) {
+          if (!FUNCTIONS.test(outer.type)) continue;
+          const named = module.parents.get(outer)?.parent,
+            name = outer.id?.name ?? (named?.init === outer && named.id.name),
+            places = keys.map((i) =>
+              outer.params.findIndex(
+                (p) =>
+                  p.type === "Identifier" && p.name === node.arguments[i]?.name,
+              ),
+            );
+          if (name && places.every((i) => i >= 0)) {
+            wrappers.set(name, places);
+            inner.add(node);
+          }
+          break;
+        }
+      for (const [child] of children(node)) visit(child);
+    };
+  visit(module.ast);
+  return { wrappers, inner };
+}
+/** Which arguments of a call are texts. */
+const TRANSLATORS = new Map([
+  ["t", [0]],
+  ["tn", [1, 2]],
+]);
 const GAP = "\uFFFC";
 const markup = (text) => /<\/?[a-z][\w-]*(\s|>|\/>)/i.test(text);
 const looksLikeText = (text) =>
@@ -310,11 +376,14 @@ function readScript(module) {
     if (computed) found.computed.push(computed);
     return computed;
   };
+  const { wrappers, inner } = wrappersOf(module);
   const translatesMarkup = /\btranslatePage\(/.test(module.source);
   const visit = (node) => {
     if (node.type === "CallExpression" && node.callee.type === "Identifier") {
       const name = node.callee.name,
-        keys = { t: [0], tn: [1, 2] }[name];
+        keys = inner.has(node)
+          ? null
+          : (TRANSLATORS.get(name) ?? wrappers.get(name));
       if (name === "translateMessage") computedCall(node);
       if (keys && file !== "i18n.js") {
         const computed = computedCall(node);
@@ -343,7 +412,11 @@ function readScript(module) {
     if (!SILENT_FILES.has(file))
       for (const message of messagesOf(node, file)) {
         for (const text of module.texts(message, true) ?? [])
-          if (/\p{L}/u.test(text.replaceAll("{}", "")))
+          // `reason: "unknown"` is a code for the program, not a message.
+          if (
+            /\p{L}/u.test(text.replaceAll("{}", "")) &&
+            !(node.type === "Property" && /^[a-z-]+$/.test(text))
+          )
             use("message", message, text);
         done(message);
       }
@@ -421,7 +494,9 @@ function technical(module, node, parent, key) {
       )
     )
       return true;
-    if (/Statement$|Declaration$|Function/.test(outer.type)) break;
+    // What a call inside of `innerHTML = …` is given can be text again.
+    if (/Statement$|Declaration$|Function|^CallExpression$/.test(outer.type))
+      break;
   }
   return false;
 }
