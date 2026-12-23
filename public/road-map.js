@@ -4,10 +4,14 @@ import {
   setWorkerCount,
   setMaxParallelImageRequests,
 } from "./vendor/maplibre-gl.mjs";
-import { mercatorProject, ROUTE_STYLE } from "./film-plan.js";
+import {
+  mercatorProject,
+  ROUTE_STYLE,
+  VEHICLE_CHANGE_SECONDS,
+} from "./film-plan.js";
 import { filmState } from "./film-story.js";
-import { drawVehicle, drawTravelIcon, vehicleArtwork } from "./vehicles.js";
-import { vehicleLength, storyInsets } from "./film-style.js";
+import { drawTransport } from "./vehicles.js";
+import { vehicleLength, vehicleParts, storyInsets } from "./film-style.js";
 import {
   PLACE_LABEL_SIZE,
   labelOffset,
@@ -106,9 +110,47 @@ function getGeometry(day) {
     bounds.maxY = Math.max(bounds.maxY, point.y);
     return point;
   });
-  g = { points, bounds };
+  // Stretches of one stroke, measured along the route in world units.
+  const styles = day.styles ?? day.gaps ?? [],
+    stretches = [];
+  let distance = 0;
+  for (let i = 1; i < points.length; i++) {
+    const style = Number(styles[i - 1]) || 0,
+      last = stretches.at(-1);
+    if (last?.style !== style)
+      stretches.push({ style, start: distance, end: distance });
+    distance += Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y,
+    );
+    stretches.at(-1).end = distance;
+  }
+  g = { points, bounds, stretches };
   geometry.set(day.coordinates, g);
   return g;
+}
+/** How each way of travelling is drawn, all in the route's colour so the
+ * journey still reads as one line. Lengths are shares of the short frame side:
+ * `width` relative to the road's line, `dash` and `gap` of a dashed line,
+ * `dots` the spacing of a dotted one, `ties` the spacing of cross ties. */
+const STROKES = Object.freeze({
+  [ROUTE_STYLE.solid]: { width: 1 },
+  [ROUTE_STYLE.gap]: { width: 1, dash: 0.006, gap: 0.0075 },
+  [ROUTE_STYLE.flight]: { width: 0.72, dash: 0.0135, gap: 0.0095 },
+  [ROUTE_STYLE.boat]: { width: 0.8, dash: 0.024, gap: 0.0115 },
+  [ROUTE_STYLE.cycle]: { width: 0.72, dash: 0.0045, gap: 0.006 },
+  [ROUTE_STYLE.walk]: { width: 0.85, dots: 0.0085 },
+  [ROUTE_STYLE.rail]: { width: 0.62, ties: 0.0125 },
+});
+/** Periods of a pattern along a stretch `length` pixels long, at least
+ * `period` pixels each: how long each is, and how far (0 to 1) the zoom has
+ * come towards twice as many. The number of periods is a power of two, so the
+ * pattern stays fixed to the map while the camera zooms: marks never crawl
+ * along the line, new ones only open up between them. */
+function patternPeriod(length, period) {
+  const doublings = Math.max(0, Math.floor(Math.log2(length / period))),
+    size = length / 2 ** doublings;
+  return { size, detail: Math.min(1, Math.max(0, Math.log2(size / period))) };
 }
 const labelPlans = new WeakMap();
 /** The film's planned name sides, computed once per plan at its motion size. */
@@ -175,7 +217,9 @@ function screen(position, state, w, h) {
     y: (p.y - center.y) * scale + h / 2,
   };
 }
-function route(c, day, state, w, h, progress, color) {
+/** Draws a day's route, up to the vehicle when `progress` is given; `size` is
+ * the line's width in percent. */
+function route(c, day, state, w, h, progress, color, size = 100) {
   const g = getGeometry(day);
   if (g.points.length < 2) return;
   const u = Math.min(w, h),
@@ -189,63 +233,113 @@ function route(c, day, state, w, h, progress, color) {
     return;
   const center = mercatorProject(state.center),
     scale = 2 ** state.zoom,
-    width = u * 0.0048;
+    width = u * 0.0048 * (size / 100),
+    styles = day.styles ?? day.gaps,
+    halo = "rgba(255,255,255,.9)",
+    border = u * 0.0018;
   c.save();
   c.lineJoin = "round";
-  c.lineCap = "round";
   // Send only visible vertices to Canvas, already in screen coordinates. Long
   // offscreen road sections otherwise cause costly stroke/dash tessellation
   // when the camera is zoomed into a hotel or an individual stop.
-  const stroke = (paths, paint, strokeWidth, halo) => {
-    for (const path of paths) {
-      c.beginPath();
-      path.points.forEach((point, i) => {
-        const x = (point.x - center.x) * scale + w / 2,
-          y = (point.y - center.y) * scale + h / 2;
-        if (i) c.lineTo(x, y);
-        else c.moveTo(x, y);
-      });
-      c.setLineDash([]);
-      c.lineDashOffset = 0;
-      // A flight is a lighter dashed arc and a walk a dotted trail; both stay
-      // in the route colour so the journey still reads as one line.
-      const lineWidth =
-        path.style === ROUTE_STYLE.flight || path.style === ROUTE_STYLE.walk
-          ? strokeWidth * 0.75
-          : strokeWidth;
-      if (halo) {
-        c.lineWidth = lineWidth + u * 0.0036;
-        c.strokeStyle = "rgba(255,255,255,.9)";
-        c.stroke();
-      }
-      const dash =
-        path.style === ROUTE_STYLE.flight
-          ? [u * 0.014, u * 0.009]
-          : path.style === ROUTE_STYLE.walk
-            ? [0.01, u * 0.0075]
-            : path.gap
-              ? [u * 0.006, u * 0.007]
-              : null;
-      if (dash) {
-        c.setLineDash(dash);
-        // Clipping must not make the dash pattern slide with the viewport.
-        // Continue its phase from the actual original route distance.
-        c.lineDashOffset = -(path.startDistance * scale) % (dash[0] + dash[1]);
-      }
-      c.lineWidth = lineWidth;
-      c.strokeStyle = paint;
-      c.stroke();
-    }
-  };
-  const styles = day.styles ?? day.gaps,
-    prefix = progress
+  const paths = clipRoute(
+    g.points,
+    bounds,
+    progress
       ? {
           gaps: styles,
           lastIndex: progress.sampleIndex,
           endPoint: mercatorProject(progress.position),
         }
-      : { gaps: styles };
-  stroke(clipRoute(g.points, bounds, prefix), color, width, true);
+      : { gaps: styles },
+  ).map((path) => {
+    const line = new Path2D();
+    path.points.forEach((point, i) => {
+      const x = (point.x - center.x) * scale + w / 2,
+        y = (point.y - center.y) * scale + h / 2;
+      if (i) line.lineTo(x, y);
+      else line.moveTo(x, y);
+    });
+    return { ...path, line };
+  });
+  const stroke = (line, paint, lineWidth, dash = [], offset = 0) => {
+    c.setLineDash(dash);
+    c.lineDashOffset = offset;
+    c.lineWidth = lineWidth;
+    c.strokeStyle = paint;
+    c.stroke(line);
+  };
+  for (const { line, style, startDistance } of paths) {
+    const look = STROKES[style] ?? STROKES[ROUTE_STYLE.solid],
+      lineWidth = width * look.width;
+    c.lineCap = "round";
+    if (!look.dash && !look.dots && !look.ties) {
+      stroke(line, halo, lineWidth + border * 2);
+      stroke(line, color, lineWidth);
+      continue;
+    }
+    // Clipping must not make the pattern slide with the viewport: continue its
+    // phase from where the whole stretch begins.
+    const stretch =
+        g.stretches.findLast((item) => item.start <= startDistance + 1e-12) ??
+        g.stretches[0],
+      { size: period, detail } = patternPeriod(
+        (stretch.end - stretch.start) * scale,
+        u * (look.dots ?? look.ties ?? look.dash + look.gap),
+      ),
+      phase = (startDistance - stretch.start) * scale,
+      open = detail * detail * (3 - 2 * detail);
+    if (look.dash) {
+      // A second gap opens in the middle of each dash as they grow longer.
+      const gap = Math.min(u * look.gap, period * 0.45),
+        middle = gap * open,
+        dash = Math.max(0.01, (period - gap - middle) / 2),
+        pattern = [dash, gap, dash, middle];
+      stroke(line, halo, lineWidth + border * 2, pattern, phase % period);
+      stroke(line, color, lineWidth, pattern, phase % period);
+      continue;
+    }
+    if (look.ties) {
+      stroke(line, halo, lineWidth + border * 2);
+      c.lineCap = "butt";
+      const tie = Math.max(1.2, u * 0.0019),
+        ties = (offset, height) =>
+          height > lineWidth * 1.05 &&
+          stroke(
+            line,
+            color,
+            height,
+            [tie, period - tie],
+            (phase + tie / 2 + offset) % period,
+          );
+      ties(0, width * 2.1);
+      ties(period / 2, width * 2.1 * open);
+      c.lineCap = "round";
+      stroke(line, color, lineWidth);
+      continue;
+    }
+    // Dots: those between the others grow as the spacing widens.
+    for (const [paint, extra] of [
+      [halo, border * 2],
+      [color, 0],
+    ]) {
+      stroke(
+        line,
+        paint,
+        lineWidth + extra,
+        [0.01, period - 0.01],
+        phase % period,
+      );
+      if (open > 0.02)
+        stroke(
+          line,
+          paint,
+          (lineWidth + extra) * open,
+          [0.01, period - 0.01],
+          (phase + period / 2) % period,
+        );
+    }
+  }
   c.restore();
 }
 export function composeRoadFrame(
@@ -295,9 +389,9 @@ export function composeRoadFrame(
     });
   const color = s.routeColor || "#dc3545";
   for (const day of state.completedDays)
-    route(c, day, state, w, h, null, color);
+    route(c, day, state, w, h, null, color, s.routeWidth);
   if (state.day && state.position)
-    route(c, state.day, state, w, h, state, color);
+    route(c, state.day, state, w, h, state, color, s.routeWidth);
   const carPoint = state.position ? screen(state.position, state, w, h) : null,
     drawnLabels = [],
     sides =
@@ -404,35 +498,23 @@ export function composeRoadFrame(
       }
     }
   }
-  if (carPoint) {
-    const p = carPoint,
-      mode = state.vehicleMode || "drive";
-    if (mode === "walk" || mode === "flight")
-      // Flights play at continental zoom, where the car-sized icon would
-      // shrink to a few pixels: keep a readable minimum size.
-      drawTravelIcon(
+  if (carPoint)
+    for (const part of vehicleParts(plan, state, w, h, VEHICLE_CHANGE_SECONDS))
+      drawTransport(
         c,
-        p.x,
-        p.y,
-        state.bearing,
-        mode,
+        carPoint.x,
+        carPoint.y,
+        part.heading,
+        part.id,
         s.paint,
-        Math.max(
-          vehicleLength(state, w, h),
-          Math.min(w, h) * (mode === "flight" ? 0.07 : 0.05),
-        ),
+        part.length,
+        {
+          lift: state.lift,
+          opacity: part.opacity,
+          scale: part.scale,
+          frame: u,
+        },
       );
-    else
-      drawVehicle(
-        c,
-        p.x,
-        p.y,
-        state.bearing,
-        s.vehicle,
-        s.paint,
-        vehicleLength(state, w, h) / vehicleArtwork.width,
-      );
-  }
   let countryFrame = { labels: [], opacity: 0 };
   if (
     countryAssets &&
@@ -613,6 +695,7 @@ export function composeRoadFrame(
   canvas.dataset.vehicleLength = String(vehicleLength(state, w, h));
   canvas.dataset.filmPhase = state.phase;
   canvas.dataset.travelMode = state.vehicleMode || "drive";
+  canvas.dataset.vehicle = state.vehicle || s.vehicle;
   canvas.dataset.filmZoom = String(state.zoom);
   canvas.dataset.routeProgress = String(state.routeProgress);
   canvas.dataset.dayIndex = String(state.dayIndex);
@@ -845,6 +928,9 @@ class RoadMapView {
           fadeDuration: 0,
           attributionControl: false,
           renderWorldCopies: true,
+          // The film decides the camera. MapLibre would otherwise move a view
+          // of half the world on its own, away from the route drawn above it.
+          transformConstrain: (center, zoom) => ({ center, zoom }),
           maxTileCacheSize: 256,
           canvasContextAttributes: {
             preserveDrawingBuffer: true,
