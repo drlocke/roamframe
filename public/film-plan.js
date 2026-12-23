@@ -710,13 +710,12 @@ function journeyDays(sources, settings) {
     }
     i = end;
   }
-  // A day whose only sample repeats the end of the day before.
-  let previous = null;
-  days.forEach((day, i) => {
-    if (!day.route.length && previous && owners.includes(i))
-      day.route.push(previous);
-    previous = day.route.at(-1) ?? previous;
-  });
+  // On a day without a way of its own the vehicle stands where it is.
+  let standing = points[0] ?? null;
+  for (const day of days) {
+    if (!day.route.length && standing) day.route.push(standing);
+    standing = day.route.at(-1) ?? standing;
+  }
   return {
     days,
     flights,
@@ -1149,7 +1148,11 @@ export function prepareFilm(project) {
       : Math.min(0.55, duration * 0.075)
     : 0;
   const movement = Math.max(0.01, duration - intro - outro),
-    sources = filmDays(project);
+    chosen = filmDays(project),
+    // Without a single known place there is nothing to show.
+    sources = chosen.some((day) => day.trace.length || day.stops.length)
+      ? chosen
+      : [];
   const dayDuration = movement / Math.max(1, sources.length),
     bounds = newBounds();
   let previousLongitude = null;

@@ -371,6 +371,15 @@ export function transportSections(days) {
   }));
 }
 
+/** What a day's way is made of: its recorded samples, or, where nothing was
+ * recorded between them, its visits. */
+const daySamples = (day) =>
+  day.trace.length
+    ? day.trace
+    : (day.stops ?? [])
+        .map(({ lat, lng, arrival }) => ({ lat, lng, time: arrival }))
+        .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+
 /** The whole journey over `days` as one sequence: `points` (recorded samples
  * without contradictory ones, plus a `synthetic` one where a transport section
  * begins or ends between two samples), `owners` (index of the day each point
@@ -378,16 +387,12 @@ export function transportSections(days) {
  * recording suggests in `recorded` and its `section` or null. */
 export function analyseJourney(days, sections = transportSections(days)) {
   const activities = activityIndex(days),
-    kept = new Set(
-      withoutSpikes(
-        days.flatMap((day) => day.trace),
-        activities,
-      ),
-    ),
+    recordings = days.map(daySamples),
+    kept = new Set(withoutSpikes(recordings.flat(), activities)),
     samples = [],
     sampleOwners = [];
-  days.forEach((day, owner) => {
-    for (const point of day.trace) {
+  recordings.forEach((recording, owner) => {
+    for (const point of recording) {
       const before = samples.at(-1);
       if (
         !kept.has(point) ||

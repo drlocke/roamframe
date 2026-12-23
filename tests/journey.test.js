@@ -390,3 +390,50 @@ test("Overnight places stay on the map from the car's arrival", () => {
   backup.settings.showStays = "yes";
   assert.throws(() => validateProject(backup), /showStays must be boolean/);
 });
+
+test("A day without a recorded way neither breaks the film nor moves the car by itself", () => {
+  const stop = (id, minute, lat, lng) => ({
+      id,
+      name: id,
+      lat,
+      lng,
+      arrival: at(minute, lat, lng).time,
+      durationMinutes: 60,
+    }),
+    journey = (middle) =>
+      createProject(
+        [
+          { trace: [at(0, 40, -1), at(90, 40.5, -1)], stops: [] },
+          middle,
+          { trace: [at(2900, 41, -1), at(2990, 41.4, -1)], stops: [] },
+        ].map((day, i) => ({
+          date: `2026-05-${String(9 + i).padStart(2, "0")}`,
+          included: true,
+          title: "",
+          caption: "",
+          ...day,
+        })),
+      ),
+    film = (middle) => {
+      const plan = prepareFilm(journey(middle));
+      for (let time = 0; time <= plan.duration; time += 0.2)
+        assert(Number.isFinite(frameState(plan, time, 1080, 1920).bearing));
+      return plan.days[1];
+    };
+  // Nothing at all: the car waits where the day before ended.
+  assert.deepEqual(film({ trace: [], stops: [] }).coordinates, [[-1, 40.5]]);
+  // Only visits: they are the day's way, drawn like any gap in a recording.
+  const visited = film({
+    trace: [],
+    stops: [stop("b", 1700, 40.9, -1), stop("a", 1500, 40.7, -1)],
+  });
+  assert.deepEqual(
+    visited.coordinates.map(([, lat]) => lat),
+    [40.5, 40.7, 40.9],
+  );
+  assert(visited.styles.every((style) => style === ROUTE_STYLE.gap));
+  // No place anywhere: no days, as if none was chosen.
+  const empty = journey({ trace: [], stops: [] });
+  for (const day of empty.days) day.trace = [];
+  assert.equal(prepareFilm(empty).days.length, 0);
+});
