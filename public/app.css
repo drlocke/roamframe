@@ -453,9 +453,24 @@ nav a[aria-current="page"] {
   color: var(--ink);
   background: var(--sage);
 }
-nav a:hover {
+nav a:hover,
+.language-link:hover:not(:disabled) {
   background: var(--sage);
   color: var(--ink);
+}
+/* Leads to the other language: a button in the editor, a link on the pages. */
+.language-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  color: var(--green);
+}
+/* Until the chosen dictionary has arrived; see language.js. */
+.choosing-language body {
+  visibility: hidden;
 }
 .session-badge {
   display: inline-flex;
@@ -1868,7 +1883,7 @@ a[href^="http"]:not(.button)::after {
     width: 26px;
     height: 26px;
   }
-  nav a {
+  nav a:not(.language-link) {
     display: none;
   }
   .session-badge {
@@ -1993,6 +2008,20 @@ a[href^="http"]:not(.button)::after {
   .document .print-action {
     float: none;
     margin: 0 0 16px;
+  }
+}
+@media (max-width: 480px) {
+  /* The lock stands for "Private browser session"; its text is still read out. */
+  .session-badge {
+    padding: 7px;
+  }
+  .session-badge > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

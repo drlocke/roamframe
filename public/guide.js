@@ -1,3 +1,8 @@
+// The guide and the privacy page exist once per language. A visitor who changes
+// the language here finds the editor in that language as well.
+import { rememberLanguage } from "./i18n.js";
+for (const link of document.querySelectorAll("a[data-language]"))
+  link.addEventListener("click", () => rememberLanguage(link.dataset.language));
 document
   .querySelector("#printGuide")
   ?.addEventListener("click", () => window.print());

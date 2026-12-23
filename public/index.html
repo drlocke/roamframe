@@ -16,6 +16,7 @@
       content="Turn your travel history into a little road movie. Private, editable, and self-hosted."
     />
     <title>Roamframe — Every journey, a story</title>
+    <script type="module" src="language.js" blocking="render"></script>
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="app.css" />
@@ -120,7 +121,7 @@
           <path d="M8.5 23.5c4.5 0 4-7.5 8-7.5s3.5-7.5 7-7.5" />
           <circle cx="8.5" cy="23.5" r="2.2" />
           <circle cx="23.5" cy="8.5" r="2.2" /></svg
-        ><span>roamframe</span></a
+        ><span translate="no">roamframe</span></a
       >
       <nav aria-label="Main navigation">
         <span class="session-badge"
@@ -129,6 +130,9 @@
         >
         <a href="guide.html">Field guide</a>
         <a href="privacy.html">Privacy</a>
+        <button id="languageBtn" class="language-link" type="button" lang="de">
+          Deutsch
+        </button>
       </nav>
     </header>
     <main>
@@ -578,9 +582,9 @@
             >
             <label
               >Country name language<select data-setting="countryLanguage">
-                <option value="en">English</option>
-                <option value="de">Deutsch</option>
-                <option value="pt-BR">Português (Brasil)</option>
+                <option value="en" lang="en">English</option>
+                <option value="de" lang="de">Deutsch</option>
+                <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
               </select></label
             ><label
               >Country name style<select data-setting="countryLabelStyle">
