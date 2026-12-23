@@ -10,6 +10,12 @@ import { vehicleLength } from "./film-style.js";
 
 /** Name size as a share of the short frame side; country names use 0.02. */
 export const PLACE_LABEL_SIZE = 0.019;
+/** The user's lettering size for all names on the map, as a factor. */
+export const labelScale = (settings) =>
+  (Number(settings?.labelSize) || 100) / 100;
+/** Font size of the place names in a frame whose short side is `unit` pixels. */
+export const placeLabelSize = (plan, unit) =>
+  unit * PLACE_LABEL_SIZE * labelScale(plan.project?.settings);
 /** Frames sampled per second of film, and at most in all. */
 const SAMPLE_RATE = 12;
 const MAX_SAMPLES = 720;
@@ -123,7 +129,7 @@ export function placeLabelBoxes(
   { sides = null, measure, showStays = true } = {},
 ) {
   const unit = Math.min(width, height),
-    size = unit * PLACE_LABEL_SIZE,
+    size = placeLabelSize(plan, unit),
     car = state.position
       ? screenPoint(state.position, state, width, height)
       : null,
@@ -242,7 +248,7 @@ function clippedLength(x1, y1, x2, y2, box) {
 }
 
 /** Choose a side for every name the film shows. `measure(text)` gives the
- * text width in pixels at `PLACE_LABEL_SIZE` of the reference frame
+ * text width in pixels at `placeLabelSize` of the reference frame
  * (`width` × `height`, the plan's motion size). `candidates(stop)` may limit
  * the sides tried. Returns Map(placeKey → side); its `cost` is the total. */
 export function planPlaceLabels(
@@ -253,7 +259,7 @@ export function planPlaceLabels(
   result.cost = 0;
   if (!plan.days.length) return result;
   const unit = Math.min(width, height),
-    size = unit * PLACE_LABEL_SIZE,
+    size = placeLabelSize(plan, unit),
     pad = unit * 0.006,
     margin = unit * 0.012,
     count = Math.min(MAX_SAMPLES, Math.ceil(plan.duration * SAMPLE_RATE)),

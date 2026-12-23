@@ -389,6 +389,13 @@ export function dayCalendar(root, { onChange = () => {} } = {}) {
       showDetail(null);
       setRange(range);
     },
+    /** Choose a range from outside, and show where it begins. */
+    select(next) {
+      const { start, end } = snapRange(summaries, next);
+      range = { start, end, active: "start" };
+      showMonth(start.slice(0, 7));
+      setRange(range);
+    },
     /** Forget the days, including every date in the markup. */
     clear() {
       summaries = [];

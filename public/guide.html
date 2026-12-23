@@ -247,15 +247,16 @@
         <h2>A little editing. A lot of memories.</h2>
         <ol>
           <li>
-            <strong>Import.</strong> Choose one or several JSON files. Roamframe
-            detects the available local calendar dates and merges duplicate
-            records. New exports can be added later.
+            <strong>Import.</strong> Choose one or several Timeline JSON or GPX
+            files. Roamframe detects the available local calendar dates and
+            merges duplicate records. New exports can be added later.
           </li>
           <li>
-            <strong>Choose your dates.</strong> A calendar shows the days with
-            records; a day fills up the more was recorded on it. Choose the
-            first and last day of your trip, then <strong>Continue</strong>.
-            Only these days are evaluated.
+            <strong>Choose your dates.</strong> In a longer history, Roamframe
+            suggests the trips it finds; choose one to select its days. The
+            calendar below shows the days with records; a day fills up the more
+            was recorded on it. Choose the first and last day yourself if you
+            like, then <strong>Continue</strong>. Only these days are evaluated.
           </li>
           <li>
             <strong>Shape your chapters.</strong> Include days and stops, edit
@@ -309,6 +310,45 @@
           route shown is fictional demo data.
         </p>
         <a href="./" class="primary button">Open the editor</a>
+      </section>
+      <section class="doc-card">
+        <h2>Bring your tracks: GPX.</h2>
+        <p>
+          Tours recorded with Komoot, Strava, Garmin, OsmAnd and most other apps
+          can be exported as GPX. Choose the <strong>.gpx</strong> files in the
+          same import dialog, on their own or together with Timeline JSON. FIT,
+          TCX and KML files cannot be read; export the same recording as GPX.
+        </p>
+        <ul>
+          <li>
+            <strong>Komoot:</strong> open the completed tour on the website and
+            download it as GPX.
+          </li>
+          <li>
+            <strong>Strava:</strong> open your activity on the website, then ⋯ →
+            Export GPX.
+          </li>
+          <li>
+            <strong>Garmin Connect:</strong> open the activity on the website,
+            then the gear symbol → Export to GPX.
+          </li>
+          <li>
+            <strong>OsmAnd:</strong> My Places → Tracks, then share or export
+            the track.
+          </li>
+        </ul>
+        <p>
+          Hikes, rides and boat trips are recognised by their activity type.
+          Longer pauses and named waypoints beside the track become stops. Where
+          a track and Timeline cover the same minutes, the more precise track is
+          used. A planned route has no recording times, so it is placed on one
+          day with evenly spaced times.
+        </p>
+        <p class="hint">
+          GPX stores times in UTC. Days and arrival times follow the time zone
+          of the device you import on; arrival times can be changed in the
+          editor. Menu names in other apps may change.
+        </p>
       </section>
       <section class="doc-card">
         <h2>A quick clip for your Story.</h2>
@@ -486,17 +526,17 @@
         <h2>One less step, where supported.</h2>
         <p>
           Install Roamframe from Chrome’s menu on Android. On compatible Android
-          / Chromium installations, the exported JSON may be sent to Roamframe
-          through Share or Open with. The file waits in a temporary local queue
-          until the editor opens and consumes it. Files older than one hour are
-          discarded when the queue is next accessed, rather than by a background
-          deletion timer. Import it normally if Roamframe does not appear in the
-          share sheet.
+          / Chromium installations, an exported JSON or GPX file may be sent to
+          Roamframe through Share or Open with. The file waits in a temporary
+          local queue until the editor opens and consumes it. Files older than
+          one hour are discarded when the queue is next accessed, rather than by
+          a background deletion timer. Import it normally if Roamframe does not
+          appear in the share sheet.
         </p>
         <p>
           On iPhone and iPad, Safari → Share → Add to Home Screen installs the
-          app, but receiving JSON through the PWA Share Target is not supported.
-          Use the file picker.
+          app, but receiving files through the PWA Share Target is not
+          supported. Use the file picker.
         </p>
         <p class="hint">
           Installation simplifies importing a file. You still export it manually
@@ -512,6 +552,16 @@
             Timeline must have been enabled while you travelled. Turning it on
             later cannot recreate journeys that were never recorded. Data may
             differ across devices.
+          </p>
+        </details>
+        <details>
+          <summary>A trip is not in the list.</summary>
+          <p>
+            Roamframe suggests journeys with at least one night away from where
+            you usually are. Regular stays at a second place are left out, and a
+            short or patchy file may show none. Choose the first and last day in
+            the calendar instead; every recorded day is there. The suggestions
+            are worked out in this browser each time and never stored.
           </p>
         </details>
         <details>

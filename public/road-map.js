@@ -4,12 +4,21 @@ import {
   setWorkerCount,
   setMaxParallelImageRequests,
 } from "./vendor/maplibre-gl.mjs";
-import { mercatorProject, ROUTE_STYLE } from "./film-plan.js";
-import { filmState } from "./film-story.js";
-import { drawVehicle, drawTravelIcon, vehicleArtwork } from "./vehicles.js";
-import { vehicleLength, storyInsets } from "./film-style.js";
 import {
-  PLACE_LABEL_SIZE,
+  mercatorProject,
+  ROUTE_STYLE,
+  VEHICLE_CHANGE_SECONDS,
+} from "./film-plan.js";
+import { filmState } from "./film-story.js";
+import { drawTransport } from "./vehicles.js";
+import {
+  underWay,
+  vehicleLength,
+  vehicleParts,
+  storyInsets,
+} from "./film-style.js";
+import {
+  placeLabelSize,
   labelOffset,
   placeLabelItems,
   placeLabelSide,
@@ -20,10 +29,11 @@ import {
   customLabelOpacity,
   labelsOverlap,
 } from "./label-layout.js";
-import { getTripStats, odometerText } from "./trip-stats.js";
+import { getTripStats } from "./trip-stats.js";
 import { isNeutralStopName } from "./model.js";
 import { t, translateMessage } from "./i18n.js";
 import { drawOverview, overviewContent } from "./overview-card.js";
+import { drawChapter } from "./film-titles.js";
 import { endingLayout } from "./trip-stats.js";
 import { CountryContext } from "./country-context.js";
 import { atlasPlaceFilter } from "./atlas-style.js";
@@ -53,6 +63,7 @@ import {
   drawFilmLayers,
   layersCoverMap,
   prepareFilmLayers,
+  releaseFilmLayers,
 } from "./film-layers.js";
 
 setWorkerUrl(new URL("vendor/maplibre-gl-worker.mjs", import.meta.url).href);
@@ -64,31 +75,11 @@ const views = new WeakMap(),
   statsCache = new WeakMap(),
   countryContexts = new WeakMap();
 export { MAP_CREDITS };
-function rect(c, x, y, w, h, r, fill) {
-  c.beginPath();
-  c.roundRect(x, y, w, h, r);
-  c.fillStyle = fill;
-  c.fill();
-}
 function label(c, text, x, y, size, color = "#244439", weight = "600", max) {
   c.font = `${weight} ${size}px Arial,sans-serif`;
   c.fillStyle = color;
   c.textAlign = "left";
   c.fillText(String(text), x, y, max);
-}
-function lines(c, text, max, size, limit = 2) {
-  c.font = `600 ${size}px Arial,sans-serif`;
-  let row = "",
-    out = [];
-  for (const word of String(text || "").split(/\s+/)) {
-    const next = row ? row + " " + word : word;
-    if (row && c.measureText(next).width > max) {
-      out.push(row);
-      row = word;
-    } else row = next;
-  }
-  if (row) out.push(row);
-  return out.slice(0, limit);
 }
 function getGeometry(day) {
   let g = geometry.get(day.coordinates);
@@ -107,9 +98,47 @@ function getGeometry(day) {
     bounds.maxY = Math.max(bounds.maxY, point.y);
     return point;
   });
-  g = { points, bounds };
+  // Stretches of one stroke, measured along the route in world units.
+  const styles = day.styles ?? day.gaps ?? [],
+    stretches = [];
+  let distance = 0;
+  for (let i = 1; i < points.length; i++) {
+    const style = Number(styles[i - 1]) || 0,
+      last = stretches.at(-1);
+    if (last?.style !== style)
+      stretches.push({ style, start: distance, end: distance });
+    distance += Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y,
+    );
+    stretches.at(-1).end = distance;
+  }
+  g = { points, bounds, stretches };
   geometry.set(day.coordinates, g);
   return g;
+}
+/** How each way of travelling is drawn, all in the route's colour so the
+ * journey still reads as one line. Lengths are shares of the short frame side:
+ * `width` relative to the road's line, `dash` and `gap` of a dashed line,
+ * `dots` the spacing of a dotted one, `ties` the spacing of cross ties. */
+const STROKES = Object.freeze({
+  [ROUTE_STYLE.solid]: { width: 1 },
+  [ROUTE_STYLE.gap]: { width: 1, dash: 0.006, gap: 0.0075 },
+  [ROUTE_STYLE.flight]: { width: 0.72, dash: 0.0135, gap: 0.0095 },
+  [ROUTE_STYLE.boat]: { width: 0.8, dash: 0.024, gap: 0.0115 },
+  [ROUTE_STYLE.cycle]: { width: 0.72, dash: 0.0045, gap: 0.006 },
+  [ROUTE_STYLE.walk]: { width: 0.85, dots: 0.0085 },
+  [ROUTE_STYLE.rail]: { width: 0.62, ties: 0.0125 },
+});
+/** Periods of a pattern along a stretch `length` pixels long, at least
+ * `period` pixels each: how long each is, and how far (0 to 1) the zoom has
+ * come towards twice as many. The number of periods is a power of two, so the
+ * pattern stays fixed to the map while the camera zooms: marks never crawl
+ * along the line, new ones only open up between them. */
+function patternPeriod(length, period) {
+  const doublings = Math.max(0, Math.floor(Math.log2(length / period))),
+    size = length / 2 ** doublings;
+  return { size, detail: Math.min(1, Math.max(0, Math.log2(size / period))) };
 }
 const labelPlans = new WeakMap();
 /** The film's planned name sides, computed once per plan at its motion size. */
@@ -149,7 +178,7 @@ function labelSides(plan, c) {
   if (cached?.showStays === showStays) return cached.sides;
   const width = plan.motion?.width ?? 1080,
     height = plan.motion?.height ?? 1920,
-    size = Math.min(width, height) * PLACE_LABEL_SIZE;
+    size = placeLabelSize(plan, Math.min(width, height));
   c.save();
   c.font = `500 ${size}px Arial,sans-serif`;
   const sides = planPlaceLabels(plan, {
@@ -176,7 +205,9 @@ function screen(position, state, w, h) {
     y: (p.y - center.y) * scale + h / 2,
   };
 }
-function route(c, day, state, w, h, progress, color) {
+/** Draws a day's route, up to the vehicle when `progress` is given; `size` is
+ * the line's width in percent. */
+function route(c, day, state, w, h, progress, color, size = 100) {
   const g = getGeometry(day);
   if (g.points.length < 2) return;
   const u = Math.min(w, h),
@@ -190,63 +221,113 @@ function route(c, day, state, w, h, progress, color) {
     return;
   const center = mercatorProject(state.center),
     scale = 2 ** state.zoom,
-    width = u * 0.0048;
+    width = u * 0.0048 * (size / 100),
+    styles = day.styles ?? day.gaps,
+    halo = "rgba(255,255,255,.9)",
+    border = u * 0.0018;
   c.save();
   c.lineJoin = "round";
-  c.lineCap = "round";
   // Send only visible vertices to Canvas, already in screen coordinates. Long
   // offscreen road sections otherwise cause costly stroke/dash tessellation
   // when the camera is zoomed into a hotel or an individual stop.
-  const stroke = (paths, paint, strokeWidth, halo) => {
-    for (const path of paths) {
-      c.beginPath();
-      path.points.forEach((point, i) => {
-        const x = (point.x - center.x) * scale + w / 2,
-          y = (point.y - center.y) * scale + h / 2;
-        if (i) c.lineTo(x, y);
-        else c.moveTo(x, y);
-      });
-      c.setLineDash([]);
-      c.lineDashOffset = 0;
-      // A flight is a lighter dashed arc and a walk a dotted trail; both stay
-      // in the route colour so the journey still reads as one line.
-      const lineWidth =
-        path.style === ROUTE_STYLE.flight || path.style === ROUTE_STYLE.walk
-          ? strokeWidth * 0.75
-          : strokeWidth;
-      if (halo) {
-        c.lineWidth = lineWidth + u * 0.0036;
-        c.strokeStyle = "rgba(255,255,255,.9)";
-        c.stroke();
-      }
-      const dash =
-        path.style === ROUTE_STYLE.flight
-          ? [u * 0.014, u * 0.009]
-          : path.style === ROUTE_STYLE.walk
-            ? [0.01, u * 0.0075]
-            : path.gap
-              ? [u * 0.006, u * 0.007]
-              : null;
-      if (dash) {
-        c.setLineDash(dash);
-        // Clipping must not make the dash pattern slide with the viewport.
-        // Continue its phase from the actual original route distance.
-        c.lineDashOffset = -(path.startDistance * scale) % (dash[0] + dash[1]);
-      }
-      c.lineWidth = lineWidth;
-      c.strokeStyle = paint;
-      c.stroke();
-    }
-  };
-  const styles = day.styles ?? day.gaps,
-    prefix = progress
+  const paths = clipRoute(
+    g.points,
+    bounds,
+    progress
       ? {
           gaps: styles,
           lastIndex: progress.sampleIndex,
           endPoint: mercatorProject(progress.position),
         }
-      : { gaps: styles };
-  stroke(clipRoute(g.points, bounds, prefix), color, width, true);
+      : { gaps: styles },
+  ).map((path) => {
+    const line = new Path2D();
+    path.points.forEach((point, i) => {
+      const x = (point.x - center.x) * scale + w / 2,
+        y = (point.y - center.y) * scale + h / 2;
+      if (i) line.lineTo(x, y);
+      else line.moveTo(x, y);
+    });
+    return { ...path, line };
+  });
+  const stroke = (line, paint, lineWidth, dash = [], offset = 0) => {
+    c.setLineDash(dash);
+    c.lineDashOffset = offset;
+    c.lineWidth = lineWidth;
+    c.strokeStyle = paint;
+    c.stroke(line);
+  };
+  for (const { line, style, startDistance } of paths) {
+    const look = STROKES[style] ?? STROKES[ROUTE_STYLE.solid],
+      lineWidth = width * look.width;
+    c.lineCap = "round";
+    if (!look.dash && !look.dots && !look.ties) {
+      stroke(line, halo, lineWidth + border * 2);
+      stroke(line, color, lineWidth);
+      continue;
+    }
+    // Clipping must not make the pattern slide with the viewport: continue its
+    // phase from where the whole stretch begins.
+    const stretch =
+        g.stretches.findLast((item) => item.start <= startDistance + 1e-12) ??
+        g.stretches[0],
+      { size: period, detail } = patternPeriod(
+        (stretch.end - stretch.start) * scale,
+        u * (look.dots ?? look.ties ?? look.dash + look.gap),
+      ),
+      phase = (startDistance - stretch.start) * scale,
+      open = detail * detail * (3 - 2 * detail);
+    if (look.dash) {
+      // A second gap opens in the middle of each dash as they grow longer.
+      const gap = Math.min(u * look.gap, period * 0.45),
+        middle = gap * open,
+        dash = Math.max(0.01, (period - gap - middle) / 2),
+        pattern = [dash, gap, dash, middle];
+      stroke(line, halo, lineWidth + border * 2, pattern, phase % period);
+      stroke(line, color, lineWidth, pattern, phase % period);
+      continue;
+    }
+    if (look.ties) {
+      stroke(line, halo, lineWidth + border * 2);
+      c.lineCap = "butt";
+      const tie = Math.max(1.2, u * 0.0019),
+        ties = (offset, height) =>
+          height > lineWidth * 1.05 &&
+          stroke(
+            line,
+            color,
+            height,
+            [tie, period - tie],
+            (phase + tie / 2 + offset) % period,
+          );
+      ties(0, width * 2.1);
+      ties(period / 2, width * 2.1 * open);
+      c.lineCap = "round";
+      stroke(line, color, lineWidth);
+      continue;
+    }
+    // Dots: those between the others grow as the spacing widens.
+    for (const [paint, extra] of [
+      [halo, border * 2],
+      [color, 0],
+    ]) {
+      stroke(
+        line,
+        paint,
+        lineWidth + extra,
+        [0.01, period - 0.01],
+        phase % period,
+      );
+      if (open > 0.02)
+        stroke(
+          line,
+          paint,
+          (lineWidth + extra) * open,
+          [0.01, period - 0.01],
+          (phase + period / 2) % period,
+        );
+    }
+  }
   c.restore();
 }
 export function composeRoadFrame(
@@ -264,8 +345,7 @@ export function composeRoadFrame(
     u = Math.min(w, h),
     s = plan.project.settings,
     night = s.style === "night" || isSatelliteStyle(s.style),
-    ink = night ? "#f6f4eb" : "#244439",
-    paper = night ? "rgba(22,40,40,.93)" : "rgba(255,254,249,.94)";
+    ink = night ? "#f6f4eb" : "#244439";
   c.clearRect(0, 0, w, h);
   if (mapTransform)
     c.drawImage(
@@ -296,9 +376,9 @@ export function composeRoadFrame(
     });
   const color = s.routeColor || "#dc3545";
   for (const day of state.completedDays)
-    route(c, day, state, w, h, null, color);
+    route(c, day, state, w, h, null, color, s.routeWidth);
   if (state.day && state.position)
-    route(c, state.day, state, w, h, state, color);
+    route(c, state.day, state, w, h, state, color, s.routeWidth);
   const carPoint = state.position ? screen(state.position, state, w, h) : null,
     drawnLabels = [],
     sides =
@@ -362,7 +442,7 @@ export function composeRoadFrame(
         !isNeutralStopName(stop.name)
       ) {
         // Place names stay a little quieter than country names.
-        const size = u * PLACE_LABEL_SIZE;
+        const size = placeLabelSize(plan, u);
         c.font = `500 ${size}px Arial,sans-serif`;
         const tw = Math.min(c.measureText(stop.name).width, u * 0.55),
           // The planned side, else one from the journey's geographic centre,
@@ -405,35 +485,24 @@ export function composeRoadFrame(
       }
     }
   }
-  if (carPoint) {
-    const p = carPoint,
-      mode = state.vehicleMode || "drive";
-    if (mode === "walk" || mode === "flight")
-      // Flights play at continental zoom, where the car-sized icon would
-      // shrink to a few pixels: keep a readable minimum size.
-      drawTravelIcon(
+  if (carPoint)
+    for (const part of vehicleParts(plan, state, w, h, VEHICLE_CHANGE_SECONDS))
+      drawTransport(
         c,
-        p.x,
-        p.y,
-        state.bearing,
-        mode,
+        carPoint.x,
+        carPoint.y,
+        part.heading,
+        part.id,
         s.paint,
-        Math.max(
-          vehicleLength(state, w, h),
-          Math.min(w, h) * (mode === "flight" ? 0.07 : 0.05),
-        ),
+        part.length,
+        {
+          lift: state.lift,
+          moving: underWay(plan, state),
+          opacity: part.opacity,
+          scale: part.scale,
+          frame: u,
+        },
       );
-    else
-      drawVehicle(
-        c,
-        p.x,
-        p.y,
-        state.bearing,
-        s.vehicle,
-        s.paint,
-        vehicleLength(state, w, h) / vehicleArtwork.width,
-      );
-  }
   let countryFrame = { labels: [], opacity: 0 };
   if (
     countryAssets &&
@@ -477,77 +546,10 @@ export function composeRoadFrame(
   // Keep the film clean. Editorial text is opt-in; operational metadata stays
   // in the editor. Public-domain atlas/imagery has no in-film source text.
   // Other sources retain the attribution required by their own licences.
-  const inset = storyInsets(w, h),
-    cardWidth = w - inset.x * 2;
-  const day = state.day;
-  if (state.phase === "empty") {
+  const inset = storyInsets(w, h);
+  if (state.phase === "empty")
     label(c, t("Include a day to preview."), inset.x, inset.top, u * 0.03, ink);
-  } else if (s.showCaptions && day && state.phase !== "outro") {
-    const title = state.phase === "intro" ? plan.project.title : day.title;
-    const text = lines(c, title, cardWidth - u * 0.055, u * 0.032, 2);
-    rect(
-      c,
-      inset.x,
-      inset.top,
-      cardWidth,
-      u * (0.04 + text.length * 0.041),
-      u * 0.014,
-      paper,
-    );
-    text.forEach((row, i) =>
-      label(
-        c,
-        row,
-        inset.x + u * 0.025,
-        inset.top + u * (0.045 + i * 0.041),
-        u * 0.032,
-        ink,
-        "600",
-        cardWidth - u * 0.05,
-      ),
-    );
-    if (day.caption) {
-      const caption = lines(c, day.caption, cardWidth - u * 0.05, u * 0.025, 2);
-      rect(
-        c,
-        inset.x,
-        inset.caption,
-        cardWidth,
-        u * (0.025 + caption.length * 0.034),
-        u * 0.012,
-        paper,
-      );
-      caption.forEach((row, i) =>
-        label(
-          c,
-          row,
-          inset.x + u * 0.025,
-          inset.caption + u * (0.033 + i * 0.034),
-          u * 0.025,
-          ink,
-          "500",
-          cardWidth - u * 0.05,
-        ),
-      );
-    }
-  }
-  if (s.showOdometer && day && state.phase !== "empty") {
-    const reading = odometerText(plan, state),
-      opacity = 1 - (state.statsOpacity ?? 0);
-    if (reading && opacity > 0) {
-      const size = u * 0.024;
-      c.save();
-      c.globalAlpha = opacity;
-      c.font = `600 ${size}px Arial,sans-serif`;
-      const width = c.measureText(reading).width + u * 0.05,
-        top = inset.caption + u * 0.12;
-      rect(c, (w - width) / 2, top, width, size * 1.9, size * 0.95, paper);
-      c.fillStyle = ink;
-      c.textAlign = "center";
-      c.fillText(reading, w / 2, top + size * 1.3);
-      c.restore();
-    }
-  }
+  else drawChapter(c, plan, state, w, h);
   if (state.statsOpacity > 0) {
     let stats = statsCache.get(plan);
     if (!stats) {
@@ -614,6 +616,7 @@ export function composeRoadFrame(
   canvas.dataset.vehicleLength = String(vehicleLength(state, w, h));
   canvas.dataset.filmPhase = state.phase;
   canvas.dataset.travelMode = state.vehicleMode || "drive";
+  canvas.dataset.vehicle = state.vehicle || s.vehicle;
   canvas.dataset.filmZoom = String(state.zoom);
   canvas.dataset.routeProgress = String(state.routeProgress);
   canvas.dataset.dayIndex = String(state.dayIndex);
@@ -846,6 +849,9 @@ class RoadMapView {
           fadeDuration: 0,
           attributionControl: false,
           renderWorldCopies: true,
+          // The film decides the camera. MapLibre would otherwise move a view
+          // of half the world on its own, away from the route drawn above it.
+          transformConstrain: (center, zoom) => ({ center, zoom }),
           maxTileCacheSize: 256,
           canvasContextAttributes: {
             preserveDrawingBuffer: true,
@@ -928,6 +934,12 @@ class RoadMapView {
   /** Draws the latest frame: the map, its route and the film's layers. */
   compose(source = this.map.getCanvas(), transform = null, places = null) {
     const { plan, state } = this.latest;
+    // Nothing of the map shows behind a full-screen photo or video.
+    if (layersCoverMap(plan, state, this.canvas)) {
+      this.canvas.dataset.filmPhase = state.phase;
+      drawFilmLayers(this.canvas, plan, state);
+      return;
+    }
     composeRoadFrame(
       this.canvas,
       source,
@@ -943,6 +955,7 @@ class RoadMapView {
   requestLayers() {
     const latest = this.latest;
     prepareFilmLayers(latest.plan, latest.state, {
+      canvas: this.canvas,
       width: this.canvas.width,
       height: this.canvas.height,
       exact: false,
@@ -1018,8 +1031,11 @@ class RoadMapView {
       if (this.error) throw this.error;
       await new Promise((resolve, reject) => {
         let timer;
+        const stopPushing = redrawWhileHidden(this.map);
         const clean = () => {
           clearTimeout(timer);
+          stopPushing();
+          document.removeEventListener("visibilitychange", limit);
           this.map.off("render", check);
           this.map.off("idle", check);
           this.map.off("error", bad);
@@ -1050,19 +1066,29 @@ class RoadMapView {
         this.map.on("idle", check);
         this.map.on("error", bad);
         signal?.addEventListener("abort", abort, { once: true });
-        timer = setTimeout(
-          () =>
-            done(
-              new Error(
-                "Map loading timed out. Check your connection and retry; a complete map is required for export.",
-              ),
-            ),
-          timeout,
-        );
+        // Time in the background does not count: a map that has not read its
+        // style yet can only do so once the tab is back.
+        const limit = () => {
+          clearTimeout(timer);
+          timer = setTimeout(
+            () =>
+              document.hidden
+                ? limit()
+                : done(
+                    new Error(
+                      "Map loading timed out. Check your connection and retry; a complete map is required for export.",
+                    ),
+                  ),
+            timeout,
+          );
+        };
+        document.addEventListener("visibilitychange", limit);
+        limit();
         check();
       });
       if (!captureOnly) {
         await prepareFilmLayers(plan, this.latest.state, {
+          canvas: this.canvas,
           width: this.canvas.width,
           height: this.canvas.height,
           exact: true,
@@ -1086,15 +1112,16 @@ class RoadMapView {
       style = plan.project.settings.style,
       overview = state.phase === "outro" && plan.showStats;
     await prepareFilmLayers(plan, state, {
+      canvas: this.canvas,
       width,
       height,
       exact: true,
       signal,
     });
     // Behind a full-screen photo or video there is no map to render.
-    if (this.snapshot && layersCoverMap(plan, state)) {
-      drawFilmLayers(this.canvas, plan, state);
-      this.canvas.dataset.filmPhase = state.phase;
+    if (this.snapshot && layersCoverMap(plan, state, this.canvas)) {
+      this.latest = { plan, state };
+      this.compose();
       return state;
     }
     if (
@@ -1152,6 +1179,7 @@ class RoadMapView {
     return state;
   }
   destroy() {
+    releaseFilmLayers(this.canvas);
     this.map?.remove();
     this.container?.remove();
     this.map = null;
@@ -1169,6 +1197,39 @@ class RoadMapView {
       this.snapshotCanvas = null;
     }
   }
+}
+/** A tab in the background gets no animation frames, so its map would never
+ * finish. Until the returned function is called, the map is drawn as soon as
+ * new data arrives, and a few times more to settle its labels. */
+function redrawWhileHidden(map) {
+  const { port1, port2 } = new MessageChannel(),
+    SETTLE = 12;
+  let left = SETTLE,
+    queued = false;
+  const push = () => {
+    if (queued || !document.hidden) return;
+    queued = true;
+    port2.postMessage(0);
+  };
+  const more = () => {
+    left = SETTLE;
+    push();
+  };
+  port1.onmessage = () => {
+    queued = false;
+    if (!document.hidden || left-- <= 0) return;
+    map.redraw();
+    push();
+  };
+  map.on("data", more);
+  document.addEventListener("visibilitychange", more);
+  push();
+  return () => {
+    left = 0;
+    map.off("data", more);
+    document.removeEventListener("visibilitychange", more);
+    port1.close();
+  };
 }
 export function roadMapView(canvas) {
   let view = views.get(canvas);

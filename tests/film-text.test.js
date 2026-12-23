@@ -5,9 +5,20 @@ import { createProject, validateProject } from "../public/model.js";
 import { prepareFilm, frameState } from "../public/film-plan.js";
 import { countryName } from "../public/country-data.js";
 import { odometerText } from "../public/trip-stats.js";
+import {
+  capitalDates,
+  cardDate,
+  countedWord,
+  dateRange,
+  dayNumber,
+  filmNumber,
+  travelTime,
+} from "../public/film-text.js";
 import { labelBox, LABEL_SIDES } from "../public/label-layout.js";
 import {
+  labelScale,
   PLACE_LABEL_SIZE,
+  placeLabelSize,
   placeKey,
   planPlaceLabels,
 } from "../public/place-labels.js";
@@ -113,6 +124,77 @@ test("The counter shows the day's date and the distance driven so far", async ()
   }
 });
 
+test("Dates and counts in the film follow the rules of its language", () => {
+  const ranges = (...dates) =>
+    ["en", "de", "pt-BR"].map((language) => dateRange(...dates, language));
+  assert.deepEqual(ranges("2026-06-08", "2026-06-21"), [
+    "8–21 June 2026",
+    "8.–21. Juni 2026",
+    "8 a 21 de junho de 2026",
+  ]);
+  assert.deepEqual(ranges("2026-03-30", "2026-04-02"), [
+    "30 March – 2 April 2026",
+    "30. März – 2. April 2026",
+    "30 de março a 2 de abril de 2026",
+  ]);
+  assert.deepEqual(ranges("2026-12-30", "2027-01-02"), [
+    "30 December 2026 – 2 January 2027",
+    "30. Dezember 2026 – 2. Januar 2027",
+    "30 de dezembro de 2026 a 2 de janeiro de 2027",
+  ]);
+  assert.deepEqual(ranges("2026-06-08", "2026-06-08"), [
+    "8 June 2026",
+    "8. Juni 2026",
+    "8 de junho de 2026",
+  ]);
+  assert.equal(
+    dateRange("2026-06-08", "2026-06-09", "pt-BR"),
+    "8 e 9 de junho de 2026",
+  );
+  assert.equal(
+    dateRange("2026-06-08", "2026-06-21", "de", { year: false }),
+    "8.–21. Juni",
+  );
+  assert.equal(dateRange("2026-06-08", "", "de"), "");
+  assert.equal(
+    capitalDates("2026-03-30", "2026-04-02", "de"),
+    "30. MÄRZ – 2. APRIL 2026",
+  );
+  assert.equal(
+    capitalDates("2026-06-08", "2026-06-21", "en", { year: false }),
+    "08–21 JUNE",
+  );
+  assert.deepEqual(
+    ["en", "de", "pt-BR"].map((language) => cardDate("2026-06-09", language)),
+    ["Tue 9 June", "Di, 9. Juni", "Ter, 9 de junho"],
+  );
+  assert.deepEqual(
+    ["en", "de", "pt-BR"].map((language) => dayNumber(3, language)),
+    ["Day 3", "Tag 3", "Dia 3"],
+  );
+  assert.equal(filmNumber(12480.4, "de"), "12.480");
+  assert.equal(filmNumber(12480.4, "en"), "12,480");
+  assert.equal(countedWord("nights", 1, "de"), "Nacht");
+  assert.equal(countedWord("nights", 0, "en"), "nights");
+});
+
+test("A journey without a title is named after its time, by its hemisphere", () => {
+  const time = (start, end, language, latitude) =>
+    travelTime(start, end, language, latitude);
+  assert.equal(time("2026-06-08", "2026-06-21", "en", 43), "June 2026");
+  assert.equal(time("2026-06-08", "2026-06-21", "pt-BR", 43), "Junho de 2026");
+  assert.equal(time("2026-06-28", "2026-08-02", "de", 43), "Sommer 2026");
+  assert.equal(time("2026-06-28", "2026-08-02", "en", -41), "Winter 2026");
+  assert.equal(time("2026-12-20", "2027-01-05", "en", 60), "Winter 2026/27");
+  // The tropics have no such seasons, and some journeys see two of them.
+  assert.equal(time("2026-06-28", "2026-08-02", "en", 5), "June – August 2026");
+  assert.equal(time("2026-05-28", "2026-06-04", "en", 43), "May – June 2026");
+  assert.equal(
+    time("2026-11-20", "2027-01-05", "de", 43),
+    "November 2026 – Januar 2027",
+  );
+});
+
 test("Names take every side around their marker at a fixed distance", () => {
   const point = { x: 500, y: 800 },
     boxes = LABEL_SIDES.map((side) =>
@@ -189,6 +271,19 @@ test("Planned name sides avoid the drawn route and stay fixed", () => {
   assert.notEqual(planned.get(placeKey(town.stop)), "right");
   assert(planned.cost < eastOnly.cost * 0.5);
   assert.deepEqual(planPlaceLabels(plan, options), planned);
+});
+
+test("One setting sizes every name on the map", () => {
+  const plan = prepareFilm(bendProject()),
+    { settings } = plan.project;
+  settings.labelSize = 100;
+  const small = placeLabelSize(plan, 1080);
+  assert.equal(small, 1080 * PLACE_LABEL_SIZE);
+  settings.labelSize = 150;
+  assert.equal(placeLabelSize(plan, 1080), small * 1.5);
+  assert.equal(labelScale(settings), 1.5);
+  // Journeys handed over without the newer settings keep the first size.
+  assert.equal(labelScale({}), 1);
 });
 
 test("Offline naming prefers a town over a closer hamlet within reach", () => {

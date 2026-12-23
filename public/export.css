@@ -1,1 +1,360 @@
 /* Styles of the export controls; tokens and shared parts live in app.css. */
+.export-area {
+  display: grid;
+  gap: 10px;
+  padding-block: 10px 12px;
+}
+/* Beside the preview the settings are as high as the window: a finished film
+   must not push them out, so this area scrolls by itself. */
+@media (min-width: 981px) {
+  .export-area {
+    flex: none;
+    max-height: calc((100dvh - 108px) * 0.64);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+.export-area > *,
+.export-result > *,
+.picture-tools > * {
+  min-width: 0;
+}
+/* Direct children keep their distance through the grid. */
+.export-area > *,
+.export-area > .hint,
+.export-area .full,
+.export-area progress {
+  margin: 0;
+}
+.export-options > summary,
+.picture-tools > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.export-options > summary::-webkit-details-marker,
+.picture-tools > summary::-webkit-details-marker {
+  display: none;
+}
+.export-options > summary > span {
+  min-width: 0;
+}
+.export-options strong {
+  display: block;
+  font-weight: 600;
+}
+.export-options .chevron,
+.picture-tools .chevron {
+  flex: none;
+  margin-left: auto;
+  transition: transform 0.18s ease;
+}
+[open] > summary > .chevron {
+  transform: rotate(90deg);
+}
+.export-options > :not(summary) {
+  margin-top: 8px;
+}
+.export-summary {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.export-area > .clips-hint {
+  text-align: left;
+}
+
+/* progress */
+.export-progress {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.export-progress .hint {
+  margin: 0;
+  font-size: 12px;
+}
+.progress-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.progress-line #progressLabel {
+  margin: 0;
+  font-weight: 600;
+}
+#progressTime {
+  color: var(--muted);
+  white-space: nowrap;
+}
+#cancelExport {
+  min-height: 40px;
+  justify-self: start;
+}
+
+/* result */
+.export-result {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.export-result h3 {
+  margin: 0;
+  font: 600 19px/1.25 var(--serif);
+}
+.export-result h3:focus {
+  outline: none;
+}
+.export-result video {
+  display: block;
+  justify-self: center;
+  --tall: 340px;
+  width: min(100%, var(--tall) * var(--shape, 1));
+  aspect-ratio: var(--shape, 1);
+  border-radius: 10px;
+  background: #14261e;
+}
+.export-area .result-facts {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.export-result > .hint {
+  margin: 0;
+  font-size: 12.5px;
+}
+.export-result [hidden],
+.export-area > [hidden],
+.picture-tools [hidden] {
+  display: none;
+}
+.result-list {
+  display: grid;
+  gap: 8px;
+  max-height: 348px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.result-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+.result-list li > div {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.result-list strong,
+.result-list span {
+  display: block;
+}
+.result-list strong {
+  overflow-wrap: anywhere;
+}
+.result-list span {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.result-play {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 7px;
+  color: #fff;
+  background: #14261e;
+}
+.result-play img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.62;
+}
+.result-play .icon {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+.result-play[aria-current="true"] {
+  box-shadow: 0 0 0 2px var(--green);
+}
+.export-area .square {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+}
+.result-note {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--sand);
+}
+.result-note p {
+  margin: 0 0 6px;
+}
+.result-note .quiet {
+  min-height: 40px;
+}
+#creditsBtn,
+#pictureCredits {
+  min-height: 40px;
+  font-size: 12.5px;
+}
+
+/* pictures */
+.picture-tools {
+  border-top: 1px solid var(--line);
+}
+.picture-tools > summary {
+  padding-top: 8px;
+  font-weight: 600;
+}
+.picture-tools > :not(summary) {
+  margin-bottom: 12px;
+}
+.export-area .picture-tools .full {
+  margin-bottom: 10px;
+}
+.picture-tools [aria-busy="true"] {
+  cursor: progress;
+}
+.picture-result {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.picture-result img {
+  flex: none;
+  max-width: 40%;
+  max-height: 200px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-s);
+}
+.picture-result > div {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+}
+.picture-result .result-facts {
+  text-align: left;
+}
+
+/* What Instagram's own buttons cover: an aid of the editor, never in a film. */
+.preview-wrap > .expand {
+  width: 40px;
+  height: 40px;
+}
+.preview-wrap > .safe-area-toggle {
+  bottom: 62px;
+}
+.preview-wrap > .expand[aria-pressed="true"] {
+  color: #fff;
+  background: var(--green);
+}
+.safe-area {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 14px;
+  pointer-events: none;
+}
+.safe-area > div {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  gap: 4%;
+  padding: 0 5%;
+  background: #14261e80;
+}
+.safe-area i,
+.safe-area span,
+.safe-area b {
+  display: block;
+  background: #ffffffb3;
+}
+.safe-top {
+  top: 0;
+  height: 14%;
+  border-bottom: 1px dashed #fffc;
+}
+.safe-bottom {
+  bottom: 0;
+  height: 20%;
+  border-top: 1px dashed #fffc;
+}
+.safe-area i {
+  flex: none;
+  width: 9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.safe-top span {
+  width: 32%;
+  height: 8%;
+  border-radius: 99px;
+}
+.safe-top b {
+  position: absolute;
+  inset: 12% 4% auto;
+  height: 2px;
+  border-radius: 2px;
+}
+.safe-bottom span {
+  flex: 1;
+  height: 26%;
+  border: 1.5px solid #ffffffb3;
+  border-radius: 99px;
+  background: none;
+}
+.safe-bottom i {
+  width: 7%;
+}
+
+@media (max-width: 720px) {
+  .export-result video {
+    --tall: 56vh;
+  }
+  .result-list {
+    max-height: none;
+  }
+}

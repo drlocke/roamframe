@@ -23,8 +23,6 @@ import {
 } from "./i18n.js";
 import {
   renderFrame,
-  supportedVideo,
-  exportVideo,
   chapterStart,
   dimensions,
   invalidateFilm,
@@ -40,26 +38,35 @@ import {
   fillRoadGaps,
   hasRoadFills,
   removeRoadFills,
-  ROAD_FILL_NOTES,
   ROAD_FILL_CREDIT,
 } from "./road-fill.js";
 import {
   loadPlaceIndex,
   nameStops,
-  PLACE_NAME_NOTES,
   PLACE_NAME_RADIUS_KM,
 } from "./place-names.js";
 import { dayCalendar, describeTotals, formatSpan } from "./day-calendar.js";
-import { drawVehicle, vehicleInfo } from "./vehicles.js";
+import { detectTrips, nameTrips, suggestedTrip, tripList } from "./trips.js";
+import {
+  clearCovered,
+  decodeText,
+  gpxNotes,
+  isXml,
+  mergeTracks,
+  parseGpx,
+} from "./gpx.js";
+import { drawVehicle } from "./vehicles.js";
+import { garage } from "./garage.js";
 import { mediaPanel } from "./media-panel.js";
 import { transportPanel } from "./transport-panel.js";
 import { exportPanel } from "./export-panel.js";
+import { looksPanel } from "./looks.js";
+import { settingGroups } from "./setting-groups.js";
 import {
   isSatelliteStyle,
   satelliteInfo,
   supportsCountryContext,
   mapCredits,
-  exportCredits,
 } from "./map-provider.js";
 import {
   readSession,
@@ -84,10 +91,6 @@ let project = null,
   undo = [],
   originalStops = new Map(),
   stopEditing = null,
-  exportController = null,
-  videoURL = null,
-  videoCreditText = "",
-  videoCreditName = "roamframe-source-notes.txt",
   installPrompt = null,
   dirty = false,
   zoomGestureSnapshot = false,
@@ -112,28 +115,6 @@ canvas.addEventListener("mapstate", (event) => {
       : translateMessage(message);
   $("#retryMap").hidden = state !== "error";
 });
-$("#reelPreset").onclick = () => {
-  if (!project) {
-    toast(t("Import a journey first."));
-    return;
-  }
-  snapshot();
-  Object.assign(project.settings, {
-    aspect: "portrait",
-    resolution: 1080,
-    fps: 30,
-    routeColor: "#dc3545",
-    duration: 8,
-    stopZoom: defaults.stopZoom,
-    music: "none",
-    volume: 0,
-    showCaptions: false,
-    showStats: true,
-    intro: true,
-    outro: true,
-  });
-  changed();
-};
 $("#retryMap").onclick = () => {
   retryRoadMap(canvas);
   paint();
@@ -345,20 +326,7 @@ function paint() {
             fps,
           });
   }
-  const garage = $("#garagePreview"),
-    g = garage.getContext("2d");
-  g.clearRect(0, 0, garage.width, garage.height);
-  drawVehicle(
-    g,
-    garage.width / 2,
-    garage.height / 2,
-    0,
-    project?.settings.vehicle || "bmw",
-    project?.settings.paint || "#165c45",
-    1.45,
-  );
-  $("#vehicleDescription").textContent =
-    vehicleInfo[project?.settings.vehicle || "bmw"].description;
+  ownCar.paint(project?.settings ?? defaults);
   $("#currentTime").textContent = clock(seconds);
   $("#seek").value = seconds;
   $("#playBtn").innerHTML = icon(playing ? "pause" : "play");
@@ -554,6 +522,8 @@ const editor = {
   project: () => project,
   day: selectedDay,
   settings: () => project?.settings ?? defaults,
+  /** The film second the preview shows. */
+  time: () => seconds,
   edit(change) {
     if (!project) return;
     snapshot();
@@ -572,6 +542,15 @@ const editor = {
   },
   /** Draws the current frame again, after a photo or video became available. */
   repaint: paint,
+  /** Plans the film again after something outside the journey changed, such as
+   * which files are in this browser. */
+  refresh() {
+    if (!project) return;
+    invalidateFilm(project);
+    render();
+  },
+  /** Earlier states of the journey that undo can still bring back. */
+  history: () => undo,
   toast,
   error,
   confirm: confirmAction,
@@ -582,10 +561,13 @@ const editor = {
   icon,
   dayFormat,
 };
+const ownCar = garage();
 const panels = [
   mediaPanel(editor),
   transportPanel(editor),
   exportPanel(editor),
+  looksPanel(editor),
+  settingGroups(),
 ];
 function render() {
   const has = !!project;
@@ -599,24 +581,15 @@ function render() {
     : t("READY WHEN YOU ARE");
   for (const id of ["#backupBtn", "#clearSessionBtn", "#playBtn", "#seek"])
     $(id).disabled = !has;
-  $("#exportBtn").disabled =
-    !!exportController ||
-    !has ||
-    !supportedVideo() ||
-    !filmDays(project).some((d) => d.trace.length);
   $("#undoBtn").disabled = !undo.length;
   $("#paintPreset").disabled = !has;
   $$("[data-setting]").forEach((input) => {
     input.disabled =
       !has ||
       (input.dataset.setting === "showStats" && !project.settings.outro) ||
-      (["showCountries", "countryLanguage", "countryFill"].includes(
-        input.dataset.setting,
-      ) &&
+      (["showCountries", "countryFill"].includes(input.dataset.setting) &&
         !supportsCountryContext(project.settings.style)) ||
-      (["countryLanguage", "countryFill", "countryLabelStyle"].includes(
-        input.dataset.setting,
-      ) &&
+      (["countryFill", "countryLabelStyle"].includes(input.dataset.setting) &&
         !project.settings.showCountries) ||
       (input.dataset.setting === "countryLabelStyle" &&
         !supportsCountryContext(project.settings.style)) ||
@@ -657,7 +630,6 @@ function render() {
     "unavailable",
     !has || !supportsCountryContext(project.settings.style),
   );
-  $("#creditsBtn").hidden = !videoCreditText || $("#downloadVideo").hidden;
   $("#zoomExampleWrap").hidden = !has;
   $("#previewZoom").disabled =
     !has ||
@@ -1130,8 +1102,15 @@ $("#journeyTitle").onchange = (e) => {
 };
 // The film's dates use the same calendar as the import: only recorded days can
 // be chosen, and nothing changes before the choice is confirmed.
+const filmTrips = tripList($("#filmTrips"), {
+  onChoose: (trip) => {
+    filmCalendar.select(trip);
+    showCalendar($("#filmCalendar"));
+  },
+});
 const filmCalendar = dayCalendar($("#filmCalendar"), {
   onChange: (range, totals) => {
+    filmTrips.mark(range);
     const excluded = project.days.filter(
       (d) => !d.included && d.date >= range.start && d.date <= range.end,
     ).length;
@@ -1152,6 +1131,16 @@ for (const [key, active] of [
       range: { start: project.startDate, end: project.endDate, active },
     });
     modal("#datesDialog");
+    // One trip is the journey itself; several can be told apart here.
+    const trips = findTrips(project.days),
+      shown = project;
+    showTrips(
+      filmTrips,
+      trips.length > 1 ? trips : [],
+      project.settings.units,
+      () => shown === project && $("#datesDialog").open,
+    );
+    filmTrips.mark(filmCalendar.range);
   };
 $("#applyDates").onclick = () => {
   const { start, end } = filmCalendar.range;
@@ -1164,6 +1153,7 @@ $("#applyDates").onclick = () => {
 };
 $("#datesDialog").addEventListener("close", () => {
   filmCalendar.clear();
+  filmTrips.clear();
   $("#filmRange").textContent = "";
 });
 // Recording gaps: opt-in road routing. Only the two coordinates around each
@@ -1378,33 +1368,79 @@ let pendingImport = null,
   // Closing the dialog starts a new run, so late results of an old one are
   // dropped instead of reappearing.
   importRun = 0;
+const importTrips = tripList($("#importTrips"), {
+  onChoose: (trip) => {
+    calendar.select(trip);
+    showCalendar($("#importCalendar"));
+  },
+});
 const calendar = dayCalendar($("#importCalendar"), {
   onChange: (range, totals) => {
+    importTrips.mark(range);
     $("#importContinue").disabled = !totals.days;
     $("#importContinue").textContent = totals.days
-      ? `Continue with ${totals.days.toLocaleString("en-GB")} ${totals.days === 1 ? "day" : "days"}`
-      : "Continue";
+      ? tn(totals.days, "Continue with {n} day", "Continue with {n} days")
+      : t("Continue");
     $("#rangeSummary").className = "";
     $("#rangeSummary").textContent = totals.days
       ? `${formatSpan(range.start, range.end)}: ${describeTotals(totals, importUnits())}`
-      : "Choose the first and last day of your trip.";
+      : t("Choose the first and last day of your trip.");
   },
 });
 const importUnits = () =>
   project?.settings.units ?? readPreferences()?.units ?? defaults.units;
+/** The trips worth offering for these days. A problem in finding them must
+ * never stand in the way of choosing the dates by hand. */
+function findTrips(days) {
+  try {
+    const trips = detectTrips(days);
+    return trips.length === 1 &&
+      trips[0].start === days[0].date &&
+      trips[0].end === days.at(-1).date
+      ? []
+      : trips;
+  } catch {
+    return [];
+  }
+}
+/** Show `trips` in `list`, and their names once the bundled list of towns is
+ * there. `current` tells whether the dialog still shows the same days. */
+async function showTrips(list, trips, units, current) {
+  if (!trips.length) return list.clear();
+  list.setTrips(trips, { units, naming: true });
+  try {
+    const named = nameTrips(trips, await loadPlaceIndex());
+    if (current()) list.setTrips(named, { units });
+  } catch {
+    // Without the place list, the dates and distances say enough.
+    if (current()) list.setTrips(trips, { units });
+  }
+}
+/** Bring a calendar into view after a trip was chosen above it. */
+function showCalendar(element) {
+  element.scrollIntoView({
+    block: "nearest",
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth",
+  });
+}
 function showImportStep(dates) {
   $("#importPick").hidden = dates;
   $("#importDates").hidden = !dates;
   $("#importTitle").textContent = dates
-    ? "Choose your dates."
-    : "Bring your journey along.";
+    ? t("Choose your dates.")
+    : t("Bring your journey along.");
   $("#importDialog").scrollTop = 0;
 }
 function resetImport() {
   importRun++;
   pendingImport = null;
   calendar.clear();
+  importTrips.clear();
   $("#importFound").textContent = "";
+  $("#importPlanned").textContent = "";
+  $("#importPlanned").hidden = true;
   $("#rangeSummary").textContent = "";
   $("#importNotes ul").replaceChildren();
   $("#importNotes").open = false;
@@ -1424,31 +1460,94 @@ async function importFiles(files) {
   const run = ++importRun,
     feedback = $("#importFeedback");
   feedback.className = "";
-  feedback.textContent = "Reading your Timeline…";
+  feedback.textContent = t("Reading your files…");
   $("#timelineFiles").disabled = true;
+  // Trips and unnamed stops are named from it; loading it now saves the wait.
+  loadPlaceIndex().catch(() => {});
+  let reading = "";
   try {
     if (files.reduce((s, f) => s + f.size, 0) > 50 * 1024 * 1024)
-      throw new Error("The import batch exceeds 50 MiB. Select fewer files.");
+      throw new Error(
+        t("The import batch exceeds 50 MiB. Select fewer files."),
+      );
     let days = [],
-      warnings = [];
+      tracks = [];
+    const warnings = [],
+      recordings = [],
+      plans = [],
+      planned = [];
     for (const f of files) {
-      if (!/\.json$/i.test(f.name))
-        throw new Error("Choose JSON files. Extract Takeout ZIPs first.");
-      const parsed = parseTimeline(await f.text());
-      days = mergeDays(days, parsed.days);
-      warnings.push(...parsed.warnings);
+      reading = f.name;
+      const type = f.name.match(/\.(\w+)$/)?.[1].toLowerCase();
+      if (type === "zip")
+        throw new Error(
+          t("Extract the ZIP first, then choose the JSON or GPX files in it."),
+        );
+      if (["fit", "tcx", "kml", "kmz"].includes(type))
+        throw new Error(
+          t(
+            "{format} files cannot be read. Choose Google Timeline JSON or GPX; Garmin Connect, Strava, Komoot and OsmAnd can export the same recording as GPX.",
+            { format: type.toUpperCase() },
+          ),
+        );
+      const text = decodeText(await f.arrayBuffer());
+      if (isXml(text)) {
+        const parsed = parseGpx(text);
+        // Planned routes have no days of their own. They take free ones once
+        // all recorded days are known.
+        if (parsed.stats.planned) plans.push(text);
+        else {
+          // Two devices may have recorded the same way: the first one counts.
+          tracks = mergeTracks(parsed.days, tracks);
+          recordings.push(parsed.stats);
+        }
+      } else if (type && type !== "json")
+        throw new Error(
+          t("Choose Google Timeline JSON or GPX files. “{name}” is neither.", {
+            name: f.name,
+          }),
+        );
+      else {
+        const parsed = parseTimeline(text);
+        days = mergeDays(days, parsed.days);
+        warnings.push(...parsed.warnings);
+      }
       await new Promise((r) => setTimeout(r, 0));
       if (run !== importRun) return;
     }
+    reading = "";
+    if (tracks.length) days = mergeTracks(days, tracks);
+    for (const text of plans) {
+      const taken = new Set(
+          [...days, ...(project?.days ?? [])].map((d) => d.date),
+        ),
+        parsed = parseGpx(text, { taken });
+      days = mergeDays(days, parsed.days);
+      planned.push(parsed.stats.planned);
+      recordings.push(parsed.stats);
+    }
+    if (recordings.length) warnings.push(...gpxNotes(recordings));
     if (!days.length)
       throw new Error(
-        "No valid Timeline records were found. Check the device export and JSON format.",
+        t(
+          "No recorded days were found. Check that the files are Timeline exports or GPX tracks.",
+        ),
       );
-    chooseDates(days, [...new Set(warnings)], files.length);
+    chooseDates({
+      days,
+      tracks,
+      planned,
+      warnings: [...new Set(warnings)],
+      fileCount: files.length,
+    });
   } catch (e) {
     if (run !== importRun) return;
     feedback.className = "warning";
-    feedback.textContent = e.message;
+    // Among several files, say which one it was.
+    feedback.textContent =
+      files.length > 1 && reading && !e.message.includes(reading)
+        ? t("{name}: {problem}", { name: reading, problem: e.message })
+        : e.message;
   } finally {
     if (run === importRun) {
       $("#timelineFiles").disabled = false;
@@ -1456,15 +1555,45 @@ async function importFiles(files) {
     }
   }
 }
-function chooseDates(days, warnings, fileCount) {
-  pendingImport = days;
+function chooseDates({ days, tracks, planned, warnings, fileCount }) {
+  const run = importRun,
+    trips = findTrips(days),
+    dates = formatSpan(days[0].date, days.at(-1).date);
+  pendingImport = { days, tracks };
   $("#importFeedback").replaceChildren();
-  $("#importFound").textContent =
-    `${fileCount === 1 ? "Your file has" : `Your ${fileCount} files have`} records on ${days.length.toLocaleString("en-GB")} ${days.length === 1 ? "day" : "days"}, ${formatSpan(days[0].date, days.at(-1).date)}. Only these days can be chosen.`;
+  $("#importFound").textContent = [
+    fileCount === 1
+      ? tn(
+          days.length,
+          "Your file has records on {n} day, {dates}.",
+          "Your file has records on {n} days, {dates}.",
+          { dates },
+        )
+      : tn(
+          days.length,
+          "Your {files} files have records on {n} day, {dates}.",
+          "Your {files} files have records on {n} days, {dates}.",
+          { files: number(fileCount), dates },
+        ),
+    trips.length
+      ? t("Choose a trip, or the first and last day yourself.")
+      : t("Only these days can be chosen."),
+  ].join(" ");
+  $("#importPlanned").hidden = !planned.length;
+  if (planned.length)
+    $("#importPlanned").textContent = tn(
+      planned.length,
+      "This planned route has no recording times. It was placed on {date} with evenly spaced times.",
+      "{n} planned routes have no recording times. Each was placed on a day of its own, from {date}, with evenly spaced times.",
+      { date: formatSpan(planned[0], planned[0]) },
+    );
   $("#mergeRow").hidden = !project;
   $("#importNotes").hidden = !warnings.length;
-  $("#importNotes summary").textContent =
-    `${warnings.length} import ${warnings.length === 1 ? "note" : "notes"}`;
+  $("#importNotes summary").textContent = tn(
+    warnings.length,
+    "{n} import note",
+    "{n} import notes",
+  );
   $("#importNotes ul").replaceChildren(
     ...warnings.map((warning) => {
       const item = document.createElement("li");
@@ -1472,8 +1601,14 @@ function chooseDates(days, warnings, fileCount) {
       return item;
     }),
   );
-  calendar.setDays(days, { units: importUnits() });
   showImportStep(true);
+  showTrips(importTrips, trips, importUnits(), () => run === importRun);
+  // The latest trip is what most people come for; it is only a selection.
+  const { start, end } = suggestedTrip(trips, days) ?? {};
+  calendar.setDays(days, {
+    units: importUnits(),
+    ...(start && { range: { start, end } }),
+  });
   $("#importTitle").focus();
 }
 $("#importContinue").onclick = async () => {
@@ -1483,9 +1618,11 @@ $("#importContinue").onclick = async () => {
     label = button.textContent;
   if (!pendingImport || !start) return;
   button.disabled = true;
-  button.textContent = "Preparing your days…";
+  button.textContent = t("Preparing your days…");
   try {
-    let days = pendingImport.filter((d) => d.date >= start && d.date <= end),
+    const chosen = (d) => d.date >= start && d.date <= end,
+      { tracks } = pendingImport;
+    let days = pendingImport.days.filter(chosen),
       renamed = 0;
     try {
       // Offline: the bundled atlas place list, never an online geocoder.
@@ -1500,7 +1637,11 @@ $("#importContinue").onclick = async () => {
     if (merged) {
       const proposed = {
         ...project,
-        days: mergeDays(project.days, days),
+        // A track replaces what Timeline recorded of the same walk.
+        days: mergeDays(
+          clearCovered(project.days, tracks.filter(chosen)),
+          days,
+        ),
         // Keep the film's own dates and extend them to the added days.
         startDate:
           project.startDate && project.startDate < days[0].date
@@ -1520,8 +1661,10 @@ $("#importContinue").onclick = async () => {
         project &&
         dirty &&
         !(await confirmAction(
-          "Replace this edit?",
-          "The current journey has unsaved changes. Download a backup before replacing it if you need to keep them.",
+          t("Replace this edit?"),
+          t(
+            "The current journey has unsaved changes. Download a backup before replacing it if you need to keep them.",
+          ),
         ))
       )
         return;
@@ -1531,12 +1674,24 @@ $("#importContinue").onclick = async () => {
     // On narrow screens the journey starts below the introduction.
     if (matchMedia("(max-width: 980px)").matches)
       $(".project-bar").scrollIntoView();
-    toast(
-      `${days.length.toLocaleString("en-GB")} ${days.length === 1 ? "day is" : "days are"} ${merged ? "merged into your journey" : "ready to edit"}.` +
-        (renamed
-          ? ` ${renamed} unnamed ${renamed === 1 ? "stop was" : "stops were"} named after a town within ${PLACE_NAME_RADIUS_KM} km; edit any name in the stop list.`
-          : ""),
-    );
+    const ready = merged
+        ? tn(
+            days.length,
+            "{n} day is merged into your journey.",
+            "{n} days are merged into your journey.",
+          )
+        : tn(
+            days.length,
+            "{n} day is ready to edit.",
+            "{n} days are ready to edit.",
+          ),
+      names = tn(
+        renamed,
+        "{n} unnamed stop was named after a town within {km} km; edit any name in the stop list.",
+        "{n} unnamed stops were named after a town within {km} km; edit any name in the stop list.",
+        { km: number(PLACE_NAME_RADIUS_KM) },
+      );
+    toast(renamed ? `${ready} ${names}` : ready);
   } catch (e) {
     $("#rangeSummary").className = "warning";
     $("#rangeSummary").textContent = e.message;
@@ -1687,7 +1842,6 @@ $("#clearSessionBtn").onclick = async () => {
     ))
   )
     return;
-  exportController?.abort();
   if (project) invalidateFilm(project);
   disposeRoadMap(canvas);
   for (const key of Object.keys(canvas.dataset)) delete canvas.dataset[key];
@@ -1703,79 +1857,12 @@ $("#clearSessionBtn").onclick = async () => {
   playing = false;
   seconds = 0;
   dirty = false;
-  if (videoURL) URL.revokeObjectURL(videoURL);
-  videoURL = null;
-  videoCreditText = "";
-  videoCreditName = "roamframe-source-notes.txt";
-  $("#downloadVideo").removeAttribute("href");
-  $("#downloadVideo").hidden = true;
-  $("#creditsBtn").hidden = true;
   saveTabSession();
   try {
     await clearShares();
   } catch {}
   render();
   toast(t("This tab’s journey and temporary shared files were cleared."));
-};
-$("#exportBtn").onclick = async () => {
-  if (!project || exportController) return;
-  playing = false;
-  const p = structuredClone(project);
-  const controller = new AbortController();
-  exportController = controller;
-  $("#exportProgress").hidden = false;
-  $("#downloadVideo").hidden = true;
-  $("#creditsBtn").hidden = true;
-  $("#exportBtn").disabled = true;
-  $("#progress").value = 0;
-  $("#progressLabel").textContent =
-    "Preparing the film… Keep this tab in the foreground.";
-  try {
-    const result = await exportVideo(p, {
-      signal: controller.signal,
-      onProgress: (value) => {
-        const f = typeof value === "number" ? value : value.progress || 0;
-        $("#progress").value = f;
-        $("#progressLabel").textContent =
-          `${value.message || "Rendering"} ${Math.round(f * 100)}% · keep this tab visible`;
-      },
-    });
-    // Clearing the session may race with the last encoder/muxer promise.
-    // Never recreate a discarded private film after cancellation.
-    if (controller.signal.aborted)
-      throw new DOMException("Export cancelled", "AbortError");
-    if (!result.blob.size)
-      throw new Error("The recorder returned an empty video.");
-    if (videoURL) URL.revokeObjectURL(videoURL);
-    videoURL = URL.createObjectURL(result.blob);
-    const a = $("#downloadVideo");
-    a.href = videoURL;
-    a.download = `${slug(p.title)}.${result.extension}`;
-    a.textContent = `Download ${result.extension.toUpperCase()} film ↓`;
-    a.hidden = false;
-    videoCreditText =
-      exportCredits(p.settings.style) +
-      (hasRoadFills(p) ? `\n\n${ROAD_FILL_NOTES}` : "") +
-      `\n\n${PLACE_NAME_NOTES}`;
-    videoCreditName = `${slug(p.title)}-sources.txt`;
-    $("#creditsBtn").hidden = false;
-    toast("Your film is ready. Download it below the film settings.");
-  } catch (e) {
-    if (e.name === "AbortError") toast("Video export cancelled.");
-    else error(e);
-  } finally {
-    exportController = null;
-    $("#exportProgress").hidden = true;
-    render();
-  }
-};
-$("#cancelExport").onclick = () => exportController?.abort();
-$("#creditsBtn").onclick = () => {
-  if (videoCreditText)
-    download(
-      new Blob([videoCreditText + "\n"], { type: "text/plain;charset=utf-8" }),
-      videoCreditName,
-    );
 };
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
@@ -1792,24 +1879,14 @@ $("#installBtn").onclick = async () => {
       ),
     );
 };
-window.addEventListener("pagehide", (event) => {
-  saveTabSession();
-  if (!event.persisted && videoURL) {
-    URL.revokeObjectURL(videoURL);
-    videoURL = null;
-  }
-});
+window.addEventListener("pagehide", saveTabSession);
 window.addEventListener("beforeunload", (e) => {
   saveTabSession();
-  if (dirty || memoryOnly || exportController) {
+  if (dirty || memoryOnly) {
     e.preventDefault();
     e.returnValue = "";
   }
 });
-const codec = supportedVideo();
-$("#codecNote").textContent = codec
-  ? `${codec.extension.toUpperCase()} preferred · 9:16 / 1080 × 1920 Instagram Story preset. Map loading and encoding may take longer than the film. Keep this tab visible.`
-  : "Video export is unsupported here. Try a current Chrome, Edge, Firefox, or Safari with Canvas capture and MediaRecorder.";
 if ("serviceWorker" in navigator)
   navigator.serviceWorker
     .register(new URL("sw.js", import.meta.url))
@@ -1820,9 +1897,7 @@ async function sharedFiles() {
     if (items.length) {
       modal("#importDialog");
       await importFiles(
-        items.map(
-          (v) => new File([v.blob], v.name, { type: "application/json" }),
-        ),
+        items.map((v) => new File([v.blob], v.name, { type: v.blob.type })),
       );
     }
   } catch (e) {

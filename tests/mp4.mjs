@@ -4,6 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright";
 import { createApp } from "../server.js";
+import { readMp4 } from "./mp4-boxes.mjs";
+import { openSettingGroups } from "./setting-groups.js";
 
 const temp = await mkdtemp(path.join(os.tmpdir(), "roamframe-mp4-"));
 const app = await createApp({
@@ -17,6 +19,7 @@ try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const context = await browser.newContext({ acceptDownloads: true }),
     page = await context.newPage();
+  await openSettingGroups(page);
   await page.addInitScript(() =>
     localStorage.setItem("roamframe-welcome", "seen"),
   );
@@ -156,51 +159,39 @@ try {
     a.click();
   });
   await (await download).saveAs("artifacts/mp4-codec-proof.mp4");
-  const data = await readFile("artifacts/mp4-codec-proof.mp4"),
-    tracks = [];
-  function inspect(start, end, track) {
-    for (let offset = start; offset + 8 <= end;) {
-      let size = data.readUInt32BE(offset);
-      const type = data.toString("ascii", offset + 4, offset + 8);
-      let header = 8;
-      if (size === 1) {
-        size = Number(data.readBigUInt64BE(offset + 8));
-        header = 16;
-      }
-      if (!size) size = end - offset;
-      if (size < header || offset + size > end) break;
-      let current = track;
-      if (type === "trak") {
-        current = {};
-        tracks.push(current);
-      }
-      if (["moov", "trak", "mdia", "minf", "stbl"].includes(type))
-        inspect(offset + header, offset + size, current);
-      if (current && type === "hdlr")
-        current.handler = data.toString(
-          "ascii",
-          offset + header + 8,
-          offset + header + 12,
-        );
-      if (current && type === "stsd")
-        current.codec = data.toString(
-          "ascii",
-          offset + header + 12,
-          offset + header + 16,
-        );
-      if (current && type === "stsz")
-        current.samples = data.readUInt32BE(offset + header + 8);
-      offset += size;
-    }
-  }
-  inspect(0, data.length, null);
-  assert.equal(tracks.find((t) => t.handler === "vide").codec, "avc1");
-  assert.equal(tracks.find((t) => t.handler === "vide").samples, 450);
-  assert.equal(tracks.length, 1);
-  assert.equal(
-    tracks.some((t) => t.handler === "soun"),
-    false,
+  const { order, tracks } = readMp4(
+      await readFile("artifacts/mp4-codec-proof.mp4"),
+    ),
+    [video] = tracks;
+  assert.equal(tracks.length, 1, "The film is silent: one video track");
+  assert.equal(video.handler, "vide");
+  assert.equal(video.codec, "avc1");
+  assert.equal(video.samples, 450);
+  assert.deepEqual([video.width, video.height], [1080, 1920]);
+  // What Instagram asks for: the index at the front and no edit list.
+  assert.ok(order.indexOf("moov") < order.indexOf("mdat"), order.join());
+  assert.equal(video.edits, undefined);
+  // High profile at level 4.0, which every phone decodes in hardware.
+  assert.equal(video.profile, 100);
+  assert.equal(video.level, 40);
+  // Colours are declared as what they are, so that no player has to guess.
+  assert.deepEqual(video.colour, {
+    kind: "nclx",
+    primaries: 1,
+    transfer: 1,
+    matrix: 1,
+    fullRange: false,
+  });
+  if (video.pixel) assert.equal(video.pixel[0], video.pixel[1]);
+  // A keyframe every two seconds, all pictures in order and evenly spaced.
+  assert.deepEqual(
+    video.keyframes,
+    [0, 60, 120, 180, 240, 300, 360, 420],
+    "closed groups of two seconds",
   );
+  assert.equal(video.reordered, undefined);
+  assert.equal(video.times.length, 1);
+  assert.equal(video.times[0].ticks / video.timescale, 1 / 30);
   await writeFile(
     "artifacts/mp4-results.json",
     JSON.stringify({ browser: browser.version(), result, tracks }, null, 2),

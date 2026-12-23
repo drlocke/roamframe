@@ -1,6 +1,13 @@
 import { filmDays } from "./model.js";
 import { chapterStart as planChapterStart } from "./film-plan.js";
 import { prepareStory, storyTime } from "./film-story.js";
+import { t } from "./i18n.js";
+import {
+  MAX_FILE_BYTES,
+  canEncodeMp4,
+  dimensions,
+  videoBitrate,
+} from "./video-format.js";
 import {
   roadMapView,
   requestRoadFrame,
@@ -24,14 +31,7 @@ export function getFilmPlan(project) {
 export function filmSeconds(project) {
   return getFilmPlan(project).film.duration;
 }
-export function dimensions(s = {}) {
-  const short = s.resolution === 720 ? 720 : 1080;
-  return s.aspect === "landscape"
-    ? { width: Math.round((short * 16) / 9), height: short }
-    : s.aspect === "square"
-      ? { width: short, height: short }
-      : { width: short, height: Math.round((short * 16) / 9) };
-}
+export { dimensions };
 export function chapterStart(project, date) {
   const plan = getFilmPlan(project);
   return storyTime(plan, planChapterStart(plan, date));
@@ -43,116 +43,202 @@ export function renderReadyFrame(canvas, project, seconds = 0, options = {}) {
   return roadMapView(canvas).draw(getFilmPlan(project), seconds, options);
 }
 export { retryRoadMap };
-export function supportedVideo() {
-  if (typeof VideoEncoder !== "undefined")
-    return { mimeType: "video/mp4", extension: "mp4", pipeline: "webcodecs" };
+/** The WebM type this browser can record in real time, or null. */
+export function supportedRecording() {
   if (
     typeof MediaRecorder === "undefined" ||
     typeof MediaRecorder.isTypeSupported !== "function" ||
-    typeof HTMLCanvasElement === "undefined" ||
-    !HTMLCanvasElement.prototype.captureStream
+    !globalThis.HTMLCanvasElement?.prototype.captureStream
   )
     return null;
-  const mimeType = [
-    "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8",
-    "video/webm",
-  ].find((m) => MediaRecorder.isTypeSupported(m));
-  return mimeType
-    ? { mimeType, extension: "webm", pipeline: "recorder" }
-    : null;
+  return (
+    ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(
+      (type) => MediaRecorder.isTypeSupported(type),
+    ) ?? null
+  );
+}
+const cancelled = () => new DOMException("Export cancelled", "AbortError");
+/** How long a day's clip dissolves into the recap of the whole journey. Both
+ * show the parked car from the same height, so it only hides small differences;
+ * any longer, and the car would still be turning into its place. */
+const ENDING_FADE = 0.2;
+
+/** The pictures of one clip: a stretch of its film, or, with `ending`, the film
+ * up to its own recap followed by the recap of the project in `ending`. */
+function clipFrames(canvas, clip, plan, show) {
+  const from = clip.from ?? 0;
+  if (!clip.ending)
+    return {
+      duration: Math.min(plan.film.duration, clip.to ?? Infinity) - from,
+      draw: (seconds) => show(plan, from + seconds),
+    };
+  const whole = prepareStory(clip.ending),
+    leave = storyTime(plan, plan.duration - plan.outro, true) - from,
+    enter = storyTime(whole, whole.duration - whole.outro, true),
+    fade = Math.min(ENDING_FADE, leave / 4);
+  let next = null;
+  const release = () => {
+    if (next) next.width = next.height = 1;
+    next = null;
+  };
+  return {
+    duration: leave + whole.film.duration - enter,
+    async draw(seconds) {
+      if (seconds >= leave) {
+        release();
+        return show(whole, enter + seconds - leave);
+      }
+      const since = seconds - (leave - fade);
+      if (since <= 0) return show(plan, from + seconds);
+      if (!next) {
+        // The recap's first picture appears while both maps rest and moves only
+        // once it is alone: two moving maps on top of each other are restless.
+        await show(whole, enter);
+        next = document.createElement("canvas");
+        next.width = canvas.width;
+        next.height = canvas.height;
+        next.getContext("2d", { alpha: false }).drawImage(canvas, 0, 0);
+      }
+      await show(plan, from + seconds);
+      const c = canvas.getContext("2d"),
+        u = since / fade;
+      c.save();
+      c.globalAlpha = u * u * (3 - 2 * u);
+      c.drawImage(next, 0, 0);
+      c.restore();
+    },
+    release,
+  };
+}
+/** A small picture of the frame on the canvas, for the player and the list. */
+function posterOf(canvas) {
+  const small = document.createElement("canvas"),
+    scale = Math.min(1, 480 / Math.min(canvas.width, canvas.height));
+  small.width = Math.round(canvas.width * scale);
+  small.height = Math.round(canvas.height * scale);
+  const c = small.getContext("2d", { alpha: false });
+  c.imageSmoothingQuality = "high";
+  c.drawImage(canvas, 0, 0, small.width, small.height);
+  return new Promise((resolve) => small.toBlob(resolve, "image/jpeg", 0.85));
 }
 /** Renders the film, or only its part between `from` and `to` seconds. */
 export async function exportVideo(
   project,
   { onProgress = () => {}, signal, from = 0, to = Infinity } = {},
 ) {
-  if (!filmDays(project).some((d) => d.trace.length))
-    throw new Error("Include a day with recorded route points.");
-  if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError");
-  const { width, height } = dimensions(project.settings),
+  let result;
+  await exportClips([{ project, from, to }], {
+    onProgress,
+    signal,
+    onClip: (clip) => (result = clip),
+  });
+  return result;
+}
+/** Renders several clips one after the other on one map, so that it loads once
+ * and stretches of the same film continue each other exactly. A clip is
+ * `{ project, from, to, ending }` (see `clipFrames`); clips that share a
+ * project share its film plan. Each finished file goes to `onClip`. */
+export async function exportClips(
+  clips,
+  { onProgress = () => {}, onClip = () => {}, signal } = {},
+) {
+  if (
+    !clips.length ||
+    clips.some(({ project }) => !filmDays(project).some((d) => d.trace.length))
+  )
+    throw new Error(t("Include a day with recorded route points."));
+  if (signal?.aborted) throw cancelled();
+  const settings = clips[0].project.settings,
+    { width, height } = dimensions(settings),
     canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const view = roadMapView(canvas),
-    plan = prepareStory(project),
-    end = Math.min(plan.film.duration, to),
-    duration = end - from,
-    // 60 fps spends half as many bits per frame at the same rate; give it
-    // half again as much so fast pans stay sharp.
-    bitrate =
-      (width * height >= 1900000 ? 16000000 : 9000000) *
-      (project.settings.fps > 30 ? 1.5 : 1);
+    { fps, quality } = settings,
+    bitrate = videoBitrate({ width, height, fps, quality });
   view.enableExportSnapshots();
+  let shown = null;
+  const show = (plan, seconds) => {
+    // Map labels depend on the plan, so a picture of the map does too.
+    if (shown !== plan) view.snapshot = null;
+    shown = plan;
+    return view.draw(plan, seconds, { signal });
+  };
   try {
-    onProgress({ progress: 0, message: "Loading the map…" });
-    await view.draw(plan, from, { signal });
-    // Prefer deterministic silent H.264 MP4. Tile loading can take as long as needed
-    // between encoded frames without introducing pauses into the finished film.
-    if (typeof VideoEncoder !== "undefined") {
-      const { canEncodeMp4, exportMp4 } = await import("./mp4-export.js");
-      if (
-        await canEncodeMp4({
-          width,
-          height,
-          fps: project.settings.fps,
-          bitrate,
-        })
-      ) {
-        onProgress({ progress: 0.01, message: "Preparing your Story clip…" });
-        return await exportMp4({
-          canvas,
-          duration,
-          fps: project.settings.fps,
-          drawFrame: async (seconds) => {
-            await view.draw(plan, from + seconds, { signal });
-          },
-          onProgress: (progress) =>
-            onProgress({
-              progress:
-                0.01 +
-                0.99 *
-                  (typeof progress === "number" ? progress : progress.progress),
-              message: "Rendering map and encoding MP4…",
-            }),
-          signal,
-          bitrate,
-        });
+    let project = null,
+      plan = null;
+    for (const [index, clip] of clips.entries()) {
+      const report = (stage, progress) =>
+        onProgress({ stage, progress, clip: index, clips: clips.length });
+      if (clip.project !== project) {
+        project = clip.project;
+        plan = prepareStory(project);
       }
+      report("map", 0);
+      const frames = clipFrames(canvas, clip, plan, show);
+      await frames.draw(0);
+      const result = await encodeClip(canvas, frames, {
+        fps,
+        bitrate,
+        signal,
+        report,
+      }).finally(frames.release);
+      result.poster = await posterOf(canvas).catch(() => null);
+      // Clearing the session may race with the last encoder promise. Never
+      // hand over a private film after it was cancelled.
+      if (signal?.aborted) throw cancelled();
+      if (!result.blob.size)
+        throw new Error(t("The recorder returned an empty video."));
+      onClip(result, index);
     }
-    return await recordCompatibility(canvas, view, plan, project, {
-      onProgress,
-      signal,
-      from,
-      duration,
-    });
   } finally {
     disposeRoadMap(canvas);
     canvas.width = 1;
     canvas.height = 1;
   }
 }
+async function encodeClip(canvas, frames, { fps, bitrate, signal, report }) {
+  // Prefer deterministic silent H.264 MP4. Tile loading can take as long as
+  // needed between encoded frames without pauses in the finished film.
+  const { width, height } = canvas;
+  if (await canEncodeMp4({ width, height, fps, bitrate })) {
+    const { exportMp4 } = await import("./mp4-export.js");
+    return exportMp4({
+      canvas,
+      duration: frames.duration,
+      fps,
+      drawFrame: frames.draw,
+      onProgress: (progress) => report("film", progress),
+      signal,
+      bitrate,
+    });
+  }
+  return recordCompatibility(canvas, frames, { fps, signal, report });
+}
+/** Whether this browser writes the MP4 that Instagram needs. */
+export async function encodesMp4(settings) {
+  const { width, height } = dimensions(settings),
+    { fps, quality } = settings;
+  return canEncodeMp4({
+    width,
+    height,
+    fps,
+    bitrate: videoBitrate({ width, height, fps, quality }),
+  });
+}
 async function recordCompatibility(
   canvas,
-  view,
-  plan,
-  project,
-  { onProgress, signal, from, duration },
+  { duration, draw },
+  { fps, signal, report },
 ) {
-  const mime = [
-    "video/webm;codecs=vp9",
-    "video/webm;codecs=vp8",
-    "video/webm",
-  ].find(
-    (m) =>
-      typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m),
-  );
-  if (!mime || !canvas.captureStream)
+  const mime = supportedRecording();
+  if (!mime)
     throw new Error(
-      "H.264 MP4 encoding is unavailable here. Use current Chrome, Edge, or Safari for the Instagram preset.",
+      t(
+        "H.264 MP4 encoding is unavailable here. Use current Chrome, Edge, or Safari for the Instagram preset.",
+      ),
     );
-  const s = project.settings,
-    stream = canvas.captureStream(s.fps);
+  const stream = canvas.captureStream(fps);
   // Legacy music/volume settings never add tracks: the captured canvas is silent.
   try {
     const recorder = new MediaRecorder(stream, {
@@ -169,10 +255,13 @@ async function recordCompatibility(
       recorder.ondataavailable = (e) => {
         if (e.data.size) {
           bytes += e.data.size;
-          if (bytes > 160 * 1024 * 1024) {
+          if (bytes > MAX_FILE_BYTES) {
             failed = true;
             failure = new Error(
-              "Video exceeded the 160 MiB memory limit. Choose a shorter film or 720p.",
+              t(
+                "The film grew beyond {size} MiB, more than a browser can reliably keep. Choose standard quality, 30 fps, 720p or a shorter film.",
+                { size: Math.round(MAX_FILE_BYTES / 1024 / 1024) },
+              ),
             );
             if (recorder.state !== "inactive") recorder.stop();
             reject(failure);
@@ -182,7 +271,7 @@ async function recordCompatibility(
       recorder.onerror = () => {
         failed = true;
         failure = new Error(
-          "The video recorder failed. Try a current browser or 720p.",
+          t("The video recorder failed. Try a current browser or 720p."),
         );
         if (recorder.state !== "inactive") recorder.stop();
         reject(failure);
@@ -196,6 +285,7 @@ async function recordCompatibility(
             width: canvas.width,
             height: canvas.height,
             duration,
+            fps,
             audioCodec: null,
           });
       };
@@ -205,7 +295,7 @@ async function recordCompatibility(
     void result.catch(() => {});
     const abort = () => {
       failed = true;
-      failure = new DOMException("Export cancelled", "AbortError");
+      failure = cancelled();
       if (recorder.state !== "inactive") recorder.stop();
       rejectResult(failure);
     };
@@ -218,16 +308,12 @@ async function recordCompatibility(
       let elapsed = 0;
       while (elapsed < duration) {
         if (failure) throw failure;
-        if (signal?.aborted)
-          throw new DOMException("Export cancelled", "AbortError");
+        if (signal?.aborted) throw cancelled();
         elapsed = Math.min(duration, (performance.now() - started) / 1000);
-        await view.draw(plan, from + elapsed, { signal });
+        await draw(elapsed);
         if (failure) throw failure;
-        onProgress({
-          progress: elapsed / duration,
-          message: "Recording WebM compatibility video…",
-        });
-        await new Promise((r) => setTimeout(r, 1000 / s.fps));
+        report("record", elapsed / duration);
+        await new Promise((r) => setTimeout(r, 1000 / fps));
       }
       if (failure) throw failure;
       if (recorder.state !== "inactive") recorder.stop();

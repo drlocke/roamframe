@@ -9,6 +9,7 @@ const PUBLIC = [
   "media.css",
   "transport.css",
   "export.css",
+  "import.css",
   "fonts.css",
   "app.js",
   "model.js",
@@ -17,7 +18,17 @@ const PUBLIC = [
   "language.js",
   "locales/de.js",
   "media-source.js",
+  "media-meta.js",
+  "media-match.js",
+  "media-library.js",
   "film-layers.js",
+  "film-media.js",
+  "transitions.js",
+  "film-text.js",
+  "film-type.js",
+  "film-titles.js",
+  "looks.js",
+  "setting-groups.js",
   "film-time.js",
   "film-story.js",
   "media-panel.js",
@@ -29,7 +40,11 @@ const PUBLIC = [
   "atlas-style.js",
   "film-plan.js",
   "journey.js",
+  "direct-path.js",
+  "legs.js",
   "day-calendar.js",
+  "trips.js",
+  "gpx.js",
   "place-names.js",
   "place-labels.js",
   "town-labels.js",
@@ -46,7 +61,17 @@ const PUBLIC = [
   "map-snapshot.js",
   "route-clip.js",
   "vehicles.js",
+  "vehicle-brush.js",
+  "vehicle-originals.js",
+  "vehicle-cars.js",
+  "vehicle-travel.js",
+  "garage.js",
   "mp4-export.js",
+  "video-format.js",
+  "video-frames.js",
+  "clips.js",
+  "share.js",
+  "still.js",
   "vendor/maplibre-gl.mjs",
   "vendor/maplibre-gl-worker.mjs",
   "vendor/maplibre-gl-shared.mjs",
@@ -146,10 +171,15 @@ async function receive(request) {
     if (
       !files.length ||
       files.length > 20 ||
-      files.some((f) => !(f instanceof File) || !/\.json$/i.test(f.name)) ||
+      files.some(
+        (f) =>
+          !(f instanceof File) ||
+          // Some apps share a recording under a name without an extension.
+          !(/\.(json|gpx)$/i.test(f.name) || /json|gpx|xml/i.test(f.type)),
+      ) ||
       files.reduce((s, f) => s + f.size, 0) > 50 * 1024 * 1024
     )
-      throw new Error("Choose JSON files totalling at most 50 MiB.");
+      throw new Error("Choose JSON or GPX files totalling at most 50 MiB.");
     const d = await db();
     await new Promise((resolve, reject) => {
       const tx = d.transaction("shares", "readwrite"),
@@ -164,7 +194,7 @@ async function receive(request) {
     return Response.redirect(`${BASE}?shared=1`, 303);
   } catch {
     return new Response(
-      "Could not receive that file. Open Roamframe and use Import Timeline with JSON files up to 50 MiB.",
+      "Could not receive that file. Open Roamframe and use Import Timeline with JSON or GPX files up to 50 MiB.",
       {
         status: 400,
         headers: { "Content-Type": "text/plain", "Cache-Control": "no-store" },

@@ -1,8 +1,15 @@
-import { filmDays, isNeutralStopName, isStopIncluded } from "./model.js";
+import {
+  defaults,
+  filmDays,
+  isNeutralStopName,
+  isStopIncluded,
+} from "./model.js";
 import { endingLayout, overnightStays } from "./trip-stats.js";
-import { activityIndex, classifyJourney, withoutSpikes } from "./journey.js";
+import { analyseJourney } from "./journey.js";
+import { directPath, flightClock, flightSeconds } from "./direct-path.js";
+import { VEHICLES, vehicleForMode } from "./transport.js";
 import { supportsCountryContext } from "./map-provider.js";
-import { vehicleLength } from "./film-style.js";
+import { roadCarLength } from "./film-style.js";
 
 /** Geometry and deterministic editing-independent pacing for the map film.
  * prepareFilm is intentionally explicit: rebuild it after an edit, then reuse
@@ -27,16 +34,53 @@ const MAX_HEADING_SPREAD = (75 * Math.PI) / 180;
 const MOTION_HZ = 120;
 const EPSILON = 1e-10;
 /** Route stroke per connection: recorded or road-filled travel, an unbridged
- * recording gap, a flight, or a walk. */
+ * recording gap on the road, or the line of another way of travelling. */
 export const ROUTE_STYLE = Object.freeze({
   solid: 0,
   gap: 1,
   flight: 2,
   walk: 3,
+  cycle: 4,
+  rail: 5,
+  boat: 6,
 });
-/** A flight crosses its distance faster than the road: it takes this share of
- * the film time the same distance would take on the ground. */
+const MODE_STYLE = Object.freeze({
+  flight: ROUTE_STYLE.flight,
+  walk: ROUTE_STYLE.walk,
+  cycle: ROUTE_STYLE.cycle,
+  rail: ROUTE_STYLE.rail,
+  tram: ROUTE_STYLE.rail,
+  boat: ROUTE_STYLE.boat,
+});
+/** A flight crosses its distance faster than the road: by nature it takes this
+ * share of the film time the same distance would take on the ground. How long
+ * it really lasts, see `paceFlights`. */
 const FLIGHT_PACE = 0.3;
+/** Outside a standstill an aircraft takes off and lands at this share of its
+ * cruising speed on screen, so the film does not lurch between car and plane. */
+const FLIGHT_END_SPEED = 0.45;
+/** Share of its way over which an aircraft climbs, and descends again. */
+const LIFT_SHARE = 0.2;
+/** A direct flight is framed as a whole inside this part of the frame, clear of
+ * Instagram's own interface. */
+const FLIGHT_FRAME = Object.freeze({
+  portrait: { left: 0.2, right: 0.8, top: 0.21, bottom: 0.73 },
+  other: { left: 0.18, right: 0.82, top: 0.19, bottom: 0.78 },
+});
+/** An aircraft crosses at most this share of the short frame side per second.
+ * A flight that has little time is therefore shown on a wider map. */
+const FLIGHT_SPEED = 0.95;
+/** Near a flight the camera widens and closes in by at most this many zoom
+ * levels per second. A short hop between two flights keeps their framing. */
+const FLIGHT_ZOOM_RATE = 3.4;
+/** Share of a travel segment with a flight over which the view opens after a
+ * close-up, and closes in on the next one; and the mean zoom levels per second
+ * it may take. A close-up beside a short flight is therefore less deep. */
+const FLIGHT_CLOSE_UP_SHARE = 0.42;
+const FLIGHT_CLOSE_UP_RATE = 5;
+/** A recorded connection longer than this is drawn along its straight line on
+ * the map in several steps, so the vehicle stays exactly on it. */
+const LONG_EDGE_KM = 60;
 /** Below this average pause per story stop the whole film drives through its
  * stops without halting; shorter pauses only read as a stutter. */
 const MIN_DWELL = 0.06;
@@ -60,8 +104,11 @@ const CAMERA_SAFE = 0.26;
 /** Room ahead of the car, at most this share of the short frame side. */
 const CAMERA_LEAD = 0.1;
 const CAMERA_LIMIT = 0.4;
-/** A walk or flight shorter than this on screen keeps the car icon. */
-const MIN_MODE_SECONDS = 0.3;
+/** A vehicle on screen for less than this never appears: its neighbour simply
+ * carries on. */
+const MIN_VEHICLE_SECONDS = 0.35;
+/** One vehicle gives way to the next over this many seconds of film. */
+export const VEHICLE_CHANGE_SECONDS = 0.26;
 /** A continuous film opens on its departure city this many zoom levels closer
  * than the drive (never closer than the selected stop close-up), then widens
  * while the car pulls away. */
@@ -482,95 +529,427 @@ function paceCustom(day, duration, groups, { first, last, pause, timing }) {
   day.segments = segments;
 }
 
-/** Flight connections are drawn as a gentle arc in Mercator space, bowing
- * away from the equator like an airline route map. Only the illustration
- * bends; distances use the great-circle length. */
-function flightArc(a, b) {
-  const pa = mercatorProject({ lng: a.lng, lat: a.lat }),
-    pb = mercatorProject({ lng: b.lng, lat: b.lat }),
-    dx = pb.x - pa.x,
-    dy = pb.y - pa.y,
-    length = Math.hypot(dx, dy);
-  if (length <= EPSILON) return [];
-  // Normal pointing north on screen (negative y), or east for a north–south leg.
-  let nx = dy / length,
-    ny = -dx / length;
-  if (ny > 0 || (Math.abs(ny) < 1e-9 && nx < 0)) {
-    nx = -nx;
-    ny = -ny;
-  }
-  const bow = length * 0.18,
-    control = {
-      x: (pa.x + pb.x) / 2 + nx * bow,
-      y: (pa.y + pb.y) / 2 + ny * bow,
-    },
-    count = clamp(Math.round(haversine(a, b) / 40), 12, 64),
-    start = Date.parse(a.time),
-    span = Date.parse(b.time) - start,
-    points = [];
-  for (let i = 1; i < count; i++) {
-    const t = i / count,
-      x = (1 - t) ** 2 * pa.x + 2 * (1 - t) * t * control.x + t * t * pb.x,
-      y = (1 - t) ** 2 * pa.y + 2 * (1 - t) * t * control.y + t * t * pb.y,
-      position = mercatorUnproject({ x, y });
-    points.push({
-      lat: position.lat,
-      lng: position.lng,
-      time: new Date(start + span * t).toISOString(),
-      synthetic: true,
-    });
-  }
-  return points;
-}
 const haversine = (a, b) => km([a.lng, a.lat], [b.lng, b.lat]);
 
-/** One continuous, cleaned route across the included days. Each day starts
- * where the previous one ended, so a drive past midnight or an excluded day in
- * between never makes the car jump. */
-function journeyDays(sources) {
-  const activities = activityIndex(sources),
-    kept = new Set(
-      withoutSpikes(
-        sources.flatMap((day) => day.trace),
-        activities,
-      ),
-    );
-  let previous = null;
-  return sources.map((source) => {
-    const recorded = source.trace.filter((point) => kept.has(point)),
-      first = recorded[0],
-      points =
-        previous &&
-        first &&
-        (previous.lat !== first.lat ||
-          previous.lng !== first.lng ||
-          previous.time !== first.time)
-          ? [previous, ...recorded]
-          : recorded;
-    if (recorded.length) previous = recorded.at(-1);
-    const edges = classifyJourney(points, activities),
-      route = points.length ? [points[0]] : [],
-      modes = [],
-      styles = [];
-    edges.forEach((edge, i) => {
+/** How the line of a flight or of an edited section runs: "recorded",
+ * "straight" or "arc". Everything else follows the recorded points. */
+function linePath(edge, settings) {
+  const own = edge.section?.path ?? "auto";
+  if (own !== "auto") return own;
+  return edge.mode === "flight" ? settings.flightPath : "recorded";
+}
+
+/** One continuous, cleaned route across the included days: per day its `route`
+ * vertices and the `edges` between them, plus the journey's `flights`. Each
+ * day starts where the previous one ended, so a drive past midnight or an
+ * excluded day in between never makes the car jump. A flight, however many
+ * samples were recorded in the air, runs directly from take-off to landing. */
+function journeyDays(sources, settings) {
+  const { points, owners, edges } = analyseJourney(sources),
+    days = sources.map((source) => ({
+      source,
+      route: [],
+      edges: [],
+      bridged: false,
+    })),
+    flights = [];
+  let last = points[0] ?? null;
+  if (last) days[owners[0]].route.push(last);
+  const add = (owner, point, edge) => {
+    const day = days[owner];
+    if (!day.route.length) {
+      day.route.push(last);
+      day.bridged = true;
+    }
+    day.route.push(point);
+    day.edges.push(edge);
+    last = point;
+  };
+  for (let i = 0; i < edges.length;) {
+    const edge = edges[i],
+      { section } = edge,
+      automatic = settings.autoTransport === false && !section,
+      // Without the recording's word for it, only a flight stays what it is:
+      // no car could have driven that line.
+      mode = automatic && edge.mode !== "flight" ? "drive" : edge.mode,
+      path = linePath(edge, settings),
+      vehicle = !section
+        ? vehicleForMode(mode, settings)
+        : section.vehicle === "car"
+          ? settings.vehicle
+          : section.vehicle,
+      look = {
+        mode,
+        vehicle,
+        gap: false,
+        style: MODE_STYLE[mode] ?? ROUTE_STYLE.solid,
+        flight: null,
+      };
+    if (mode !== "flight" && path === "recorded") {
       const b = points[i + 1],
         style =
-          edge.mode === "flight"
-            ? ROUTE_STYLE.flight
-            : edge.gap
-              ? ROUTE_STYLE.gap
-              : edge.mode === "walk"
-                ? ROUTE_STYLE.walk
-                : ROUTE_STYLE.solid;
-      const inserted = edge.mode === "flight" ? flightArc(points[i], b) : [];
-      for (const point of [...inserted, b]) {
-        route.push(point);
-        modes.push(edge.mode);
-        styles.push(style);
+          edge.gap && look.style === ROUTE_STYLE.solid
+            ? ROUTE_STYLE.gap
+            : look.style,
+        // Road geometry from a router belongs to a vehicle on the road.
+        bridge = b.source === "road" && look.style !== ROUTE_STYLE.solid;
+      let end = i + 1;
+      if (bridge)
+        while (
+          points[end].source === "road" &&
+          edges[end]?.section === section &&
+          edges[end].mode === edge.mode
+        )
+          end++;
+      const from = points[i],
+        to = points[end],
+        length = haversine(from, to),
+        steps =
+          length > LONG_EDGE_KM
+            ? directPath(from, to)
+            : [null, { lat: to.lat, lng: to.lng, share: 1 }];
+      steps.slice(1).forEach((step, k) =>
+        add(owners[end], step.share === 1 ? to : between(from, to, step), {
+          ...look,
+          style,
+          gap: edge.gap,
+          km: length * (step.share - (steps[k]?.share ?? 0)),
+        }),
+      );
+      i = end;
+      continue;
+    }
+    // A flight, or a section drawn as one direct line.
+    let end = i + 1;
+    while (
+      end < edges.length &&
+      edges[end].section === section &&
+      edges[end].flight === edge.flight &&
+      edges[end].mode === edge.mode
+    )
+      end++;
+    const from = points[i],
+      to = points[end],
+      direct = haversine(from, to),
+      flight =
+        mode === "flight" ? { from, to, km: 0, seconds: 0, pieces: [] } : null;
+    if (flight) flights.push(flight);
+    if (path === "recorded" || direct < 0.05) {
+      const total = edges.slice(i, end).reduce((sum, e) => sum + e.km, 0);
+      let done = 0;
+      for (let k = i; k < end; k++) {
+        const start = total > 0 ? done / total : 0;
+        done += edges[k].km;
+        add(owners[k + 1], points[k + 1], {
+          ...look,
+          km: edges[k].km,
+          flight,
+          shares: [start, total > 0 ? done / total : 1],
+        });
       }
+      if (flight) flight.km = total;
+    } else {
+      const same = (a, b) => haversine(a, b) < direct * 0.1,
+        // There and back again: the two arcs open like a lens instead of
+        // lying on top of each other.
+        flip =
+          flights.filter(
+            (other) =>
+              other !== flight &&
+              other.arc &&
+              ((same(other.from, from) && same(other.to, to)) ||
+                (same(other.from, to) && same(other.to, from))),
+          ).length %
+            2 ===
+          1,
+        curve =
+          path === "arc"
+            ? section?.path === "arc"
+              ? settings.flightCurve || defaults.flightCurve
+              : settings.flightCurve
+            : 0,
+        line = directPath(from, to, { curve, flip });
+      if (flight) Object.assign(flight, { km: direct, arc: true });
+      // Midnights on the way hand the line over to the next day.
+      const start = Date.parse(from.time),
+        span = Date.parse(to.time) - start,
+        nights = [];
+      for (let k = i + 1; k < end; k++)
+        if (owners[k + 1] !== owners[k] && span > 0)
+          nights.push({
+            share: clamp((Date.parse(points[k].time) - start) / span, 0, 1),
+            owner: owners[k + 1],
+          });
+      let owner = owners[i + 1],
+        previous = 0;
+      const reach = (step) => {
+        if (step.share <= previous) return;
+        add(owner, step.share === 1 ? to : between(from, to, step), {
+          ...look,
+          km: direct * (step.share - previous),
+          flight,
+          shares: [previous, step.share],
+        });
+        previous = step.share;
+      };
+      line.slice(1).forEach((step, k) => {
+        while (nights.length && nights[0].share <= step.share) {
+          const { share, owner: next } = nights.shift(),
+            before = line[k],
+            t = (share - before.share) / (step.share - before.share);
+          if (share < 1)
+            reach({
+              lat: mix(before.lat, step.lat, t),
+              lng: mix(before.lng, step.lng, t),
+              share,
+            });
+          owner = next;
+        }
+        reach(step);
+      });
+    }
+    i = end;
+  }
+  // On a day without a way of its own the vehicle stands where it is.
+  let standing = points[0] ?? null;
+  for (const day of days) {
+    if (!day.route.length && standing) day.route.push(standing);
+    standing = day.route.at(-1) ?? standing;
+  }
+  return {
+    days,
+    flights,
+    // What the recording says, whatever the film makes of it.
+    recordedModes: [
+      ...new Set(
+        edges.filter(({ km }) => km > 0.05).map(({ recorded }) => recorded),
+      ),
+    ],
+  };
+}
+/** An illustration vertex on the way from `a` to `b`, timed by its share. */
+function between(a, b, { lat, lng, share }) {
+  const start = Date.parse(a.time);
+  return {
+    lat,
+    lng,
+    time: new Date(start + (Date.parse(b.time) - start) * share).toISOString(),
+    synthetic: true,
+  };
+}
+
+/** Give every flight its film time (see `flightSeconds`) by stretching or
+ * shrinking its part of the pacing distance. Film time goes to days evenly in a
+ * film that pauses at its stops, and along the whole distance otherwise. */
+function paceFlights(days, flights, { travel, pause }) {
+  const pieces = flights.flatMap((flight) => flight.pieces);
+  if (!pieces.length) return false;
+  const chapters = pause
+    ? days.map((day) => ({
+        days: [day],
+        // Pauses at stops come out of the day's own time.
+        seconds:
+          travel / days.length -
+          Math.min(
+            (travel / days.length) * 0.16,
+            stopGroups(day).length * 0.18,
+          ),
+      }))
+    : [{ days, seconds: travel }];
+  for (const chapter of chapters) {
+    const flown = pieces.filter(({ day }) => chapter.days.includes(day));
+    if (!flown.length) continue;
+    const natural = flown.reduce(
+        (sum, piece) => sum + piece.km * FLIGHT_PACE,
+        0,
+      ),
+      ground = Math.max(
+        0,
+        chapter.days.reduce((sum, day) => sum + day.distanceKm, 0) - natural,
+      ),
+      seconds = flightSeconds(
+        flown.map((piece) => piece.km),
+        ground > 0.5 ? ground : 0,
+        chapter.seconds,
+        FLIGHT_PACE,
+      ),
+      total = seconds.reduce((sum, s) => sum + s, 0),
+      rest = chapter.seconds - total,
+      // Pacing kilometres per second of film.
+      rate =
+        ground > 0.5 && rest > EPSILON
+          ? ground / rest
+          : natural / Math.max(EPSILON, total);
+    flown.forEach((piece, i) => {
+      const near = (progress) =>
+        pause &&
+        piece.day.storyStops.some(
+          (entry) =>
+            Math.abs(entry.progress - progress) * piece.day.distanceKm <
+            0.02 * piece.km * FLIGHT_PACE,
+        );
+      piece.pace = seconds[i] * rate;
+      // Easing into and out of close-ups leaves less time for the way.
+      piece.flight.seconds += seconds[i] * (pause ? 0.65 : 1);
+      // Where the car already stands at a stop, the pause brings the ease.
+      piece.clock = flightClock([
+        piece.shares[0] > 0 || near(piece.from) ? 1 : FLIGHT_END_SPEED,
+        piece.shares[1] < 1 || near(piece.to) ? 1 : FLIGHT_END_SPEED,
+      ]);
     });
-    return { source, route, modes, styles, bridged: points !== recorded };
+  }
+  for (const day of days) if (day.flights.length) measurePace(day);
+  return true;
+}
+
+/** Cumulative pacing distance along a day's vertices. */
+function measurePace(day) {
+  let total = 0;
+  for (let i = 1; i < day.cumulative.length; i++) {
+    const edge = day.edges[i - 1],
+      piece = edge.flight && day.flights.find((p) => p.flight === edge.flight);
+    if (!piece) total += day.lengths[i - 1];
+    else if (!piece.clock) total += edge.km * FLIGHT_PACE;
+    else {
+      const [from, to] = piece.shares,
+        at = (share) =>
+          to > from ? piece.clock((share - from) / (to - from)) : 1;
+      total += piece.pace * (at(edge.shares[1]) - at(edge.shares[0]));
+    }
+    day.cumulative[i] = total;
+  }
+  day.distanceKm = total;
+  for (const piece of day.flights) {
+    piece.from = total > EPSILON ? day.cumulative[piece.first] / total : 0;
+    piece.to = total > EPSILON ? day.cumulative[piece.last] / total : 1;
+  }
+}
+
+/** Whether a travel segment starts from, and ends at, a stop's close-up. */
+function closeUps(segment, dayIndex, closeOpening, intro) {
+  const opening = dayIndex === 0 && segment.from === 0;
+  return [
+    segment.easeIn &&
+      (closeOpening || !opening) &&
+      (segment.fromEntries?.length > 0 || (opening && intro > 0)),
+    segment.easeOut && segment.toEntries?.length > 0,
+  ];
+}
+
+/** Prepare the travel segments that contain a flight, once their times are set.
+ * Between two close-ups the view opens to the whole flight and closes in again.
+ * The aircraft moves in step with that zoom: slowly while the map is large,
+ * at full speed once the whole arc is in view, so it always crosses the frame
+ * calmly. Every such segment gets the depth of its close-ups (`closeUp`, as
+ * zoom at 1080p; also set on the stops beside it) and its speed `profile`. */
+function flightSegments(project, days, intro, { width, height }) {
+  const settings = project.settings,
+    segments = days.flatMap((day) =>
+      day.segments.map((segment) => ({ day, segment })),
+    ),
+    deepest = clamp(
+      Number.isFinite(Number(settings.stopZoom))
+        ? Number(settings.stopZoom)
+        : 11.5,
+      9,
+      16,
+    ),
+    limits = segments.map(() => deepest);
+  segments.forEach(({ day, segment }, i) => {
+    if (segment.type !== "travel" || !day.flights.length) return;
+    const flights = segmentViews(day, segment).filter((view) => view.flight);
+    if (!flights.length) return;
+    segment.flightZoom = Math.min(
+      ...flights.map((view) => flightFrame(view.flight, width, height).zoom),
+    );
+    const limit = clamp(
+      segment.flightZoom +
+        Math.max(
+          1.5,
+          segment.duration * FLIGHT_CLOSE_UP_SHARE * FLIGHT_CLOSE_UP_RATE,
+        ),
+      Math.min(segment.flightZoom + 1.5, deepest),
+      deepest,
+    );
+    for (const k of [i - 1, i, i + 1])
+      if (k >= 0 && k < limits.length) limits[k] = Math.min(limits[k], limit);
   });
+  // Stops that follow each other, such as an evening and the next morning in
+  // one place, share one close-up.
+  for (const order of [1, -1])
+    segments.forEach((_, k) => {
+      const i = order > 0 ? k : segments.length - 1 - k,
+        j = i - order;
+      if (
+        segments[i].segment.type === "stop" &&
+        segments[j]?.segment.type === "stop"
+      )
+        limits[i] = Math.min(limits[i], limits[j]);
+    });
+  segments.forEach(({ day, segment }, i) => {
+    const before = segments[i - 1]?.segment,
+      after = segments[i + 1]?.segment;
+    if (segment.type === "stop") {
+      segment.closeUp = limits[i];
+      return;
+    }
+    // A stop without a pause between two days has no segment of its own.
+    segment.closeUpFrom =
+      before?.type === "stop" ? limits[i - 1] : Math.min(limits[i], deepest);
+    segment.closeUpTo =
+      after?.type === "stop" ? limits[i + 1] : Math.min(limits[i], deepest);
+    if (
+      !Number.isFinite(segment.flightZoom) ||
+      !(segment.easeIn || segment.easeOut)
+    )
+      return;
+    const values = new Float64Array(PROFILE_SAMPLES + 1),
+      focus = closeUps(
+        segment,
+        day.index,
+        settings.opening === "closeup",
+        intro,
+      ),
+      near = (t, halts, focused, deep) =>
+        (halts ? smooth(t / 0.16) : 1) *
+        2 **
+          (focused
+            ? (segment.flightZoom - deep) *
+              (1 - smooth(t / FLIGHT_CLOSE_UP_SHARE))
+            : 0);
+    let sum = 0;
+    for (let k = 1; k <= PROFILE_SAMPLES; k++) {
+      const u = (k - 0.5) / PROFILE_SAMPLES;
+      sum +=
+        near(u, segment.easeIn, focus[0], segment.closeUpFrom) *
+        near(1 - u, segment.easeOut, focus[1], segment.closeUpTo);
+      values[k] = sum;
+    }
+    for (let k = 1; k <= PROFILE_SAMPLES; k++) values[k] /= sum;
+    segment.profile = values;
+  });
+}
+
+/** A day's story stops at their places along the route, in travel order. */
+function placeStops(day, settings) {
+  return day.stops
+    .filter((stop, i) => isStopIncluded(stop, i, day.stops, settings))
+    .map((stop) => {
+      const progress = progressAtArrival(day, stop),
+        sample = sampleRoute(day, progress);
+      return {
+        stop,
+        progress,
+        routeKm: day.distanceKm * progress,
+        traceIndex: sample.sampleIndex,
+        routePosition: sample.position,
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.progress - b.progress ||
+        Date.parse(a.stop.arrival) - Date.parse(b.stop.arrival),
+    );
 }
 
 /** Whether the film has time to pause at its story stops. */
@@ -769,26 +1148,27 @@ export function prepareFilm(project) {
       : Math.min(0.55, duration * 0.075)
     : 0;
   const movement = Math.max(0.01, duration - intro - outro),
-    sources = filmDays(project);
+    chosen = filmDays(project),
+    // Without a single known place there is nothing to show.
+    sources = chosen.some((day) => day.trace.length || day.stops.length)
+      ? chosen
+      : [];
   const dayDuration = movement / Math.max(1, sources.length),
     bounds = newBounds();
   let previousLongitude = null;
-  const days = journeyDays(sources).map(
-    ({ source, route, modes, styles, bridged }, index) => {
+  const built = journeyDays(sources, project.settings),
+    days = built.days.map(({ source, route, edges, bridged }, index) => {
       const n = route.length,
         coordinates = [],
-        cumulative = new Float64Array(n),
         times = new Float64Array(n),
-        gaps = new Uint8Array(Math.max(0, n - 1)),
+        travelled = new Float64Array(n),
+        lengths = new Float64Array(Math.max(0, n - 1)),
         bearings = new Float64Array(Math.max(1, n - 1)),
         localBounds = newBounds();
-      let distanceKm = 0,
-        travelKm = 0,
-        projectedLength = 0,
+      let projectedLength = 0,
         validTimes = true,
         ordered = true,
-        flightKm = 0,
-        flightStart = null;
+        flightKm = 0;
       for (let i = 0; i < n; i++) {
         const p = route[i],
           lng = unwrap(p.lng, i ? coordinates[i - 1][0] : previousLongitude),
@@ -801,18 +1181,11 @@ export function prepareFilm(project) {
         if (i && times[i] < times[i - 1]) ordered = false;
         if (i) {
           const prior = coordinates[i - 1],
-            distance = km(prior, coordinate),
-            flight = modes[i - 1] === "flight";
-          // Pacing distance: a flight covers ground faster than the road.
-          distanceKm += distance * (flight ? FLIGHT_PACE : 1);
-          // Real-world distance: a flight counts its great-circle length once.
-          if (flight) {
-            flightStart ??= route[i - 1];
-            if (!route[i].synthetic) {
-              flightKm += haversine(flightStart, route[i]);
-              flightStart = null;
-            }
-          } else travelKm += distance;
+            distance = km(prior, coordinate);
+          lengths[i - 1] = distance;
+          // Real-world distance: a direct line counts its great-circle length.
+          travelled[i] = travelled[i - 1] + edges[i - 1].km;
+          if (edges[i - 1].mode === "flight") flightKm += edges[i - 1].km;
           const projectedPrior = mercatorProject({
               lng: prior[0],
               lat: prior[1],
@@ -822,7 +1195,6 @@ export function prepareFilm(project) {
             projectedCurrent.x - projectedPrior.x,
             projectedCurrent.y - projectedPrior.y,
           );
-          cumulative[i] = distanceKm;
           bearings[i - 1] =
             distance > EPSILON
               ? Math.atan2(
@@ -830,7 +1202,6 @@ export function prepareFilm(project) {
                   (lng - prior[0]) * Math.cos(rad((p.lat + prior[1]) / 2)),
                 )
               : NaN;
-          gaps[i - 1] = styles[i - 1] === ROUTE_STYLE.gap ? 1 : 0;
         }
       }
       if (coordinates.length) previousLongitude = coordinates.at(-1)[0];
@@ -844,52 +1215,55 @@ export function prepareFilm(project) {
         if (Number.isFinite(bearings[i])) nextBearing = bearings[i];
         else bearings[i] = nextBearing;
       }
-      return {
-        ...source,
-        index,
-        referenceLongitude: coordinates[0]?.[0] ?? previousLongitude,
-        coordinates,
-        cumulative,
-        times,
-        gaps,
-        styles: Uint8Array.from(styles),
-        modes,
-        bearings,
-        distanceKm,
-        travelKm: travelKm + flightKm,
-        flightKm,
-        bridged,
-        projectedLength,
-        hasGaps: gaps.some(Boolean),
-        hasValidTimes: validTimes,
-        timesOrdered: ordered,
-        bounds: localBounds,
-        duration: dayDuration,
-        start: index * dayDuration,
-        storyStops: [],
-        segments: [],
-      };
-    },
-  );
-  for (const day of days) {
-    day.storyStops = day.stops
-      .filter((stop, i) => isStopIncluded(stop, i, day.stops, project.settings))
-      .map((stop) => {
-        const progress = progressAtArrival(day, stop),
-          sample = sampleRoute(day, progress);
-        return {
-          stop,
-          progress,
-          routeKm: day.distanceKm * progress,
-          traceIndex: sample.sampleIndex,
-          routePosition: sample.position,
+      const gaps = Uint8Array.from(edges, (edge) => (edge.gap ? 1 : 0)),
+        day = {
+          ...source,
+          index,
+          referenceLongitude: coordinates[0]?.[0] ?? previousLongitude,
+          coordinates,
+          cumulative: new Float64Array(n),
+          times,
+          gaps,
+          styles: Uint8Array.from(edges, (edge) => edge.style),
+          modes: edges.map((edge) => edge.mode),
+          vehicles: edges.map((edge) => edge.vehicle),
+          edges,
+          lengths,
+          bearings,
+          distanceKm: 0,
+          travelled,
+          travelKm: travelled.at(-1) ?? 0,
+          flightKm,
+          flights: [],
+          bridged,
+          projectedLength,
+          hasGaps: gaps.some(Boolean),
+          hasValidTimes: validTimes,
+          timesOrdered: ordered,
+          bounds: localBounds,
+          duration: dayDuration,
+          start: index * dayDuration,
+          storyStops: [],
+          segments: [],
         };
-      })
-      .sort(
-        (a, b) =>
-          a.progress - b.progress ||
-          Date.parse(a.stop.arrival) - Date.parse(b.stop.arrival),
-      );
+      // The part of each flight that belongs to this day.
+      edges.forEach((edge, i) => {
+        if (!edge.flight) return;
+        let piece = day.flights.at(-1);
+        if (piece?.flight !== edge.flight) {
+          piece = { flight: edge.flight, day, first: i, shares: edge.shares };
+          day.flights.push(piece);
+          edge.flight.pieces.push(piece);
+        }
+        piece.last = i + 1;
+        piece.shares = [piece.shares[0], edge.shares[1]];
+        piece.km = edge.flight.km * (piece.shares[1] - piece.shares[0]);
+      });
+      measurePace(day);
+      return day;
+    });
+  for (const day of days) {
+    day.storyStops = placeStops(day, project.settings);
     // Edited markers can lie away from the original trace. Preserve that trace
     // while ensuring the final overview includes every visible story marker.
     const reference = day.referenceLongitude;
@@ -902,6 +1276,13 @@ export function prepareFilm(project) {
   const timing = stopTimings(project, days, sources, movement),
     pause = timing ? timing.total > 0 : storyPauses(project, sources, movement),
     even = pause ? EVEN_DAY_SHARE.pausing : EVEN_DAY_SHARE.continuous;
+  if (
+    paceFlights(days, built.flights, {
+      travel: movement - (timing?.total ?? 0),
+      pause,
+    })
+  )
+    for (const day of days) day.storyStops = placeStops(day, project.settings);
   // Most of the film time follows distance; an even share keeps every day,
   // including rest days, briefly on screen in its calendar order. Custom
   // stop pauses come on top of each day's share of the travel time.
@@ -926,6 +1307,8 @@ export function prepareFilm(project) {
       pause,
     });
   }
+  const reference = referenceSize({ project });
+  if (built.flights.length) flightSegments(project, days, intro, reference);
   const plan = {
     project,
     days,
@@ -950,6 +1333,7 @@ export function prepareFilm(project) {
     bounds,
     distanceKm: days.reduce((sum, day) => sum + day.travelKm, 0),
     hasGaps: days.some((day) => day.hasGaps),
+    recordedModes: built.recordedModes,
     // Road geometry from a router (OpenStreetMap) needs its credit in the film.
     roadFilled: days.some((day) =>
       day.trace.some((point) => point.source === "road"),
@@ -1134,7 +1518,7 @@ function headingBearing(plan, state, car) {
     day = state.day,
     table = arcTable(day);
   if (table.points.length < 2) return null;
-  const carLength = vehicleLength(state, 1080, 1920) / 2 ** state.zoom,
+  const carLength = roadCarLength(state, 1080, 1920) / 2 ** state.zoom,
     { sampleIndex, nextIndex, sampleFraction } = state,
     here = mix(
       table.arc[sampleIndex] ?? 0,
@@ -1143,9 +1527,31 @@ function headingBearing(plan, state, car) {
     ),
     total = table.arc.at(-1),
     next = plan.days[day.index + 1],
-    along = (distance) =>
-      here + distance <= total || !next
-        ? pointAtArc(table, here + distance)
+    flying = day.edges?.[sampleIndex]?.flight ?? null;
+  if (flying) {
+    // An aircraft points exactly along its arc, up to the very landing.
+    const piece = day.flights.find((p) => p.flight === flying),
+      from = table.arc[piece.first],
+      to = table.arc[piece.last],
+      reach = (to - from) / 200,
+      a = pointAtArc(table, Math.max(from, here - reach)),
+      b = pointAtArc(table, Math.min(to, here + reach));
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  }
+  const takeOff = day.flights?.find((p) => table.arc[p.first] >= here),
+    // A car on its way to the airport does not turn towards the flight yet.
+    reach = takeOff ? table.arc[takeOff.first] - here : Infinity;
+  if (reach < carLength * 0.3) {
+    const end = here + reach,
+      back = pointAtArc(table, Math.max(0, end - carLength * 0.3)),
+      front = pointAtArc(table, end);
+    return Math.hypot(front.x - back.x, front.y - back.y) > 0
+      ? Math.atan2(front.y - back.y, front.x - back.x)
+      : null;
+  }
+  const along = (distance) =>
+      here + Math.min(distance, reach) <= total || !next
+        ? pointAtArc(table, here + Math.min(distance, reach))
         : // Past the day's end the route continues with the next day.
           pointAtArc(arcTable(next), here + distance - total),
     bearingTo = (point) =>
@@ -1187,6 +1593,10 @@ function prepareMotion(plan) {
     bearings = new Float64Array(count + 1),
     // The close-follow camera leads along a calmer, slower direction.
     cameraBearings = new Float64Array(count + 1);
+  const vehicles = vehicleTrack(plan, count, step),
+    changes = new Set(
+      vehicles.slice(1).map(({ time }) => Math.ceil(time / step)),
+    );
   let cameraPrevious = broadRouteBearing(plan.days[0], 0),
     previous = cameraPrevious,
     priorState = null,
@@ -1221,6 +1631,10 @@ function prepareMotion(plan) {
         MAX_CAR_TURN_RATE * step,
       );
     }
+    // The next vehicle appears already facing its own way, instead of turning
+    // on the spot like the one before it.
+    if (changes.has(i))
+      previous = headingAfter(plan, i, count, step) ?? previous;
     bearings[i] = previous;
     cameraBearings[i] = cameraPrevious;
     priorState = state;
@@ -1250,8 +1664,129 @@ function prepareMotion(plan) {
     bearings,
     cameraBearings,
     step,
+    vehicles,
     ...cameraTables(plan, count, step),
   };
+}
+
+/** Where the vehicle points once it moves on after sample `from`. */
+function headingAfter(plan, from, count, step) {
+  for (let i = from; i <= count; i++) {
+    const state = frameState(plan, i * step);
+    if (state.phase === "outro") return null;
+    if (state.phase !== "travel" || state.routeKm <= EPSILON) continue;
+    if (state.segment && state.routeProgress - state.segment.from < 1e-9)
+      continue;
+    return headingBearing(plan, state, mercatorProject(state.position));
+  }
+  return null;
+}
+
+/** Which vehicle is on screen when: `[{ time, id, mode }]`, each from its time
+ * until the next. A vehicle changes where its connection begins, or halfway
+ * through a pause made there. One that would only flicker by (see
+ * MIN_VEHICLE_SECONDS) is left out, and its longer neighbour carries on. */
+function vehicleTrack(plan, count, step) {
+  const list = [],
+    start = plan.intro,
+    end = plan.duration - plan.outro;
+  for (let i = 0; i <= count; i++) {
+    const time = clamp(i * step, start, Math.max(start, end - 1e-6)),
+      state = frameState(plan, time),
+      edge = state.day && edgeAt(plan, state);
+    if (!edge) continue;
+    const last = list.at(-1);
+    if (last?.id === edge.vehicle) last.to = i + 1;
+    else list.push({ id: edge.vehicle, mode: edge.mode, from: i, to: i + 1 });
+  }
+  const minimum = MIN_VEHICLE_SECONDS / step;
+  while (list.length > 1) {
+    let shortest = 0;
+    for (let i = 1; i < list.length; i++)
+      if (list[i].to - list[i].from < list[shortest].to - list[shortest].from)
+        shortest = i;
+    const run = list[shortest],
+      before = list[shortest - 1],
+      after = list[shortest + 1];
+    if (run.to - run.from >= minimum) break;
+    // An aircraft does not carry on along a road if anything else can.
+    const weight = (other) =>
+      other && other.to - other.from - (other.mode === "flight" ? 1e6 : 0);
+    if (!after || (before && weight(before) >= weight(after)))
+      before.to = run.to;
+    else after.from = run.from;
+    list.splice(shortest, 1);
+    for (let i = list.length - 1; i > 0; i--)
+      if (list[i].id === list[i - 1].id) {
+        list[i - 1].to = list[i].to;
+        list.splice(i, 1);
+      }
+  }
+  return list.map(({ id, mode, from }, i) => ({
+    time: i ? (from - 0.5) * step : 0,
+    id,
+    mode,
+  }));
+}
+/** The connection whose vehicle `state` shows. */
+function edgeAt(plan, state) {
+  const { day, sampleIndex } = state,
+    current = day.edges[sampleIndex] ?? null;
+  if (state.phase !== "stop") return current;
+  const { segment } = state,
+    halfway =
+      state.dayLocal >= segment.start + Math.max(EPSILON, segment.duration) / 2;
+  // Standing at a stop: first the vehicle that arrived, then the one that
+  // leaves, which may only be found on a later day.
+  if (halfway) {
+    const at = day.distanceKm * state.routeProgress + 1e-9;
+    for (let i = sampleIndex; i < day.edges.length; i++)
+      if (day.cumulative[i + 1] > at) return day.edges[i];
+    for (const next of plan.days.slice(day.index + 1)) {
+      const edge = next.edges.find((_, i) => next.lengths[i] > EPSILON);
+      if (edge) return edge;
+    }
+  } else if (state.routeProgress <= 1e-9)
+    for (const previous of plan.days.slice(0, day.index).reverse()) {
+      const edge = previous.edges.findLast(
+        (_, i) => previous.lengths[i] > EPSILON,
+      );
+      if (edge) return edge;
+    }
+  return current;
+}
+/** Index of the vehicle on screen at map time `time`. */
+function vehicleAt(track, time) {
+  let low = 0,
+    high = track.length - 1;
+  while (low < high) {
+    const middle = (low + high + 1) >>> 1;
+    if (track[middle].time <= time) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+/** What `vehicleLength` needs to know about the vehicle on screen: the size the
+ * user chose and, around a change, the other vehicle and its share. */
+function vehicleSize(plan, time) {
+  const track = plan.motion?.vehicles ?? [],
+    vehicleScale = (plan.project.settings.vehicleSize ?? 100) / 100,
+    index = vehicleAt(track, time);
+  for (const other of [index - 1, index + 1]) {
+    if (!track[other]) continue;
+    const share = smooth(
+      0.5 -
+        Math.abs(time - track[Math.max(index, other)].time) /
+          VEHICLE_CHANGE_SECONDS,
+    );
+    if (share > 0)
+      return {
+        vehicleScale,
+        vehicleOther: track[other].id,
+        vehicleShare: share,
+      };
+  }
+  return { vehicleScale };
 }
 
 /** Output size at 1080 short side for the project's aspect. */
@@ -1264,14 +1799,81 @@ function referenceSize(plan) {
       : { width: 1080, height: 1920 };
 }
 
-/** Smooth the travel camera zoom and settle the vehicle icon per travel mode.
- * Zoom is smoothed with a Gaussian in time, blended back to the exact value at
- * the start and end of the drive so the intro and ending stay unchanged. A walk
- * or flight shorter than MIN_MODE_SECONDS on screen keeps the car. */
+/** The centre moved by `amount` of what keeps a frame between the map's upper
+ * and lower edge. */
+function withinWorld(center, zoom, height, amount) {
+  const half = height / 2 / 2 ** zoom,
+    { x, y } = mercatorProject(center),
+    inside = half < 256 ? clamp(y, half, 512 - half) : 256;
+  return Math.abs(inside - y) * amount < EPSILON
+    ? center
+    : mercatorUnproject({ x, y: mix(y, inside, amount) });
+}
+
+/** The framing that shows a whole flight at once: the centre, in Mercator world
+ * units, and the zoom. */
+function flightFrame(flight, width, height) {
+  const cached = (flight.frames ??= new Map()),
+    key = `${width}x${height}`;
+  if (cached.has(key)) return cached.get(key);
+  let minX = Infinity,
+    maxX = -Infinity,
+    minY = Infinity,
+    maxY = -Infinity,
+    length = 0;
+  for (const { day, first, last } of flight.pieces) {
+    const { arc, points } = arcTable(day);
+    length += arc[last] - arc[first];
+    for (const { x, y } of points.slice(first, last + 1)) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+  }
+  const area = FLIGHT_FRAME[height > width * 1.2 ? "portrait" : "other"],
+    offset = Math.log2(Math.min(width, height) / 1080),
+    zoom = clamp(
+      Math.log2(
+        Math.min(
+          ((area.right - area.left) * width) / Math.max(1e-9, maxX - minX),
+          ((area.bottom - area.top) * height) / Math.max(1e-9, maxY - minY),
+          (FLIGHT_SPEED * Math.min(width, height) * (flight.seconds || 1)) /
+            Math.max(1e-9, length),
+        ),
+      ),
+      2 + offset,
+      10 + offset,
+    ),
+    scale = 2 ** zoom,
+    // The map has no picture beyond the poles.
+    half = height / 2 / scale,
+    y =
+      (minY + maxY) / 2 -
+      (((area.top + area.bottom) / 2 - 0.5) * height) / scale,
+    frame = {
+      x: (minX + maxX) / 2,
+      y: half < 256 ? clamp(y, half, 512 - half) : 256,
+      zoom,
+    };
+  cached.set(key, frame);
+  return frame;
+}
+
+/** Smooth the travel camera's zoom with a Gaussian in time, blended back to the
+ * exact value at the start and end of the drive so the intro and ending stay
+ * unchanged. */
 function cameraTables(plan, count, step) {
   const { width, height } = referenceSize(plan),
     raw = new Float64Array(count + 1),
-    modes = new Array(count + 1),
+    // With flights: each sample's flight, the zoom of plain travel there, and
+    // how far a stop's close-up has taken over.
+    flights = plan.days.some((day) => day.flights.length)
+      ? new Array(count + 1).fill(null)
+      : null,
+    travel = new Float64Array(count + 1),
+    closeness = new Float64Array(count + 1),
+    closeUp = new Float64Array(count + 1),
     start = plan.intro,
     end = plan.duration - plan.outro,
     // A continuous film smooths right up to its intro and ending, which take
@@ -1293,9 +1895,21 @@ function cameraTables(plan, count, step) {
       continuous && inDrive(i) && state.day?.distanceKm <= EPSILON
         ? NaN
         : state.zoom;
-    modes[i] = state.phase === "travel" ? state.mode : "drive";
     if (state.phase === "stop") pauseDistance[i] = 0;
+    if (flights) {
+      if (state.phase === "travel") flights[i] = state.flight;
+      travel[i] = state.travelZoom;
+      closeness[i] = state.closeness;
+      closeUp[i] = state.closeUpZoom;
+    }
   }
+  const framing = flights
+    ? flightFraming({ flights, travel, pauseDistance, inDrive, count, step })
+    : null;
+  if (framing)
+    for (let i = 0; i <= count; i++)
+      if (inDrive(i) && !Number.isNaN(raw[i]) && pauseDistance[i] > 0)
+        raw[i] = mix(framing.zooms[i], closeUp[i], closeness[i]);
   // A day without movement holds the zoom of the drive around it.
   for (let i = 0; i <= count; i++) {
     if (!Number.isNaN(raw[i])) continue;
@@ -1349,14 +1963,6 @@ function cameraTables(plan, count, step) {
         );
     zooms[i] = mix(raw[i], sum / weight, edge);
   }
-  const minimum = Math.round(MIN_MODE_SECONDS / step);
-  for (let i = 0; i <= count;) {
-    let j = i;
-    while (j <= count && modes[j] === modes[i]) j++;
-    if (modes[i] !== "drive" && j - i < minimum)
-      for (let k = i; k < j; k++) modes[k] = "drive";
-    i = j;
-  }
   const selected = Number(plan.project.settings.stopZoom),
     launchZoom =
       continuous && plan.project.settings.opening === "closeup"
@@ -1377,17 +1983,75 @@ function cameraTables(plan, count, step) {
     );
   return {
     zooms,
-    modes,
     width,
     height,
     launchZoom,
     ...(plan.project.settings.camera === "follow"
       ? {}
       : smoothCamera(
-          { carX, carY, zooms: shown, pauseDistance, inDrive, count, step },
+          {
+            carX,
+            carY,
+            zooms: shown,
+            pauseDistance,
+            inDrive,
+            count,
+            step,
+            framing,
+          },
           { width, height, start, end },
         )),
   };
+}
+
+/** Lead the camera into and out of the framing of flights. On the ground next
+ * to a flight the zoom may differ from the flight's only as far as
+ * FLIGHT_ZOOM_RATE allows in the time between, so the view widens early, closes
+ * in gently and never pumps on a short hop. A pause at a stop starts afresh.
+ * Returns the travel `zooms`, the nearest flight per sample and its `weights`:
+ * 1 where the camera frames the flight, falling to 0 as the ground's own
+ * framing takes over. */
+function flightFraming({
+  flights,
+  travel,
+  pauseDistance,
+  inDrive,
+  count,
+  step,
+}) {
+  const zooms = Float64Array.from(travel),
+    weights = new Float64Array(count + 1),
+    nearest = [...flights];
+  for (const direction of [1, -1]) {
+    let limit = Infinity,
+      flight = null,
+      base = 0;
+    for (
+      let i = direction > 0 ? 0 : count;
+      i >= 0 && i <= count;
+      i += direction
+    ) {
+      if (!inDrive(i) || pauseDistance[i] === 0) {
+        limit = Infinity;
+        flight = null;
+        continue;
+      }
+      if (flights[i]) {
+        flight = flights[i];
+        base = limit = travel[i];
+        weights[i] = 1;
+        continue;
+      }
+      limit += FLIGHT_ZOOM_RATE * step;
+      if (limit < zooms[i]) zooms[i] = limit;
+      const weight = flight ? 1 - smooth(limit - base) : 0;
+      if (weight > weights[i]) {
+        weights[i] = weight;
+        nearest[i] = flight;
+      }
+    }
+  }
+  return { zooms, weights, flights: nearest };
 }
 
 /** Whittaker smoothing: the series closest to `target` (weighted per sample)
@@ -1448,7 +2112,7 @@ export function smoothPath(target, weights, lambda) {
  * output size of the same aspect; the car's exact position anchors each
  * frame. */
 function smoothCamera(
-  { carX, carY, zooms, pauseDistance, inDrive, count, step },
+  { carX, carY, zooms, pauseDistance, inDrive, count, step, framing },
   { width, height, start, end },
 ) {
   // Both terms are weighted by the squared screen scale, so the camera is
@@ -1470,7 +2134,18 @@ function smoothCamera(
     targetX = new Float64Array(count + 1),
     targetY = new Float64Array(count + 1),
     weights = new Float64Array(count + 1),
-    room = CAMERA_SAFE * short;
+    // How far the car may be from the centre, across and down. A flight crosses
+    // the frame while the camera holds the whole of it in view.
+    flown = (i) => (anchored(i) ? 0 : (framing?.weights[i] ?? 0)),
+    roomX = Float64Array.from(zooms, (_, i) =>
+      mix(CAMERA_SAFE * short, 0.36 * width, flown(i)),
+    ),
+    roomY = Float64Array.from(zooms, (_, i) =>
+      mix(CAMERA_SAFE * short, 0.33 * height, flown(i)),
+    ),
+    // Distance from the centre as a share of that room.
+    strain = (i, dx, dy) =>
+      Math.hypot(dx / roomX[i], dy / roomY[i]) * 2 ** zooms[i];
   for (let i = 0; i <= count; i++) {
     let j = i;
     while (!anchored(i) && j < i + shift && j < count && !anchored(j)) j++;
@@ -1478,8 +2153,18 @@ function smoothCamera(
       dx = carX[j] - carX[i],
       dy = carY[j] - carY[i],
       lead = Math.min(1, (CAMERA_LEAD * short) / (Math.hypot(dx, dy) * scale));
-    targetX[i] = carX[i] + dx * lead;
-    targetY[i] = carY[i] + dy * lead;
+    let offsetX = dx * lead,
+      offsetY = dy * lead;
+    if (flown(i) > 0) {
+      const frame = flightFrame(framing.flights[i], width, height),
+        x = frame.x + 512 * Math.round((carX[i] - frame.x) / 512) - carX[i],
+        y = frame.y - carY[i],
+        fit = Math.min(1, 0.92 / Math.max(EPSILON, strain(i, x, y)));
+      offsetX = mix(offsetX, x * fit, flown(i));
+      offsetY = mix(offsetY, y * fit, flown(i));
+    }
+    targetX[i] = carX[i] + offsetX;
+    targetY[i] = carY[i] + offsetY;
     weights[i] = (anchored(i) ? anchor : 1) * pixels[i];
   }
   let cameraX, cameraY;
@@ -1488,8 +2173,7 @@ function smoothCamera(
     cameraY = smoothPath(targetY, weights, lambda);
     let outside = false;
     for (let i = 0; i <= count; i++) {
-      const offset = Math.hypot(carX[i] - cameraX[i], carY[i] - cameraY[i]);
-      if (offset * 2 ** zooms[i] > room) {
+      if (strain(i, carX[i] - cameraX[i], carY[i] - cameraY[i]) > 1) {
         // Pull towards the car itself, harder each round, where it strays.
         targetX[i] = carX[i];
         targetY[i] = carY[i];
@@ -1504,7 +2188,7 @@ function smoothCamera(
     cameraX[i] = exact ? 0 : cameraX[i] - carX[i];
     cameraY[i] = exact ? 0 : cameraY[i] - carY[i];
   }
-  return { cameraX, cameraY };
+  return { cameraX, cameraY, ...(framing && { roomX, roomY }) };
 }
 
 function tableValue(values, index) {
@@ -1568,6 +2252,62 @@ function trackingCameraCenter(
     x: raw.x + dx * factor + Math.cos(bearing) * lead,
     y: raw.y + dy * factor + Math.sin(bearing) * lead,
   });
+}
+
+/** The stretches of a travel segment in the air and on the ground, each of which
+ * the camera frames on its own: [{ from, to, flight, bounds }]. */
+function segmentViews(day, segment) {
+  if (segment.views) return segment.views;
+  const views = [],
+    add = (from, to, piece) => {
+      if (to - from <= 1e-9) return;
+      const a = sampleRoute(day, from),
+        b = sampleRoute(day, to),
+        { arc } = arcTable(day),
+        at = (s) => mix(arc[s.sampleIndex], arc[s.nextIndex], s.sampleFraction);
+      views.push({
+        from,
+        to,
+        flight: piece?.flight ?? null,
+        bounds: boundsBetween(day, from, to),
+        projectedLength: at(b) - at(a),
+        duration:
+          (segment.duration * (to - from)) /
+          Math.max(EPSILON, segment.to - segment.from),
+      });
+    };
+  let cursor = segment.from;
+  for (const piece of day.flights) {
+    const from = clamp(piece.from, segment.from, segment.to),
+      to = clamp(piece.to, segment.from, segment.to);
+    if (to - from <= 1e-9) continue;
+    add(cursor, from, null);
+    add(from, to, piece);
+    cursor = to;
+  }
+  add(cursor, segment.to, null);
+  segment.views = views;
+  return views;
+}
+/** The travel zoom of a segment at `progress` along its day. */
+function travelZoomAt(day, segment, progress, size) {
+  const { width, height, stopZoom, zoomOffset } = size;
+  if (!day.flights?.length)
+    return segmentZoom(day, segment, width, height, stopZoom, zoomOffset);
+  const views = segmentViews(day, segment),
+    view = views.find((item) => progress <= item.to) ?? views.at(-1);
+  if (!view)
+    return segmentZoom(day, segment, width, height, stopZoom, zoomOffset);
+  return view.flight
+    ? flightFrame(view.flight, width, height).zoom
+    : segmentZoom(
+        { ...view, passThrough: day.passThrough },
+        view,
+        width,
+        height,
+        stopZoom,
+        zoomOffset,
+      );
 }
 
 /** The travel zoom of a segment: its stretch of route in view, and the car's
@@ -1641,13 +2381,17 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
     dayLocal = clamp(driveTime - day.start, 0, day.duration),
     dayProgress = clamp(dayLocal / Math.max(EPSILON, day.duration), 0, 1),
     segment = segmentAt(day, dayLocal);
-  const closeOpening = plan.project.settings.opening === "closeup";
+  const closeOpening = plan.project.settings.opening === "closeup",
+    size = { width, height, stopZoom, zoomOffset };
   let routeProgress = 0,
     zoom = stopZoom,
     phase = "travel",
     activeStop = null,
     upcomingStop = null,
     travelFraction = 0,
+    travelZoom = stopZoom,
+    closeUpZoom = stopZoom,
+    closeness = 0,
     statsOpacity = 0,
     endingProgress = 0;
   if (segment) {
@@ -1659,11 +2403,11 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
     if (segment.type === "stop") {
       routeProgress = segment.from;
       phase = "stop";
+      if (segment.closeUp) zoom = segment.closeUp + zoomOffset;
       // A direct opening pauses at the departure in the drive's framing.
       if (!closeOpening && dayIndex === 0 && segment.from === 0) {
         const next = day.segments.find((item) => item.type === "travel");
-        if (next)
-          zoom = segmentZoom(day, next, width, height, stopZoom, zoomOffset);
+        if (next) zoom = travelZoomAt(day, next, 0, size);
       }
       const entries = segment.entries || [];
       activeStop =
@@ -1678,27 +2422,24 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
           ? tableValue(segment.profile, u * PROFILE_SAMPLES)
           : segmentEase(u, segment.easeIn, segment.easeOut),
       );
-      const travelZoom = segmentZoom(
-        day,
-        segment,
-        width,
-        height,
-        stopZoom,
-        zoomOffset,
-      );
+      travelZoom = travelZoomAt(day, segment, routeProgress, size);
       // Close-ups belong to stops where the car actually pauses. A direct
       // opening starts the drive at its travel framing instead.
-      const opening = dayIndex === 0 && segment.from === 0,
-        hasDepartureFocus =
-          segment.easeIn &&
-          (closeOpening || !opening) &&
-          (segment.fromEntries?.length || (opening && plan.intro > 0)),
-        departure = hasDepartureFocus ? 1 - smooth(u / 0.3) : 0;
-      const arrival =
-        segment.easeOut && segment.toEntries?.length
-          ? smooth((u - 0.7) / 0.3)
-          : 0;
-      zoom = mix(travelZoom, stopZoom, Math.max(departure, arrival));
+      const [hasDepartureFocus, hasArrivalFocus] = closeUps(
+          segment,
+          dayIndex,
+          closeOpening,
+          plan.intro,
+        ),
+        // The way from a close-up to the view of a whole flight is long.
+        share = segment.flightZoom ? FLIGHT_CLOSE_UP_SHARE : 0.3,
+        departure = hasDepartureFocus ? 1 - smooth(u / share) : 0;
+      const arrival = hasArrivalFocus ? smooth((u - 1 + share) / share) : 0;
+      closeness = Math.max(departure, arrival);
+      const deep =
+        departure > arrival ? segment.closeUpFrom : segment.closeUpTo;
+      if (deep) closeUpZoom = deep + zoomOffset;
+      zoom = mix(travelZoom, closeUpZoom, closeness);
       upcomingStop = segment.toEntries?.[0]?.stop || null;
       if (u > 0.78) activeStop = upcomingStop;
       else if (u < 0.14) activeStop = segment.fromEntries?.[0]?.stop || null;
@@ -1747,10 +2488,32 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
     // frame at the zoom actually shown.
     const index = time / table.step,
       scale = 2 ** zoom,
-      room = (CAMERA_LIMIT * Math.min(width, height)) / scale,
       x = tableValue(table.cameraX, index),
       y = tableValue(table.cameraY, index),
-      fit = Math.min(1, room / Math.hypot(x, y)),
+      // The hard limit lies a little outside the room the path was planned in.
+      slack = (CAMERA_LIMIT / CAMERA_SAFE) * (width / table.width),
+      room = CAMERA_LIMIT * Math.min(width, height),
+      fit = Math.min(
+        1,
+        1 /
+          (scale *
+            Math.hypot(
+              x /
+                (table.roomX
+                  ? Math.min(
+                      0.42 * width,
+                      tableValue(table.roomX, index) * slack,
+                    )
+                  : room),
+              y /
+                (table.roomY
+                  ? Math.min(
+                      0.4 * height,
+                      tableValue(table.roomY, index) * slack,
+                    )
+                  : room),
+            )),
+      ),
       dx = x * fit,
       dy = y * fit;
     if (dx || dy) {
@@ -1817,26 +2580,59 @@ export function frameState(plan, seconds, width = 1080, height = 1920) {
       : 0;
   }
   center.lat = clamp(center.lat, -MERCATOR_LAT_LIMIT, MERCATOR_LAT_LIMIT);
-  const mode =
-      phase === "travel"
-        ? (day.modes?.[sample.sampleIndex] ?? "drive")
-        : "drive",
-    vehicleMode =
-      tableMatches && phase === "travel"
-        ? table.modes[
-            Math.round(clamp(time / table.step, 0, table.modes.length - 1))
-          ]
-        : mode;
+  // The closing card covers the edges of its map; everywhere else the frame
+  // stays on the map, which ends short of the poles.
+  center = withinWorld(
+    center,
+    zoom,
+    height,
+    inOutro && plan.showStats ? 1 - smooth(endingProgress * 4) : 1,
+  );
+  const edge = day.edges?.[sample.sampleIndex],
+    mode = phase === "travel" ? (edge?.mode ?? "drive") : "drive",
+    // Until the film's vehicles are planned, each connection shows its own.
+    shown = plan.motion?.vehicles?.[vehicleAt(plan.motion.vehicles, time)] ?? {
+      id: edge?.vehicle ?? plan.project.settings.vehicle,
+      mode: edge?.mode ?? "drive",
+    },
+    flight = edge?.flight ?? null,
+    flown = flight
+      ? mix(edge.shares[0], edge.shares[1], sample.sampleFraction)
+      : 0,
+    lift =
+      flight &&
+      phase !== "outro" &&
+      VEHICLES[shown.id]?.mode === "flight" &&
+      plan.project.settings.flightLift !== false
+        ? smooth(flown / LIFT_SHARE) * smooth((1 - flown) / LIFT_SHARE)
+        : 0;
   return {
     phase,
     mode,
-    vehicleMode,
+    vehicle: shown.id,
+    vehicleMode: shown.mode,
+    ...vehicleSize(plan, time),
+    flight,
+    flightProgress: flown,
+    lift,
     time,
     dayIndex,
     day,
     dayProgress,
+    dayLocal,
+    travelZoom,
+    closeness,
+    closeUpZoom,
     routeProgress,
     routeKm: day.distanceKm * routeProgress,
+    // Kilometres really travelled on this day so far.
+    travelledKm: day.travelled?.length
+      ? mix(
+          day.travelled[sample.sampleIndex],
+          day.travelled[sample.nextIndex],
+          sample.sampleFraction,
+        )
+      : 0,
     ...sample,
     rawBearing: sample.bearing,
     bearing: cinematicBearing(plan, time, sample.bearing),

@@ -47,11 +47,12 @@
       <section class="doc-card">
         <h2>Your journey stays in this browser session</h2>
         <p>
-          Timeline JSON is parsed locally. Editing, route drawing, preview,
-          editable backups and video encoding happen on your device. Roamframe
-          has no login or account service. It does not upload your Timeline,
-          route, stop names, captions or finished video to its own server,
-          Google, analytics or an AI provider.
+          Timeline JSON and GPX files are parsed locally, and suggested trips
+          are worked out in memory without being stored. Editing, route drawing,
+          preview, editable backups and video encoding happen on your device.
+          Roamframe has no login or account service. It does not upload your
+          Timeline, route, stop names, captions or finished video to its own
+          server, Google, analytics or an AI provider.
         </p>
         <h2>Optional road routing for recording gaps</h2>
         <p>
@@ -89,12 +90,12 @@
         <h2>Installed app and temporary file shares</h2>
         <p>
           Installation caches a named public application shell. Supported
-          Android/Chromium installations can receive a shared JSON file into a
-          temporary local IndexedDB queue. The editor deletes a queued file when
-          consuming it. Files older than one hour are discarded when the queue
-          is next accessed; this is not a background deletion timer. Nothing is
-          uploaded through the Share Target. iPhone PWA file receiving is not
-          claimed; the regular picker remains available.
+          Android/Chromium installations can receive a shared JSON or GPX file
+          into a temporary local IndexedDB queue. The editor deletes a queued
+          file when consuming it. Files older than one hour are discarded when
+          the queue is next accessed; this is not a background deletion timer.
+          Nothing is uploaded through the Share Target. iPhone PWA file
+          receiving is not claimed; the regular picker remains available.
         </p>
         <p>
           The service worker does not cache private journeys, backups, old

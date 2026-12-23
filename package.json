@@ -13,7 +13,9 @@
     "test:browser": "node tests/browser.mjs",
     "build:assets": "node scripts/vendor-map.mjs && node scripts/vendor-media.mjs",
     "test:import": "node tests/import-dates.mjs",
-    "test:mp4": "node tests/mp4.mjs",
+    "test:language": "node tests/language.mjs",
+    "test:media": "node tests/media.mjs && node tests/film-media.mjs",
+    "test:mp4": "node tests/mp4.mjs && node tests/output.mjs",
     "test:example": "node tests/example-film.mjs && node scripts/example-contact-sheet.mjs"
   },
   "dependencies": {

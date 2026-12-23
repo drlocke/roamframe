@@ -60,6 +60,32 @@ test("Calendar typography preserves original local dates across months and years
   assert.equal(overviewDates("2026-13-01", "2026-09-04"), "");
 });
 
+test("The recap speaks the film's language", async () => {
+  const p = await fixture();
+  p.settings.countryLanguage = "de";
+  const german = overviewContent(p, prepareFilm(p), getTripStats(p));
+  assert.equal(german.dateRange, "1.–4. SEPTEMBER 2026");
+  assert.equal(german.estimateLabel, "geschätzt");
+  assert.deepEqual(
+    german.secondary.map(({ value, label }) => `${value} ${label}`),
+    ["4 Tage", "5 Orte", "3 Nächte"],
+  );
+  p.settings.countryLanguage = "pt-BR";
+  p.days = p.days.slice(0, 1);
+  const portuguese = overviewContent(p, prepareFilm(p), getTripStats(p));
+  assert.equal(portuguese.dateRange, "1 DE SETEMBRO DE 2026");
+  assert.deepEqual(
+    portuguese.secondary.map(({ value, label }) => `${value} ${label}`),
+    ["1 dia", "2 lugares", "1 noite"],
+  );
+  const empty = createProject([], " ");
+  empty.settings.countryLanguage = "de";
+  assert.equal(
+    overviewContent(empty, prepareFilm(empty), getTripStats(empty)).destination,
+    "Deine Reise",
+  );
+});
+
 test("A route without named places retains a useful custom title rather than inventing cities", () => {
   const p = createProject([], "DEMO · Along the coast"),
     plan = prepareFilm(p),

@@ -1,1 +1,618 @@
 /* Styles of the media controls; tokens and shared parts live in app.css. */
+
+/* ------------------------------------------------------------ adding files */
+#panel-media {
+  position: relative;
+}
+.media-add {
+  margin-top: 12px;
+}
+/* Shown while files are dragged over the panel. */
+#panel-media.media-drop::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  z-index: 3;
+  pointer-events: none;
+  border: 2px dashed var(--green);
+  border-radius: var(--radius);
+  background: #2854431a;
+}
+.media-progress p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.media-progress .quiet {
+  min-height: 40px;
+}
+.media-result > div {
+  position: relative;
+  margin-top: 12px;
+  padding-right: 44px;
+  line-height: 1.5;
+}
+.media-result .icon-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  color: inherit;
+}
+.media-result ul {
+  margin: 4px 0 0;
+  padding-left: 17px;
+}
+.media-result details {
+  margin-top: 8px;
+}
+.media-result summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.media-result b {
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------- views */
+.media-views {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  margin: 18px 0 12px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--paper-deep);
+}
+.media-views button {
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  border-radius: 8px;
+}
+.media-views button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+}
+.media-length {
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+[data-show="settings"] h3 {
+  margin: 24px 0 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+[data-show="settings"] h3:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* -------------------------------------------------------------------- list */
+.media-group + .media-group {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.media-group-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.media-group-top > div {
+  min-width: 0;
+}
+.media-group-top h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.media-group-top .hint {
+  margin: 1px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.media-group-top .quiet {
+  flex: none;
+  min-height: 40px;
+  margin-top: -8px;
+}
+.media-group ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.media-tile {
+  position: relative;
+}
+.media-toggle {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--paper-deep);
+}
+.media-toggle img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.42;
+  filter: grayscale(0.7);
+  transition:
+    opacity 0.15s,
+    filter 0.15s;
+}
+.media-toggle img:not([src]),
+.look-picture img:not([src]) {
+  visibility: hidden;
+}
+.in-film .media-toggle img {
+  opacity: 1;
+  filter: none;
+}
+.media-mark {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #fffdf8;
+  border-radius: 50%;
+  background: #1f3a3059;
+}
+.media-mark .icon {
+  display: none;
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.6;
+}
+.in-film .media-mark {
+  color: #fffdf8;
+  background: var(--green);
+}
+.in-film .media-mark .icon {
+  display: block;
+}
+/* Without a picture the name says which file is meant. */
+.media-name {
+  position: absolute;
+  inset: 8px 8px 36px;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+}
+.media-badge {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: #fffdf8;
+  border-radius: 6px;
+  background: #10261dcc;
+}
+/* The button is larger than its round face, for fingers. */
+.media-edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+}
+.media-edit .icon {
+  box-sizing: content-box;
+  width: 15px;
+  height: 15px;
+  padding: 6px;
+  color: var(--ink);
+  border-radius: 50%;
+  background: #fffdf8eb;
+  box-shadow: 0 1px 3px #10261d4d;
+}
+.media-edit:hover .icon {
+  color: #fffdf8;
+  background: var(--green);
+}
+.no-file .media-toggle {
+  border: 1.5px dashed var(--line-strong);
+}
+.no-file .media-mark {
+  display: none;
+}
+[data-remove-all] {
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 18px;
+  color: var(--danger);
+}
+
+/* ------------------------------------------------------------- look sample */
+.media-look {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 16px;
+}
+.media-look label:first-child {
+  margin-top: 0;
+}
+.media-look label:last-child {
+  margin-bottom: 0;
+}
+.look-sample {
+  position: relative;
+  overflow: hidden;
+  width: 92px;
+  aspect-ratio: 9 / 16;
+  border-radius: 10px;
+  background: #dfe5d3;
+}
+.look-sample[data-aspect="landscape"] {
+  aspect-ratio: 16 / 9;
+}
+.look-sample[data-aspect="square"] {
+  aspect-ratio: 1;
+}
+/* A hint of the map: land, water and a route. */
+.look-map {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, var(--route) 0 4px, #0000 4.5px),
+    linear-gradient(62deg, #0000 48.8%, var(--route) 49.2% 50.8%, #0000 51.2%),
+    radial-gradient(ellipse at 100% 12%, #b9d2d6 0 38%, #0000 39%);
+}
+.look-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(160deg, #9fb7a4, #d9b48f);
+}
+.look-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-fit="contain"] .look-picture img {
+  object-fit: contain;
+}
+[data-fit="contain"][data-style="full"] .look-picture {
+  background: #22342c;
+}
+[data-style="card"] .look-picture,
+[data-style="polaroid"] .look-picture {
+  inset: 22% 11%;
+  border-radius: 5px;
+  box-shadow: 0 4px 12px #10261d59;
+}
+[data-style="polaroid"] .look-picture {
+  padding: 5px 5px 16px;
+  background: #fffdf8;
+  border-radius: 2px;
+  rotate: -2deg;
+}
+.look-sample.play .look-picture {
+  animation: look-fade var(--duration) ease-out both;
+}
+.look-sample.play[data-transition="pin"] .look-picture {
+  animation-name: look-pin;
+}
+.look-sample.play[data-transition="blur"] .look-picture {
+  animation-name: look-blur;
+}
+.look-sample.play[data-transition="circle"] .look-picture {
+  animation-name: look-circle;
+}
+.look-sample.play[data-transition="slide"] .look-picture {
+  animation-name: look-slide;
+}
+.look-sample.play[data-transition="push"] .look-picture {
+  animation-name: look-push;
+}
+.look-sample.play[data-transition="wipe"] .look-picture {
+  animation-name: look-wipe;
+}
+.look-sample.play[data-transition="zoom"] .look-picture {
+  animation-name: look-zoom;
+}
+@keyframes look-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes look-pin {
+  from {
+    opacity: 0;
+    scale: 0.05;
+  }
+}
+@keyframes look-blur {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+  }
+}
+@keyframes look-circle {
+  from {
+    clip-path: circle(0);
+  }
+  to {
+    clip-path: circle(100%);
+  }
+}
+@keyframes look-slide {
+  from {
+    translate: 0 130%;
+  }
+}
+@keyframes look-push {
+  from {
+    translate: 130% 0;
+  }
+}
+@keyframes look-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes look-zoom {
+  from {
+    opacity: 0;
+    scale: 1.25;
+  }
+}
+
+/* ----------------------------------------------------------- single picture */
+#mediaDialog .dialog-top {
+  align-items: center;
+}
+#mediaDialog .dialog-top .icon-button {
+  margin: 0;
+}
+.media-steps {
+  display: flex;
+  gap: 2px;
+  margin-right: -10px;
+}
+.icon.flip {
+  scale: -1 1;
+}
+#mediaDialog .media-facts {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+.media-stage-row {
+  display: grid;
+  place-items: center;
+  min-height: 150px;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #22342c;
+}
+.media-stage {
+  position: relative;
+  width: min(100%, min(42dvh, 380px) * var(--shape));
+  aspect-ratio: var(--shape);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+.media-stage canvas {
+  width: 100%;
+  height: 100%;
+}
+.no-picture :is(.media-stage, .media-trim, [data-stage-hint]) {
+  display: none;
+}
+#mediaDialog .media-stage-note {
+  max-width: 40ch;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+  color: #f5f2ea;
+}
+/* What the film cuts off is dimmed. */
+.media-crop {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px solid #fffdf8;
+  border-radius: 3px;
+  box-shadow: 0 0 0 999px #10261d99;
+}
+.media-focus {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  cursor: grab;
+}
+.media-focus::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 2.5px solid #fffdf8;
+  border-radius: 50%;
+  background: #28544366;
+  box-shadow:
+    0 0 0 1px #10261d80,
+    inset 0 0 0 1px #10261d80;
+}
+#mediaDialog [data-stage-hint] {
+  margin: 8px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.media-trim {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.media-trim .play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: #fffdf8;
+  border-radius: 50%;
+  background: var(--green);
+}
+.media-strip {
+  position: relative;
+  flex: 1;
+  height: 48px;
+  cursor: pointer;
+  border-radius: 8px;
+  background: var(--paper-deep);
+  touch-action: none;
+}
+.media-strip canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  border-radius: 8px;
+  opacity: 0.55;
+}
+.media-window {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  min-width: 10px;
+  cursor: grab;
+  border: 3px solid var(--green);
+  border-radius: 8px;
+  box-shadow:
+    inset 0 0 0 1px #fffdf8,
+    0 0 0 1px #fffdf8;
+}
+.media-use {
+  min-width: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  border: 0;
+}
+.media-use > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: var(--paper-deep);
+}
+.media-use legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.media-use label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 8px;
+}
+.media-use input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.media-use label:has(:checked) {
+  background: var(--surface);
+  box-shadow: var(--shadow-s);
+}
+.media-use label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+#mediaDialog .media-verdict {
+  margin: 6px 0 0;
+}
+#mediaDialog .two-col label {
+  margin: 0;
+}
+.media-remove {
+  min-height: 44px;
+  color: var(--danger);
+}
+
+/* -------------------------------------------------------------- day editor */
+.stop-row:has(.day-media) {
+  flex-wrap: wrap;
+}
+.day-media {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stop-row .day-media {
+  flex-basis: 100%;
+  padding-left: 32px;
+}
+.day-media button {
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--paper-deep);
+}
+.day-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.day-media .left-out img {
+  opacity: 0.4;
+  filter: grayscale(0.7);
+}
+.day-media .more {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.day-road {
+  padding: 12px 0 4px;
+}
+.day-road strong {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+}

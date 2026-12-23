@@ -92,10 +92,16 @@ export const defaults = Object.freeze({
   textStyle: "editorial",
   textMotion: "rise",
   statsMotion: "count",
+  // Extra seconds the finished recap stays, and what came by plane or train.
+  recapSeconds: 0,
+  showModes: true,
   filmStart: "none",
   filmEnd: "none",
   routeWidth: 100,
-  // Output.
+  // Percent of the original lettering of places and countries on the map.
+  labelSize: 125,
+  // Output. A Story takes 60 seconds before Instagram cuts it.
+  longestFilm: 60,
   clips: "single",
   clipSeconds: 60,
   quality: "high",
@@ -152,9 +158,13 @@ const NEWER_SETTINGS = Object.freeze([
   "textStyle",
   "textMotion",
   "statsMotion",
+  "recapSeconds",
+  "showModes",
   "filmStart",
   "filmEnd",
   "routeWidth",
+  "labelSize",
+  "longestFilm",
   "clips",
   "clipSeconds",
   "quality",
@@ -220,6 +230,8 @@ export const SETTING_CHOICES = Object.freeze({
   statsMotion: ["fade", "count"],
   filmStart: ["none", "black", "white", "blur"],
   filmEnd: ["none", "black", "white", "blur"],
+  labelSize: [100, 125, 150, 180],
+  longestFilm: [60, 90],
   clips: ["single", "days", "parts"],
   clipSeconds: [15, 30, 60],
   quality: ["standard", "high"],
@@ -238,10 +250,15 @@ export const SETTING_RANGES = Object.freeze({
   videoSeconds: [1, 20],
   mediaTransitionSeconds: [0, 1.5],
   openingSeconds: [1, 5],
+  recapSeconds: [0, 5],
   routeWidth: [50, 250],
 });
 /** The longest film the encoder accepts, photos and videos included. */
 export const MAX_FILM_SECONDS = 90;
+/** How long a film may get with its title, photos and videos. A journey that is
+ * itself longer than the chosen limit asks for a long film. */
+export const longestFilm = ({ longestFilm: limit, duration }) =>
+  duration > 60 ? MAX_FILM_SECONDS : (limit ?? MAX_FILM_SECONDS);
 const object = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const finite = (x) => typeof x === "number" && Number.isFinite(x);
 const validCoord = (a, b) =>
@@ -422,11 +439,13 @@ function emptyDay(date) {
 }
 const activityKey = (a) =>
   `${Date.parse(a.start)}|${Date.parse(a.end)}|${a.mode}`;
-function localOffset(t) {
+/** Minutes east of UTC a timestamp was written in. */
+export function localOffset(t) {
   const m = t.match(/([+-])(\d{2}):(\d{2})$/);
   return m ? (m[1] === "+" ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
 }
-function withOffset(ms, offset) {
+/** The timestamp of an instant on a clock `offset` minutes east of UTC. */
+export function withOffset(ms, offset) {
   const local = new Date(ms + offset * 60000).toISOString().slice(0, 23),
     sign = offset < 0 ? "-" : "+",
     a = Math.abs(offset);
@@ -434,24 +453,11 @@ function withOffset(ms, offset) {
     ? `${local}Z`
     : `${local}${sign}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
 }
-export function parseTimeline(input) {
-  if (typeof input === "string") {
-    if (new TextEncoder().encode(input).length > limits.bytes)
-      throw Error(
-        "This JSON exceeds the 50 MiB import limit. Use a smaller export.",
-      );
-    try {
-      input = JSON.parse(input);
-    } catch {
-      throw Error(
-        "This file is not valid JSON. Select Timeline JSON, not a ZIP, screenshot, or PDF.",
-      );
-    }
-  }
-  if (!object(input) && !Array.isArray(input))
-    throw Error("Timeline JSON must contain records.");
+/** Collects recorded points, visits and activity labels into local calendar
+ * days: the common core of the Timeline and the GPX importer, with the same
+ * limits, duplicate checks, splits at midnight and neutral endpoint markers. */
+export function journeyBuilder() {
   const byDate = new Map(),
-    warnings = [],
     counts = {
       points: 0,
       stops: 0,
@@ -464,10 +470,9 @@ export function parseTimeline(input) {
     seenPoints = new Set(),
     seenStops = new Set(),
     seenActivities = new Set(),
-    pendingActivities = [],
-    rawPoints = [];
-  let interpolated = false,
-    unknownTimezone = false;
+    pendingActivities = [];
+  let unknownTimezone = false,
+    endpointMarkers = 0;
   function day(date) {
     if (!validDate(date)) return null;
     if (!byDate.has(date)) {
@@ -477,7 +482,8 @@ export function parseTimeline(input) {
     }
     return byDate.get(date);
   }
-  function point(coord, time, raw = false) {
+  /** Returns the added point, or nothing when it was not usable or known. */
+  function point(coord, time) {
     if (
       !validTime(time) &&
       time !== null &&
@@ -508,7 +514,7 @@ export function parseTimeline(input) {
       );
     seenPoints.add(k);
     day(t.slice(0, 10)).trace.push(p);
-    if (raw) rawPoints.push(p);
+    return p;
   }
   function stop(
     coord,
@@ -517,6 +523,7 @@ export function parseTimeline(input) {
     name,
     explicitDuration,
     tracePosition = true,
+    include = null,
   ) {
     const c = coordinates(coord),
       start = timestamp(arrival),
@@ -561,7 +568,7 @@ export function parseTimeline(input) {
           ...c,
           arrival: at,
           durationMinutes: part,
-          include: null,
+          include,
         },
         k = stopKey(s);
       s.id = `stop-${hash(k)}-${hash([...k].reverse().join(""))}`;
@@ -592,6 +599,83 @@ export function parseTimeline(input) {
     if (seenActivities.has(k)) return;
     seenActivities.add(k);
     pendingActivities.push(a);
+  }
+  /** The collected days in order, with their labels and endpoint markers. */
+  function finish() {
+    const days = [...byDate.values()].sort((a, b) =>
+      a.date.localeCompare(b.date),
+    );
+    // Labels attach to the local day on which they start. A label alone never
+    // creates a calendar day: it only describes days that have records.
+    for (const a of pendingActivities)
+      byDate.get(a.start.slice(0, 10))?.activities.push(a);
+    for (const d of days)
+      d.activities.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+    for (const d of days) {
+      d.trace.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+      // Neutral story endpoints reference the existing samples. They never add GPS data.
+      if (d.trace.length) {
+        for (const [p, name] of [
+          [d.trace[0], "Day start"],
+          [d.trace.at(-1), "Day end"],
+        ]) {
+          const instant = Date.parse(p.time);
+          const covered = d.stops.some(
+            (s) =>
+              distanceKm([s, p]) < 0.05 &&
+              instant >= Date.parse(s.arrival) - 300000 &&
+              instant <=
+                Date.parse(s.arrival) + s.durationMinutes * 60000 + 300000,
+          );
+          if (!covered) {
+            stop(p, p.time, p.time, name, 0, false);
+            endpointMarkers++;
+          }
+        }
+      }
+      d.stops.sort((a, b) => Date.parse(a.arrival) - Date.parse(b.arrival));
+    }
+    return days;
+  }
+  return {
+    counts,
+    day,
+    point,
+    stop,
+    activity,
+    finish,
+    get unknownTimezone() {
+      return unknownTimezone;
+    },
+    get endpointMarkers() {
+      return endpointMarkers;
+    },
+  };
+}
+export function parseTimeline(input) {
+  if (typeof input === "string") {
+    if (new TextEncoder().encode(input).length > limits.bytes)
+      throw Error(
+        "This JSON exceeds the 50 MiB import limit. Use a smaller export.",
+      );
+    try {
+      input = JSON.parse(input);
+    } catch {
+      throw Error(
+        "This file is not valid JSON. Select Timeline JSON, not a ZIP, screenshot, or PDF.",
+      );
+    }
+  }
+  if (!object(input) && !Array.isArray(input))
+    throw Error("Timeline JSON must contain records.");
+  const builder = journeyBuilder(),
+    { counts, day, stop, activity } = builder,
+    warnings = [],
+    rawPoints = [];
+  let interpolated = false;
+  function point(coord, time, raw = false) {
+    const p = builder.point(coord, time);
+    if (raw && p) rawPoints.push(p);
   }
   function path(items, start, finish, raw = false) {
     if (!Array.isArray(items)) return;
@@ -775,40 +859,7 @@ export function parseTimeline(input) {
     cluster.push(p);
   }
   flush();
-  const days = [...byDate.values()].sort((a, b) =>
-    a.date.localeCompare(b.date),
-  );
-  // Labels attach to the local day on which they start. A label alone never
-  // creates a calendar day: it only describes days that have records.
-  for (const a of pendingActivities)
-    byDate.get(a.start.slice(0, 10))?.activities.push(a);
-  for (const d of days)
-    d.activities.sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
-  let endpointMarkers = 0;
-  for (const d of days) {
-    d.trace.sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
-    // Neutral story endpoints reference the existing samples. They never add GPS data.
-    if (d.trace.length) {
-      for (const [p, name] of [
-        [d.trace[0], "Day start"],
-        [d.trace.at(-1), "Day end"],
-      ]) {
-        const instant = Date.parse(p.time);
-        const covered = d.stops.some(
-          (s) =>
-            distanceKm([s, p]) < 0.05 &&
-            instant >= Date.parse(s.arrival) - 300000 &&
-            instant <=
-              Date.parse(s.arrival) + s.durationMinutes * 60000 + 300000,
-        );
-        if (!covered) {
-          stop(p, p.time, p.time, name, 0, false);
-          endpointMarkers++;
-        }
-      }
-    }
-    d.stops.sort((a, b) => Date.parse(a.arrival) - Date.parse(b.arrival));
-  }
+  const days = builder.finish();
   if (!days.length)
     throw Error(
       "This file contains no usable timestamped coordinates. Check that it is a Timeline export.",
@@ -823,7 +874,7 @@ export function parseTimeline(input) {
     );
   if (counts.duplicates)
     warnings.push(`${counts.duplicates} duplicate records were merged.`);
-  if (unknownTimezone)
+  if (builder.unknownTimezone)
     warnings.push(
       "Some numeric timestamps contain no timezone offset; those records are grouped by UTC calendar date.",
     );
@@ -835,9 +886,9 @@ export function parseTimeline(input) {
     warnings.push(
       `${counts.rawClusters} stationary GPS clusters became editable stops; their names are not known.`,
     );
-  if (endpointMarkers)
+  if (builder.endpointMarkers)
     warnings.push(
-      `${endpointMarkers} neutral daily endpoint markers were prepared from recorded samples. No place names were inferred.`,
+      `${builder.endpointMarkers} neutral daily endpoint markers were prepared from recorded samples. No place names were inferred.`,
     );
   if (!days.some((d) => d.stops.length))
     warnings.push(
@@ -965,6 +1016,8 @@ export function mediaItem(fields) {
     // Length of a video in seconds; 0 for a photo.
     duration: 0,
     takenAt: null,
+    // The time is a guess, for example from the date of the file.
+    uncertain: false,
     lat: null,
     lng: null,
     // true: always in the film, false: never, null: automatic selection.
@@ -1031,6 +1084,7 @@ function validateMedia(media) {
     );
     assert(
       (m.takenAt === null || validTime(m.takenAt)) &&
+        typeof m.uncertain === "boolean" &&
         ((m.lat === null && m.lng === null) || validCoord(m.lat, m.lng)),
       "photo or video time or coordinate is invalid.",
     );
@@ -1266,6 +1320,7 @@ export function validateProject(v) {
     "showPhotos",
     "showVideos",
     "showOpening",
+    "showModes",
   ])
     assert(typeof s[k] === "boolean", `${k} must be boolean.`);
   for (const [k, allowed] of Object.entries(SETTING_CHOICES))
