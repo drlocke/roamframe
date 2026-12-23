@@ -1,3 +1,13 @@
+# Unreleased
+
+- **Looks.** Six looks set the film's whole appearance in one undoable step: **Quick insert**, **Photo story**, **Cinematic**, **Day by day**, **Bold** and **Night drive**. They never touch dates, stops, pictures, units, language or the vehicle. **Quick insert** replaces the **Story insert** button and now also resets the text, picture and transition settings; it keeps the map style.
+- **Opening title.** An optional title before the drive shows your own text, the journey's title, or the month or season. It never names a later stop on its own.
+- **Day cards.** Each day can be announced with its date, number or title. On short days one card changes its text in place.
+- **Text styles and animation.** The opening title, day cards, chapter text, counter and recap share one of three text styles. Text fades and rises softly, or stands still.
+- **The map stays visible behind text.** Chapter text and the counter no longer sit in boxes; the map is only shaded softly around the words. The counter moved to the lower left.
+- **One language for the whole film.** **Language in the film**, formerly **Country name language**, now also sets the dates, numbers and words of the titles, the counter and the recap.
+- **Livelier recap.** The numbers count up and come to rest, the finished recap can stay longer, and journeys with flights, trains or boats show those distances. The counter now counts flights with their real distance and agrees with the recap.
+
 # Roamframe 1.8
 
 - **Choose the dates while importing.** After reading the files, the import dialog shows a calendar. Only days with records can be chosen as the first and last day; all others are visibly unavailable. Each day fills up according to the distance and visits recorded on it, so trips stand out, and its details name the distance, visits and travel modes. Stops are named and the journey is built only from the chosen days. Files with up to 31 recorded days start fully selected.
@@ -16,7 +26,7 @@
 - **Country names on the clean road atlas.** **Country borders, names & flags** now also works on the clean road atlas, adding dark country names and flags above its own borders. The closing overview leaves room for them.
 - **Smooth camera.** The new default **Smooth glide** camera is precomputed for the whole film as the smoothest path near the car, meeting it at every stop and keeping it well inside the frame; road zigzags no longer shake the picture. **Close follow** keeps the previous camera.
 - **Quieter place names that avoid the route.** Town and overnight names are smaller and lighter than country names. **Keep place names clear of the route** (default on) gives each name one fixed position around its marker, chosen before playback so that it covers as little of the red trail as possible in every frame it appears in, the ending included.
-- **Country name language.** Country names can be shown in English, German or Brazilian Portuguese.
+- **Country name language (now Language in the film).** Country names can be shown in English, German or Brazilian Portuguese.
 - **Date & distance counter.** An optional pill shows the day's date and the distance driven so far.
 - **Country names stay put.** Every country name now has one fixed place for the whole film, planned in advance, and fades out where it would touch the route or a city name instead of jumping elsewhere.
 - **Flag-tinted countries.** An optional **Tint countries in their flag colours** setting lays each country's flag faintly over its territory and drops the small flag icons.
@@ -101,6 +111,6 @@ This version is tuned for a short map clip between other Instagram Story photos 
 - The BMW M3 Touring has a longer estate roof, full-length rails, rear cargo quarter windows and a short steep hatch window. Isle of Man Green remains the default paint.
 - The road-trip example retains all four driving days and three overnight hotel stops, with a new silent 8-second film.
 
-Existing saved journeys keep their selected duration and text settings. Use **Story insert** in the Film panel to apply the new preset; undo is available. New journeys use the short preset automatically. Map credits must remain visible when sharing a film.
+Existing saved journeys keep their selected duration and text settings. Use **Story insert** (now **Quick insert**) in the Film panel to apply the new preset; undo is available. New journeys use the short preset automatically. Map credits must remain visible when sharing a film.
 
 The application still requires the user to export Google Timeline manually on the recording phone. Google sign-in provides account identity, not access to Timeline.
