@@ -6,6 +6,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { createApp } from "../server.js";
 import { exifBlock } from "./media-fixtures.js";
 import { clip, photo } from "./media-scenes.js";
+import { openSettingGroups } from "./setting-groups.js";
 
 const server = (await createApp({ production: false })).listen(0);
 await new Promise((resolve) => server.once("listening", resolve));
@@ -58,6 +59,7 @@ async function open(options = {}, prepare = null) {
     ...options,
   });
   context.on("page", (p) => p.on("pageerror", (e) => errors.push(e.message)));
+  await openSettingGroups(context);
   await context.addInitScript(() => {
     // The blank page axe opens for itself has no storage.
     if (location.protocol === "http:")
@@ -88,10 +90,24 @@ async function add(page, ...files) {
     .waitFor({ state: "visible", timeout: 60000 });
   return page.locator(".media-result").innerText();
 }
+/** Waits for debounced work. The page's own clock does the waiting, so on a busy
+ * machine this timer still comes after those the page has set before. */
+const settled = (page) =>
+  page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 500)));
+/** The files kept in the browser, once the page has tidied up. */
+async function storedSoon(page, expected) {
+  const end = Date.now() + 20000;
+  let counts;
+  do {
+    counts = await stored(page);
+    if (String(counts) === String(expected)) return;
+    await page.waitForTimeout(150);
+  } while (Date.now() < end);
+  assert.deepEqual(counts, expected);
+}
 /** The journey as it is saved for this tab. */
 async function saved(page) {
-  // Saving is debounced; wait for the newest edit.
-  await page.waitForTimeout(500);
+  await settled(page);
   return page.evaluate(() =>
     JSON.parse(sessionStorage.getItem("roamframe-tab-journey-v1")),
   );
@@ -490,7 +506,7 @@ async function pixels() {
 }
 
 async function keeping() {
-  await page.waitForTimeout(500);
+  await settled(page);
   await page.reload();
   await page.locator("#tab-media").click();
   await page.locator(".media-tile").first().waitFor();
@@ -514,8 +530,7 @@ async function keeping() {
   await page.locator("#mediaDialog [data-remove]").click();
   for (let i = 0; i < 6; i++)
     await tile(page, "IMG_0001").locator(".media-toggle").click();
-  await page.waitForTimeout(2200);
-  assert.deepEqual(await stored(page), [7, 7, 7]);
+  await storedSoon(page, [7, 7, 7]);
   check("A removed file is deleted once undo cannot bring it back");
 }
 
@@ -526,15 +541,16 @@ async function tabs() {
   ]);
   await copy.waitForLoadState();
   await copy.locator("#tab-media").click();
-  await copy.waitForTimeout(2500);
-  assert.equal(await copy.locator(".media-tile").count(), 7);
-  assert.equal(await copy.locator(".media-tile.no-file").count(), 0);
-  assert.deepEqual(await stored(page), [7, 7, 14]);
+  await storedSoon(page, [7, 7, 14]);
+  await copy.waitForFunction(
+    () =>
+      document.querySelectorAll(".media-tile").length === 7 &&
+      !document.querySelector(".media-tile.no-file"),
+  );
   await copy.locator("#tab-trip").click();
   await copy.locator("#clearSessionBtn").click();
   await copy.locator("#confirmYes").click();
-  await copy.waitForTimeout(800);
-  assert.deepEqual(await stored(page), [7, 7, 7]);
+  await storedSoon(page, [7, 7, 7]);
   const { id } = await named(page, "VID_0006.mp4");
   assert.deepEqual(await frames(page, id, [[1, { exact: true }]]), [30]);
   await copy.close();
@@ -599,14 +615,12 @@ async function clearing() {
   });
   assert.deepEqual(await stored(page), [8, 8, 8]);
   await page.reload();
-  await page.waitForTimeout(1500);
-  assert.deepEqual(await stored(page), [7, 7, 7]);
+  await storedSoon(page, [7, 7, 7]);
   check("Files of tabs that are gone for a day are deleted");
   await page.locator("#tab-trip").click();
   await page.locator("#clearSessionBtn").click();
   await page.locator("#confirmYes").click();
-  await page.waitForTimeout(800);
-  assert.deepEqual(await stored(page), [0, 0, 0]);
+  await storedSoon(page, [0, 0, 0]);
   await page.locator("#tab-media").click();
   assert.equal(await page.locator(".media-tile").count(), 0);
   check("Clearing the session deletes every file");
