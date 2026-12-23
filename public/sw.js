@@ -20,6 +20,8 @@ const PUBLIC = [
   "media-match.js",
   "media-library.js",
   "film-layers.js",
+  "film-media.js",
+  "transitions.js",
   "film-time.js",
   "film-story.js",
   "media-panel.js",

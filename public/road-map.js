@@ -56,6 +56,7 @@ import {
   drawFilmLayers,
   layersCoverMap,
   prepareFilmLayers,
+  releaseFilmLayers,
 } from "./film-layers.js";
 
 setWorkerUrl(new URL("vendor/maplibre-gl-worker.mjs", import.meta.url).href);
@@ -1013,6 +1014,12 @@ class RoadMapView {
   /** Draws the latest frame: the map, its route and the film's layers. */
   compose(source = this.map.getCanvas(), transform = null, places = null) {
     const { plan, state } = this.latest;
+    // Nothing of the map shows behind a full-screen photo or video.
+    if (layersCoverMap(plan, state, this.canvas)) {
+      this.canvas.dataset.filmPhase = state.phase;
+      drawFilmLayers(this.canvas, plan, state);
+      return;
+    }
     composeRoadFrame(
       this.canvas,
       source,
@@ -1028,6 +1035,7 @@ class RoadMapView {
   requestLayers() {
     const latest = this.latest;
     prepareFilmLayers(latest.plan, latest.state, {
+      canvas: this.canvas,
       width: this.canvas.width,
       height: this.canvas.height,
       exact: false,
@@ -1148,6 +1156,7 @@ class RoadMapView {
       });
       if (!captureOnly) {
         await prepareFilmLayers(plan, this.latest.state, {
+          canvas: this.canvas,
           width: this.canvas.width,
           height: this.canvas.height,
           exact: true,
@@ -1171,15 +1180,16 @@ class RoadMapView {
       style = plan.project.settings.style,
       overview = state.phase === "outro" && plan.showStats;
     await prepareFilmLayers(plan, state, {
+      canvas: this.canvas,
       width,
       height,
       exact: true,
       signal,
     });
     // Behind a full-screen photo or video there is no map to render.
-    if (this.snapshot && layersCoverMap(plan, state)) {
-      drawFilmLayers(this.canvas, plan, state);
-      this.canvas.dataset.filmPhase = state.phase;
+    if (this.snapshot && layersCoverMap(plan, state, this.canvas)) {
+      this.latest = { plan, state };
+      this.compose();
       return state;
     }
     if (
@@ -1237,6 +1247,7 @@ class RoadMapView {
     return state;
   }
   destroy() {
+    releaseFilmLayers(this.canvas);
     this.map?.remove();
     this.container?.remove();
     this.map = null;
