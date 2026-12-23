@@ -28,6 +28,7 @@ const PUBLIC = [
   "film-plan.js",
   "journey.js",
   "direct-path.js",
+  "legs.js",
   "day-calendar.js",
   "place-names.js",
   "place-labels.js",
