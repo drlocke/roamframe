@@ -28,7 +28,7 @@ jobs:
   # Every browser suite on a machine of its own, side by side.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -37,8 +37,12 @@ jobs:
           - clean-road
           - country-context
           - example-film
+          - film-media
           - import-dates
+          - language
+          - media
           - mp4
+          - output
           - story-overlays
     name: browser (${{ matrix.suite }})
     steps:
