@@ -15,6 +15,7 @@ import {
   cueFrame,
   dayCards,
   openingContent,
+  sharedBlock,
   titleInserts,
 } from "../public/film-titles.js";
 import {
@@ -192,24 +193,64 @@ test("Short days change one steady card, at a pace that can be read", () => {
     for (let i = 1; i < cards.length; i++) {
       assert(cards[i].joined && cards[i - 1].joins);
       assert.equal(cards[i].start, cards[i - 1].end);
-      assert(cards[i].start - cards[i - 1].start > 0.59);
+      assert(cards[i].start - cards[i - 1].start > 0.69);
     }
-    // Between the first card's arrival and the last one's leaving nothing
-    // blinks: the background stands still and some text is always there.
-    let before = null;
-    for (
-      let t = cards[0].start + 0.5;
-      t < cards.at(-1).end - 0.4;
-      t += 1 / 60
-    ) {
-      const { shown, presence } = cueFrame(cards, t, "rise"),
-        ink = shown.reduce((sum, { alpha }) => sum + alpha, 0);
-      assert(presence > 0.999, `presence ${presence} at ${t}`);
-      assert(ink > 0.6 && ink < 1.3, `ink ${ink} at ${t}`);
-      if (before !== null) assert(Math.abs(ink - before) < 0.12);
+    // The background stands still while the text changes. The old text is gone
+    // before the new one comes, so two of them never lie on top of each other.
+    const step = 1 / 240;
+    let before = null,
+      empty = 0,
+      longest = 0;
+    for (let t = cards[0].start + 0.5; t < cards.at(-1).end - 0.4; t += step) {
+      const { shown, presence, shift } = cueFrame(cards, t, "rise"),
+        ink = shown[0]?.alpha ?? 0;
+      assert(shown.length <= 1);
+      assert.equal(presence, 1);
+      assert.equal(shift, 0);
+      if (before !== null) assert(Math.abs(ink - before) < 0.06, `${ink}`);
       before = ink;
+      empty = ink < 0.3 ? empty + step : 0;
+      longest = Math.max(longest, empty);
     }
+    assert(longest < 0.2, `without text for ${longest} s`);
   }
+});
+
+test("The ground behind the text follows it from one size to the next", () => {
+  const plan = prepareStory(manyDays(6, { duration: 8, dayCards: "day" })),
+    cards = dayCards(plan);
+  let last = null;
+  for (let t = cards[0].start; t < cards.at(-1).end; t += 1 / 240) {
+    const { from, to, turn } = cueFrame(cards, t, "rise"),
+      place = from.index + (to.index - from.index) * turn;
+    if (last !== null)
+      assert(place >= last - 1e-9 && place - last < 0.05, `${last} ${place}`);
+    last = place;
+  }
+  assert.equal(last, cards.at(-1).index);
+});
+
+test("Texts at one edge share a ground that grows and shrinks smoothly", () => {
+  const counter = (alpha) => ({ top: 90, bottom: 110, right: 300, alpha }),
+    card = (alpha) => ({ top: 10, bottom: 50, right: 500, alpha });
+  assert.equal(sharedBlock([null, false, counter(0)]), null);
+  assert.deepEqual(sharedBlock([counter(1), null]), counter(1));
+  assert.deepEqual(sharedBlock([counter(1), card(1)]), {
+    top: 10,
+    bottom: 110,
+    right: 500,
+    alpha: 1,
+  });
+  // Whichever of the two leaves, the other's ground is what remains.
+  for (const at of [
+    (alpha) => sharedBlock([counter(alpha), card(1)]),
+    (alpha) => sharedBlock([counter(1), card(alpha)]),
+  ])
+    for (let alpha = 0; alpha < 1; alpha += 0.01) {
+      const [a, b] = [at(alpha), at(alpha + 0.01)];
+      for (const key of ["top", "bottom", "right"])
+        assert(Math.abs(a[key] - b[key]) < 6, `${key} at ${alpha}`);
+    }
 });
 
 test("A card waits until the pictures of its day have left the map", () => {

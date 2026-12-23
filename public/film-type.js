@@ -91,6 +91,8 @@ export function filmColors(settings) {
         dark,
         ink: "#fffdf5",
         muted: "#d5ddd4",
+        // Small print standing on the open map instead of a plain ground.
+        soft: "#f8f9f2",
         hairline: "rgba(231,236,217,.34)",
         base: settings.style === "night" ? "12,18,20" : "11,27,27",
         accent: settings.routeColor || "#dc3545",
@@ -99,6 +101,7 @@ export function filmColors(settings) {
         dark,
         ink: "#173b30",
         muted: "#54695c",
+        soft: "#33503f",
         hairline: "rgba(46,79,60,.26)",
         base: "248,247,239",
         accent: settings.routeColor || "#dc3545",
@@ -328,6 +331,8 @@ export function entrance(motion, seconds, length, rise = 26) {
 }
 
 const scratches = new WeakMap();
+/** Room around moved text for its halo. */
+const MARGIN = 60;
 /** Paints `paint` faded and moved as one picture. Text drawn at a fraction of a
  * pixel snaps to whole ones, which makes a slow movement stutter; a picture of
  * the text glides. At rest it is painted straight onto the frame. */
@@ -340,10 +345,10 @@ export function drawMoved(c, box, { alpha = 1, shift = 0 }, paint) {
     return;
   }
   const k = c.getTransform().a,
-    x = Math.floor(box.x * k),
-    y = Math.floor(box.y * k),
-    width = Math.max(1, Math.ceil((box.x + box.width) * k) - x),
-    height = Math.max(1, Math.ceil((box.y + box.height) * k) - y);
+    x = Math.floor((box.x - MARGIN) * k),
+    y = Math.floor((box.y - MARGIN) * k),
+    width = Math.max(1, Math.ceil((box.x + box.width + MARGIN) * k) - x),
+    height = Math.max(1, Math.ceil((box.y + box.height + MARGIN) * k) - y);
   let scratch = scratches.get(c);
   if (!scratch) {
     scratch = document.createElement("canvas");
@@ -380,6 +385,79 @@ export function drawVeil(c, width, height, from, to, base, opacity) {
   c.fillStyle = gradient;
   if (top) c.fillRect(0, 0, width, to);
   else c.fillRect(0, to, width, height - to);
+}
+
+/** How far outside the frame the letters stand whose halo falls into it. */
+const ASIDE = 6000;
+/** The soft glow of the map's own tone around a text of this size. Only the
+ * shadows are painted, so the letters drawn on top keep their fine edges. */
+export function drawHalo(c, base, size, paint) {
+  // Shadows are measured in pixels of the canvas, whatever its scale.
+  const k = c.getTransform().a;
+  c.save();
+  c.translate(-ASIDE, 0);
+  c.shadowOffsetX = ASIDE * k;
+  for (const [blur, opacity] of [
+    [Math.max(64, size * 1.1), 0.75],
+    [Math.max(26, size * 0.42), 0.85],
+    [Math.max(9, size * 0.14), 0.9],
+  ]) {
+    c.shadowColor = `rgba(${base},${opacity})`;
+    c.shadowBlur = blur * k;
+    paint(c);
+  }
+  c.restore();
+}
+
+/** The patch is painted small and enlarged: it holds nothing but softness. */
+const COARSE = 8;
+const patches = new WeakMap();
+/** Colour stops from `from` to `to` that start and end without an edge. */
+const eased = (gradient, from, to, color) => {
+  for (let i = 0; i <= STEPS; i++)
+    gradient.addColorStop(
+      from + ((to - from) * i) / STEPS,
+      color(smooth(i / STEPS)),
+    );
+};
+/** A veil no larger than it has to be behind `block`, a text at the left of the
+ * frame. It is a glow rather than a panel: it begins to thin out within the
+ * text already and is gone `above`, `below` and to the `side` of it. */
+export function drawPatch(c, block, reach, base, opacity) {
+  const top = block.top - reach.above,
+    height = block.bottom + reach.below - top,
+    width = block.right + reach.side,
+    inside = (block.bottom - block.top) * 0.35,
+    w = Math.ceil(width / COARSE),
+    h = Math.ceil(height / COARSE);
+  let patch = patches.get(c);
+  if (!patch) {
+    patch = document.createElement("canvas");
+    patches.set(c, patch);
+  }
+  if (patch.width < w) patch.width = w;
+  if (patch.height < h) patch.height = h;
+  const s = patch.getContext("2d"),
+    tone = (alpha) => `rgba(${base},${alpha.toFixed(4)})`,
+    down = s.createLinearGradient(0, 0, 0, h),
+    across = s.createLinearGradient(0, 0, w, 0);
+  eased(down, 0, (reach.above + inside) / height, tone);
+  eased(down, 1 - (reach.below + inside) / height, 1, (share) =>
+    tone(1 - share),
+  );
+  across.addColorStop(0, tone(1));
+  eased(across, (block.right * 0.55) / width, 1, (share) => tone(1 - share));
+  s.globalCompositeOperation = "copy";
+  s.fillStyle = down;
+  s.fillRect(0, 0, w, h);
+  s.globalCompositeOperation = "destination-in";
+  s.fillStyle = across;
+  s.fillRect(0, 0, w, h);
+  c.save();
+  c.globalAlpha *= opacity;
+  c.imageSmoothingEnabled = true;
+  c.drawImage(patch, 0, 0, w, h, 0, top, w * COARSE, h * COARSE);
+  c.restore();
 }
 /** Runs `draw(c, width, height)` in reference units, whatever the canvas. */
 export function inReference(c, width, height, draw) {

@@ -16,8 +16,9 @@ import {
 } from "./film-text.js";
 import {
   drawFigure,
+  drawHalo,
   drawMoved,
-  drawVeil,
+  drawPatch,
   entrance,
   figureWidth,
   filmColors,
@@ -48,12 +49,18 @@ const PLACEHOLDER_TITLES = new Set([
 const ENTER = 0.45,
   STAY = 1,
   LEAVE = 0.35,
-  // Cards following each other faster than this change their text in place.
+  // Cards following each other faster than this change their text in place:
+  // the old one is gone when the new day begins, then the new one arrives.
   JOIN = 1.6,
-  CHANGE = 0.36,
+  CHANGE = 0.5,
+  OUT = 0.4,
+  GAP = 0.08,
   // No text is shown for less than this; days in between are passed over.
-  READABLE = 0.6,
+  READABLE = 0.7,
   OPENING_LEAVE = 0.4;
+
+/** Space on both sides of the line between the counter's date and distance. */
+const COUNTER_GAP = 22;
 
 /** Journeys handed over without the newer settings have no cards. */
 const showsCards = ({ dayCards }) => !!dayCards && dayCards !== "none";
@@ -218,48 +225,73 @@ export function chapterCues(plan, field) {
   });
 }
 
-/** Which texts of `cues` the film shows at `t`, and how. `presence` belongs to
- * what stays while joined texts change: their background. */
+/** Which texts of `cues` the film shows at `t`, and how. `presence` and `shift`
+ * belong to what stays while joined texts change. `from`, `to` and `turn` say
+ * how far the change has come, for the background to follow. */
 export function cueFrame(cues, t, motion) {
-  const shown = [];
-  let presence = 0;
+  const frame = {
+      shown: [],
+      presence: 0,
+      shift: 0,
+      from: null,
+      to: null,
+      turn: 1,
+    },
+    rise = motion === "rise",
+    cut = motion === "none";
   for (let i = 0; i < cues.length; i++) {
     const cue = cues[i],
-      next = cues[i + 1],
-      change = (cue) => Math.min(CHANGE, (cue.end - cue.start) * 0.5),
-      after = cue.joins ? change(next) : 0;
-    if (t < cue.start) break;
-    if (t >= cue.end + after) continue;
-    const length = cue.end - cue.start,
-      enter = Math.min(ENTER, length * 0.45),
-      leave = Math.min(LEAVE, length * 0.35),
-      cut = motion === "none",
-      arriving = cue.joined
-        ? cut
-          ? { alpha: 1, shift: 0 }
-          : {
-              alpha: smooth(((t - cue.start) / change(cue) - 0.15) / 0.85),
-              shift: 0,
-            }
-        : entrance(motion, t - cue.start, enter),
-      leaving = cut
-        ? t < cue.end
-          ? 1
-          : 0
-        : cue.joins
-          ? 1 - smooth((t - cue.end) / after / 0.85)
-          : 1 - smooth((t - cue.end + leave) / leave),
-      alpha = Math.min(arriving.alpha, leaving);
-    presence = Math.max(
-      presence,
-      Math.min(
-        cue.joined ? 1 : arriving.alpha,
-        cue.joins && t < cue.end + after ? 1 : leaving,
-      ),
-    );
-    if (alpha > 0) shown.push({ cue, alpha, shift: arriving.shift });
+      length = cue.end - cue.start,
+      // Both sides of a change take the pace of the shorter text.
+      pace = (other) =>
+        Math.min(CHANGE, Math.min(length, other.end - other.start) * 0.55);
+    if (t < cue.start || t >= cue.end) continue;
+    let alpha = 1,
+      shift = 0,
+      presence = 1;
+    frame.from = frame.to = cue;
+    if (cue.joined) {
+      const change = pace(cues[i - 1]),
+        part = (t - cue.start) / change;
+      if (!cut) {
+        const come = (part - GAP) / (1 - OUT - GAP);
+        alpha = smooth(come);
+        if (rise) shift = 14 * (1 - settle(come));
+      }
+      if (part < 1 - OUT) {
+        frame.from = cues[i - 1];
+        frame.turn = smooth(part + OUT);
+      }
+    } else {
+      const come = entrance(
+        motion,
+        t - cue.start,
+        Math.min(ENTER, length * 0.45),
+      );
+      alpha = presence = come.alpha;
+      shift = frame.shift = come.shift;
+    }
+    if (cue.joins) {
+      const change = pace(cues[i + 1]),
+        left = (cue.end - t) / change;
+      if (!cut && left < OUT) {
+        alpha = Math.min(alpha, smooth(left / OUT));
+        if (rise) shift -= 10 * (1 - smooth(left / OUT));
+      }
+      if (left < OUT) {
+        frame.to = cues[i + 1];
+        frame.turn = smooth(OUT - left);
+      }
+    } else if (!cut) {
+      const leave = Math.min(LEAVE, length * 0.35),
+        rest = smooth((cue.end - t) / leave);
+      alpha = Math.min(alpha, rest);
+      presence = Math.min(presence, rest);
+    }
+    frame.presence = presence;
+    if (alpha > 0) frame.shown.push({ cue, alpha, shift });
   }
-  return { shown, presence };
+  return frame;
 }
 
 /** Road-map credits stand below the recap's heading, for the whole film where
@@ -332,6 +364,13 @@ function titleLayout(c, plan, width, height) {
           date(shortDate(day.date, language)),
         ),
       );
+    const counter = value.odometer;
+    counter.width =
+      counter.dateWidth +
+      COUNTER_GAP * 2 +
+      counter.numberWidth +
+      size * 0.3 +
+      counter.unitWidth;
     bottom -= size + 40;
   }
   const column = Math.min(zone.width, 980),
@@ -344,6 +383,9 @@ function titleLayout(c, plan, width, height) {
           min,
           lines: 2,
         });
+        cue.width = Math.max(
+          ...cue.fit.rows.map((row) => textWidth(c, face, cue.fit.size, row)),
+        );
         tallest = Math.max(tallest, cue.fit.height);
       }
       return tallest;
@@ -392,6 +434,9 @@ function titleLayout(c, plan, width, height) {
       low,
       top,
       rule: above > 0,
+      width: Math.max(
+        ...fit.rows.map((row) => textWidth(c, style.headline, fit.size, row)),
+      ),
       first: top + above + fit.size * style.headline.cap,
       bottom: top + total,
       dateSize,
@@ -404,13 +449,16 @@ function titleLayout(c, plan, width, height) {
 /** Where the first line stands when the last one stands at `baseline`. */
 const lastRowAt = (baseline, { rows, size }, face) =>
   baseline - (rows.length - 1) * size * face.leading;
-function drawRows(c, face, fit, x, baseline, color) {
-  const { rows, size } = fit;
+function drawRows(c, face, fit, x, baseline, { ink, base }) {
+  const { rows, size } = fit,
+    paint = (c) =>
+      rows.forEach((row, i) =>
+        c.fillText(row, x, baseline + i * size * face.leading),
+      );
   setFace(c, face, size);
-  c.fillStyle = color;
-  rows.forEach((row, i) =>
-    c.fillText(row, x, baseline + i * size * face.leading),
-  );
+  c.fillStyle = ink;
+  drawHalo(c, base, size, paint);
+  paint(c);
 }
 
 function drawOpening(c, plan, layout, t, cover, width) {
@@ -450,79 +498,66 @@ function drawOpening(c, plan, layout, t, cover, width) {
       c.fillRect(zone.x, opening.top, 64 * grown, 4);
     });
   fit.rows.forEach((row, i) =>
-    line(opening.first + i * fit.size * face.leading, fit.size * 1.1, (c) => {
-      setFace(c, face, fit.size);
-      c.fillStyle = colors.ink;
-      c.fillText(
-        row,
+    line(opening.first + i * fit.size * face.leading, fit.size * 1.1, (c) =>
+      drawRows(
+        c,
+        face,
+        { rows: [row], size: fit.size },
         zone.x + leftEdge(c, face, fit.size, row),
         opening.first + i * fit.size * face.leading,
-      );
-    }),
+        colors,
+      ),
+    ),
   );
   if (opening.dates)
-    line(opening.bottom, opening.dateSize * 1.3, (c) => {
-      setFace(c, style.detail, opening.dateSize);
-      c.fillStyle = colors.muted;
-      c.fillText(opening.dates, zone.x, opening.bottom);
-    });
+    line(opening.bottom, opening.dateSize * 1.3, (c) =>
+      drawRows(
+        c,
+        style.detail,
+        { rows: [opening.dates], size: opening.dateSize },
+        zone.x,
+        opening.bottom,
+        { ink: colors.soft, base: colors.base },
+      ),
+    );
 }
 
 function drawCards(c, plan, layout, t, cover) {
-  const { cards, cardTallest, cardBase, zone, style, colors } = layout;
+  const { cards, cardTallest, cardBase, cardPrefix, zone, style, colors } =
+    layout;
   if (!cards.length || cover >= 1) return;
-  const { shown, presence } = cueFrame(
-    cards,
-    t,
-    plan.project.settings.textMotion,
-  );
-  if (!shown.length && !presence) return;
   const face = style.headline,
-    tallest = cardTallest,
-    shift = shown.length === 1 && !shown[0].cue.joined ? shown[0].shift : 0;
-  const area = (size, height) => ({
-      x: 0,
-      y: cardBase - height - size,
-      width: zone.x * 2 + zone.width,
-      height: height + size * 2,
-    }),
-    prefix = layout.cardPrefix;
-  if (prefix)
-    drawMoved(
-      c,
-      area(cards[0].fit.size, tallest),
-      { alpha: presence * (1 - cover), shift },
-      (c) => {
-        setFace(c, face, cards[0].fit.size);
-        c.fillStyle = colors.ink;
-        c.fillText(prefix, zone.x, cardBase);
-      },
-    );
+    { shown, presence, shift } = cueFrame(
+      cards,
+      t,
+      plan.project.settings.textMotion,
+    ),
+    draw = (fit, x, alpha, shift) =>
+      drawMoved(
+        c,
+        {
+          x: 0,
+          y: cardBase - cardTallest - fit.size,
+          width: zone.x * 2 + zone.width,
+          height: cardTallest + fit.size * 2,
+        },
+        { alpha: alpha * (1 - cover), shift },
+        (c) =>
+          drawRows(c, face, fit, x, lastRowAt(cardBase, fit, face), colors),
+      );
+  if (!presence) return;
+  // "Day" stays where it is while its number changes.
+  if (cardPrefix)
+    draw({ ...cards[0].fit, rows: [cardPrefix] }, zone.x, presence, shift);
   for (const { cue, alpha, shift } of shown)
-    drawMoved(
-      c,
-      area(cue.fit.size, tallest),
-      { alpha: alpha * (1 - cover), shift },
-      (c) =>
-        prefix
-          ? drawRows(
-              c,
-              face,
-              { ...cue.fit, rows: [cue.text.slice(prefix.length)] },
-              zone.x + layout.prefixWidth,
-              cardBase,
-              colors.ink,
-            )
-          : drawRows(
-              c,
-              face,
-              cue.fit,
-              zone.x,
-              cardBase -
-                (cue.fit.rows.length - 1) * cue.fit.size * face.leading,
-              colors.ink,
-            ),
-    );
+    if (cardPrefix)
+      draw(
+        { ...cue.fit, rows: [cue.text.slice(cardPrefix.length)] },
+        zone.x + layout.prefixWidth,
+        alpha,
+        shift,
+      );
+    else draw(cue.fit, zone.x, alpha, shift);
 }
 
 /** Draws the titles above the map: the opening and the day cards. Where photos
@@ -542,24 +577,49 @@ export function drawTitles(canvas, plan, state) {
   });
 }
 
-/** How solid the veil behind the titles is: enough for text on fresh snow, and
- * thinner on the pale maps, which are a quiet background by themselves. */
-const VEIL = {
-  dark: { top: 0.92, bottom: 0.8 },
-  light: { top: 0.94, bottom: 0.76 },
-};
-/** One veil for several texts at the same edge: it reaches behind the furthest
- * one, and glides there as that text appears instead of darkening twice. */
-function sharedVeil(texts) {
-  let edge = 0,
-    alpha = 0;
-  for (const text of texts) {
-    if (!text || text.alpha <= 0) continue;
-    const most = Math.max(alpha, text.alpha);
-    edge = alpha ? edge + (text.edge - edge) * (text.alpha / most) : text.edge;
-    alpha = most;
-  }
-  return { edge, alpha };
+/** How much of the map's own tone lies behind a text, from a single line to a
+ * full stack. The halo around the letters does the rest. */
+const VEIL = { line: 0.46, stack: 0.62, opening: 0.7 };
+/** The space all `blocks` of text at one edge of the frame take up together.
+ * Each counts as much as it is visible, so the veil behind them grows and
+ * shrinks instead of jumping or darkening twice. */
+export function sharedBlock(blocks) {
+  const live = blocks.filter((block) => block && block.alpha > 0.001);
+  if (!live.length) return null;
+  const alpha = Math.max(...live.map((block) => block.alpha)),
+    middle =
+      live.reduce((sum, b) => sum + (b.alpha * (b.top + b.bottom)) / 2, 0) /
+      live.reduce((sum, b) => sum + b.alpha, 0),
+    grown = (value, from, share) => from + ((value - from) * share) / alpha;
+  return {
+    alpha,
+    top: Math.min(...live.map((b) => grown(b.top, middle, b.alpha))),
+    bottom: Math.max(...live.map((b) => grown(b.bottom, middle, b.alpha))),
+    right: Math.max(...live.map((b) => grown(b.right, 0, b.alpha))),
+  };
+}
+/** The size of the text `frame` shows, on its way from one to the next. */
+function cueSize({ from, to, turn }) {
+  const between = (a, b) => a + (b - a) * turn;
+  return {
+    height: between(from.fit.height, to.fit.height),
+    width: between(from.width, to.width),
+  };
+}
+function veil(c, block, base, opacity) {
+  if (!block || block.alpha <= 0) return;
+  const height = block.bottom - block.top,
+    soft = clamp(height * 1.2, 120, 250),
+    solid =
+      opacity ??
+      VEIL.line + (VEIL.stack - VEIL.line) * smooth((height - 60) / 140);
+  drawPatch(
+    c,
+    block,
+    { above: soft, below: soft * 0.9, side: Math.max(300, soft * 1.6) },
+    base,
+    solid * block.alpha,
+  );
 }
 const openingAlpha = (plan, t) => {
   const { showOpening, openingSeconds } = plan.project.settings;
@@ -603,43 +663,49 @@ export function drawChapter(context, plan, state, canvasWidth, canvasHeight) {
       captions = cueFrame(layout.captions, t, motion),
       cards = cueFrame(layout.cards, t, motion),
       counter = odometer ? odometerAlpha(plan, state, t) : 0,
-      reach = height > width * 1.2 ? 250 : 150,
-      solid = colors.dark ? VEIL.dark : VEIL.light,
-      openingText = opening && {
-        edge: opening.low ? opening.top : opening.bottom,
+      block = (frame, place) => {
+        if (!frame.presence) return null;
+        const size = cueSize(frame);
+        return {
+          alpha: frame.presence,
+          right: zone.x + size.width,
+          ...place(size.height),
+        };
+      },
+      above = (bottom) => (height) => ({ top: bottom - height, bottom });
+    veil(
+      c,
+      opening && {
+        top: opening.top,
+        bottom: opening.bottom,
+        right: zone.x + opening.width,
         alpha: openingAlpha(plan, t),
       },
-      top = sharedVeil([
-        {
-          edge: zone.top + layout.titleTallest,
-          alpha: titles.presence,
-        },
-        !opening?.low && openingText,
-      ]),
-      bottom = sharedVeil([
+      colors.base,
+      VEIL.opening,
+    );
+    veil(
+      c,
+      block(titles, (height) => ({
+        top: zone.top,
+        bottom: zone.top + height,
+      })),
+      colors.base,
+    );
+    veil(
+      c,
+      sharedBlock([
         odometer && {
-          edge: odometer.baseline - odometer.size,
+          top: odometer.baseline - odometer.size * style.figure.cap,
+          bottom: odometer.baseline,
+          right: zone.x + odometer.width,
           alpha: counter,
         },
-        {
-          edge: layout.captionBase - layout.captionTallest,
-          alpha: captions.presence,
-        },
-        {
-          edge: layout.cardBase - layout.cardTallest,
-          alpha: cards.presence,
-        },
-        opening?.low && openingText,
+        block(captions, above(layout.captionBase)),
+        block(cards, above(layout.cardBase)),
       ]),
-      veil = (from, to, alpha, opacity) => {
-        if (alpha <= 0) return;
-        c.save();
-        c.globalAlpha = alpha;
-        drawVeil(c, width, height, from, to, colors.base, opacity);
-        c.restore();
-      };
-    veil(top.edge, top.edge + reach, top.alpha, solid.top);
-    veil(bottom.edge, bottom.edge - reach, bottom.alpha, solid.bottom);
+      colors.base,
+    );
     const texts = (shown, face, tallest, baseline) => {
       for (const { cue, alpha } of shown)
         drawMoved(
@@ -651,7 +717,7 @@ export function drawChapter(context, plan, state, canvasWidth, canvasHeight) {
             height: tallest + cue.fit.size * 1.8,
           },
           { alpha },
-          (c) => drawRows(c, face, cue.fit, zone.x, baseline(cue), colors.ink),
+          (c) => drawRows(c, face, cue.fit, zone.x, baseline(cue), colors),
         );
     };
     texts(
@@ -673,22 +739,13 @@ function drawOdometer(c, plan, state, layout, alpha) {
   const { odometer, zone, style, colors } = layout,
     reading = odometerReading(plan, state);
   if (!reading) return;
-  const { baseline, size, dateSize, dateWidth, numberWidth, unitWidth } =
-      odometer,
-    gap = 22,
-    width = dateWidth + gap * 2 + numberWidth + size * 0.3 + unitWidth,
+  const { baseline, size, dateSize, dateWidth, numberWidth, width } = odometer,
     top = baseline - size * style.figure.cap,
-    numberEnd = zone.x + dateWidth + gap * 2 + numberWidth;
-  drawMoved(
-    c,
-    { x: zone.x - 10, y: top - 20, width: width + 20, height: size + 40 },
-    { alpha },
-    (c) => {
+    numberEnd = zone.x + dateWidth + COUNTER_GAP * 2 + numberWidth,
+    paint = (c) => {
       setFace(c, style.detail, dateSize);
-      c.fillStyle = colors.muted;
+      c.fillStyle = colors.soft;
       c.fillText(odometer.date(reading.date), zone.x, baseline);
-      c.fillStyle = colors.hairline;
-      c.fillRect(zone.x + dateWidth + gap - 1, top - 4, 2, baseline - top + 8);
       c.fillStyle = colors.ink;
       drawFigure(
         c,
@@ -699,8 +756,23 @@ function drawOdometer(c, plan, state, layout, alpha) {
         baseline,
       );
       setFace(c, style.label, size * 0.86);
-      c.fillStyle = colors.muted;
+      c.fillStyle = colors.soft;
       c.fillText(reading.unit, numberEnd + size * 0.3, baseline);
+    };
+  drawMoved(
+    c,
+    { x: zone.x - 10, y: top - 20, width: width + 20, height: size + 40 },
+    { alpha },
+    (c) => {
+      drawHalo(c, colors.base, size, paint);
+      c.fillStyle = colors.hairline;
+      c.fillRect(
+        zone.x + dateWidth + COUNTER_GAP - 1,
+        top - 4,
+        2,
+        baseline - top + 8,
+      );
+      paint(c);
     },
   );
 }
