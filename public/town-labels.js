@@ -11,7 +11,7 @@ import {
   labelBox,
   normalisePlaceName,
 } from "./label-layout.js";
-import { placeLabelBoxes, PLACE_LABEL_SIZE } from "./place-labels.js";
+import { labelScale, placeLabelBoxes, placeLabelSize } from "./place-labels.js";
 import { vehicleLength } from "./film-style.js";
 import { routeObstacleIndex, countryRectsOverlap } from "./country-layout.js";
 import { protectedAreas, visiblePaths } from "./country-context.js";
@@ -80,8 +80,8 @@ export function parseAtlasPlaces(collection) {
 }
 
 /** The box of a town name in `placement` around `point`, in pixels. */
-export function townBox(point, textWidth, unit, placement) {
-  const size = unit * TOWN_LABEL_SIZE;
+export function townBox(point, textWidth, unit, placement, scale = 1) {
+  const size = unit * TOWN_LABEL_SIZE * scale;
   if (placement === "center") {
     const height = size * 1.25;
     return {
@@ -100,8 +100,8 @@ export function townBox(point, textWidth, unit, placement) {
     fontSize: size,
   });
 }
-export function townFont(unit) {
-  return `500 ${unit * TOWN_LABEL_SIZE}px Arial,sans-serif`;
+export function townFont(unit, scale = 1) {
+  return `500 ${unit * TOWN_LABEL_SIZE * scale}px Arial,sans-serif`;
 }
 
 function screenPoint(place, state, width, height) {
@@ -131,8 +131,10 @@ export function planTownLabels(
       Math.max(2, Math.ceil(plan.duration * PLAN_RATE)),
     ),
     step = plan.duration / (count - 1),
+    scale = labelScale(plan.project.settings),
     result = {
       step,
+      scale,
       width,
       height,
       labels: [],
@@ -146,7 +148,7 @@ export function planTownLabels(
       context.font = font;
       return context.measureText(text).width;
     },
-    placeFont = `500 ${unit * PLACE_LABEL_SIZE}px Arial,sans-serif`,
+    placeFont = `500 ${placeLabelSize(plan, unit)}px Arial,sans-serif`,
     // Stops and overnight places carry their own names.
     named = [
       ...plan.days.flatMap((day) => day.storyStops),
@@ -201,7 +203,7 @@ export function planTownLabels(
   }
   const bounds = plan.bounds,
     pad360 = 2,
-    font = townFont(unit),
+    font = townFont(unit, scale),
     candidates = places
       .filter(
         (place) =>
@@ -243,7 +245,7 @@ export function planTownLabels(
       if (best && visible.length + score <= best.score) continue;
       for (const { i, point } of visible) {
         const frame = frames[i],
-          box = townBox(point, textWidth, unit, placement),
+          box = townBox(point, textWidth, unit, placement, scale),
           area = {
             x: box.x - pad,
             y: box.y - pad,
@@ -270,7 +272,7 @@ export function planTownLabels(
     if (!opacity.some((value) => value > 0)) continue;
     for (const { i, point } of visible) {
       if (!(opacity[i] > 0)) continue;
-      const box = townBox(point, textWidth, unit, best.placement);
+      const box = townBox(point, textWidth, unit, best.placement, scale);
       frames[i].placed.push(box);
       result.boxes[i].push(box);
     }
@@ -292,7 +294,7 @@ export function drawTownLabels(c, townPlan, state, width, height) {
     index = Math.max(0, state.time / townPlan.step),
     drawn = [];
   c.save();
-  c.font = townFont(unit);
+  c.font = townFont(unit, townPlan.scale);
   c.lineJoin = "round";
   for (const label of townPlan.labels) {
     const before = Math.min(Math.floor(index), label.opacity.length - 1),
@@ -305,6 +307,7 @@ export function drawTownLabels(c, townPlan, state, width, height) {
         c.measureText(label.name).width,
         unit,
         label.placement,
+        townPlan.scale,
       );
     if (label.placement !== "center") {
       c.globalAlpha = 0.85 * strength;

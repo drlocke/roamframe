@@ -3,7 +3,7 @@
  * seconds, so a frame only looks up what it shows. */
 import { chapterStart } from "./film-plan.js";
 import { isSatelliteStyle, mapCredits } from "./map-provider.js";
-import { MAX_FILM_SECONDS } from "./model.js";
+import { longestFilm } from "./model.js";
 import { MILES_PER_KM, odometerReading } from "./trip-stats.js";
 import {
   capitalDates,
@@ -71,11 +71,11 @@ const toFilm = (plan, time) =>
 
 /** The pauses the titles need: the map waits on its wide opening view while the
  * title stands, and on the finished recap when it is to stay longer. A film at
- * the encoder's limit gets its title over the moving map instead. */
+ * its limit gets its title over the moving map instead. */
 export function titleInserts(plan) {
   const { settings } = plan.project,
     inserts = [];
-  let room = Math.max(0, MAX_FILM_SECONDS - plan.duration);
+  let room = Math.max(0, longestFilm(settings) - plan.duration);
   const add = (kind, at, seconds, ramp) => {
     const hold = Math.min(seconds, room);
     room -= hold;

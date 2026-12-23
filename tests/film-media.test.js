@@ -229,6 +229,17 @@ test("a film never exceeds what the encoder takes, however many photos", () => {
   assert.equal(full.film.duration, 90);
 });
 
+test("the longest film is one Story unless the user or the journey asks for more", () => {
+  const stops = Array.from({ length: 40 }, (_, i) => i % 5),
+    length = (settings) =>
+      prepareStory(automatic(journey(stops, { photoSeconds: 3, ...settings })))
+        .film.duration;
+  close(length({ duration: 30 }), 60, 1e-5);
+  close(length({ duration: 30, showOpening: true }), 60, 1e-5);
+  close(length({ duration: 30, longestFilm: 90 }), 90, 1e-5);
+  close(length({ duration: 90 }), 90, 1e-5);
+});
+
 test("pictures of the opening and the finale frame the journey", () => {
   const plan = prepareStory(
       journey([1, 1, 1], {}, (i) => ({

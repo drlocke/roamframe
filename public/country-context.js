@@ -4,7 +4,8 @@ import { frameState, mercatorProject, mercatorUnproject } from "./film-plan.js";
 import {
   placeLabelBoxes,
   planPlaceLabels,
-  PLACE_LABEL_SIZE,
+  labelScale,
+  placeLabelSize,
 } from "./place-labels.js";
 import { vehicleLength } from "./film-style.js";
 import { countryName, countryRings, pointInCountry } from "./country-data.js";
@@ -225,10 +226,10 @@ export function protectedAreas(plan, state, width, height, cityBoxes, carRect) {
 /** Country lettering for a frame whose short side is `u` pixels. Spaced
  * capitals in a muted colour (the default) set country names apart from the
  * place names; "plain" keeps them in the place names' type. */
-function letterSizes(u, style = "caps") {
+function letterSizes(u, style = "caps", scale = 1) {
   const caps = style !== "plain",
-    font = u * (caps ? 0.0165 : 0.02),
-    flagWidth = u * 0.027;
+    font = u * (caps ? 0.0165 : 0.02) * scale,
+    flagWidth = u * 0.027 * scale;
   return {
     caps,
     font,
@@ -284,14 +285,14 @@ export function planCountryLabels(
   },
 ) {
   const u = Math.min(width, height),
-    sizes = letterSizes(u, style),
+    sizes = letterSizes(u, style, labelScale(plan.project.settings)),
     count = Math.min(
       PLAN_MAX,
       Math.max(2, Math.ceil(plan.duration * PLAN_RATE)),
     ),
     step = plan.duration / (count - 1),
     settings = plan.project.settings,
-    placeFont = `500 ${u * PLACE_LABEL_SIZE}px Arial,sans-serif`,
+    placeFont = `500 ${placeLabelSize(plan, u)}px Arial,sans-serif`,
     measure = (text, font) => {
       context.font = font;
       return context.measureText(text).width;
@@ -698,9 +699,10 @@ export class CountryContext {
           height: motionHeight,
           showStays: settings.showStays !== false,
           measure: (text) => {
-            measureContext.font = `500 ${
-              Math.min(motionWidth, motionHeight) * PLACE_LABEL_SIZE
-            }px Arial,sans-serif`;
+            measureContext.font = `500 ${placeLabelSize(
+              plan,
+              Math.min(motionWidth, motionHeight),
+            )}px Arial,sans-serif`;
             return measureContext.measureText(text).width;
           },
         });
@@ -857,7 +859,7 @@ export class CountryContext {
     }
     for (const r of protectedRects) c.fillRect(r.x, r.y, r.width, r.height);
     c.globalCompositeOperation = "source-over";
-    const sizes = letterSizes(u, style),
+    const sizes = letterSizes(u, style, labelScale(plan.project.settings)),
       { font, flagWidth, flagHeight, gap, inner } = sizes,
       labelPlan = this.labelPlan(plan, assets, width, height, {
         language,

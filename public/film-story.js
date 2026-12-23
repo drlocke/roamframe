@@ -8,7 +8,7 @@ import {
 import { filmTimeline } from "./film-time.js";
 import { chosenMedia, closeUpAmount, planMedia } from "./film-media.js";
 import { titleInserts } from "./film-titles.js";
-import { MAX_FILM_SECONDS } from "./model.js";
+import { longestFilm } from "./model.js";
 export { mediaStart } from "./film-media.js";
 
 /** The camera moves in on a photo's place by at most this many zoom levels. */
@@ -59,7 +59,7 @@ export function prepareStory(project) {
   const { plan, timeline, cues, blocks, media } = planMedia(plain, entries, {
     prepare,
     titles: titleInserts,
-    longest: MAX_FILM_SECONDS,
+    longest: longestFilm(project.settings),
   });
   plan.film = {
     duration: tidy(timeline.duration),

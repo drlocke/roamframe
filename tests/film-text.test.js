@@ -16,7 +16,9 @@ import {
 } from "../public/film-text.js";
 import { labelBox, LABEL_SIDES } from "../public/label-layout.js";
 import {
+  labelScale,
   PLACE_LABEL_SIZE,
+  placeLabelSize,
   placeKey,
   planPlaceLabels,
 } from "../public/place-labels.js";
@@ -269,6 +271,19 @@ test("Planned name sides avoid the drawn route and stay fixed", () => {
   assert.notEqual(planned.get(placeKey(town.stop)), "right");
   assert(planned.cost < eastOnly.cost * 0.5);
   assert.deepEqual(planPlaceLabels(plan, options), planned);
+});
+
+test("One setting sizes every name on the map", () => {
+  const plan = prepareFilm(bendProject()),
+    { settings } = plan.project;
+  settings.labelSize = 100;
+  const small = placeLabelSize(plan, 1080);
+  assert.equal(small, 1080 * PLACE_LABEL_SIZE);
+  settings.labelSize = 150;
+  assert.equal(placeLabelSize(plan, 1080), small * 1.5);
+  assert.equal(labelScale(settings), 1.5);
+  // Journeys handed over without the newer settings keep the first size.
+  assert.equal(labelScale({}), 1);
 });
 
 test("Offline naming prefers a town over a closer hamlet within reach", () => {

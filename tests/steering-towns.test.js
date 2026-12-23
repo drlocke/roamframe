@@ -167,12 +167,13 @@ test("Atlas town names sit off the route at full strength and never move", async
           y: height / 2 + (p.y - center.y) * scale,
         }),
         unit = Math.min(width, height);
-      context.font = `500 ${unit * 0.0155}px Arial`;
+      context.font = `500 ${unit * 0.0155 * towns.scale}px Arial`;
       const box = townBox(
         at(mercatorProject(label)),
         context.measureText(label.name).width,
         unit,
         label.placement,
+        towns.scale,
       );
       for (let k = 1; k < route.length; k++) {
         const a = at(route[k - 1]),

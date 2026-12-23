@@ -18,7 +18,7 @@ import {
   storyInsets,
 } from "./film-style.js";
 import {
-  PLACE_LABEL_SIZE,
+  placeLabelSize,
   labelOffset,
   placeLabelItems,
   placeLabelSide,
@@ -177,7 +177,7 @@ function labelSides(plan, c) {
   if (cached?.showStays === showStays) return cached.sides;
   const width = plan.motion?.width ?? 1080,
     height = plan.motion?.height ?? 1920,
-    size = Math.min(width, height) * PLACE_LABEL_SIZE;
+    size = placeLabelSize(plan, Math.min(width, height));
   c.save();
   c.font = `500 ${size}px Arial,sans-serif`;
   const sides = planPlaceLabels(plan, {
@@ -441,7 +441,7 @@ export function composeRoadFrame(
         !isNeutralStopName(stop.name)
       ) {
         // Place names stay a little quieter than country names.
-        const size = u * PLACE_LABEL_SIZE;
+        const size = placeLabelSize(plan, u);
         c.font = `500 ${size}px Arial,sans-serif`;
         const tw = Math.min(c.measureText(stop.name).width, u * 0.55),
           // The planned side, else one from the journey's geographic centre,

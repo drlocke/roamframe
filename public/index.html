@@ -649,10 +649,19 @@
                     <option value="90">90 seconds · extended</option>
                   </select></label
                 >
+                <label
+                  >Longest film<select
+                    data-setting="longestFilm"
+                    aria-describedby="durationHint"
+                  >
+                    <option value="60" selected>60 seconds · one Story</option>
+                    <option value="90">90 seconds</option>
+                  </select></label
+                >
                 <p class="hint" id="durationHint">
                   Included days share the time for the journey. A title, photos
-                  and videos add to it. The time beside the preview counts
-                  everything.
+                  and videos add to it, up to the longest film. The time beside
+                  the preview counts everything.
                 </p>
                 <div class="two-col">
                   <label
@@ -979,6 +988,13 @@
                     data-setting="showLabels"
                     checked
                   />Stop labels</label
+                ><label
+                  >Size of names on the map<select data-setting="labelSize">
+                    <option value="100">Small</option>
+                    <option value="125" selected>Medium</option>
+                    <option value="150">Large</option>
+                    <option value="180">Very large</option>
+                  </select></label
                 ><label class="switch-line"
                   ><input
                     type="checkbox"

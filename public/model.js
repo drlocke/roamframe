@@ -98,7 +98,10 @@ export const defaults = Object.freeze({
   filmStart: "none",
   filmEnd: "none",
   routeWidth: 100,
-  // Output.
+  // Percent of the original lettering of places and countries on the map.
+  labelSize: 125,
+  // Output. A Story takes 60 seconds before Instagram cuts it.
+  longestFilm: 60,
   clips: "single",
   clipSeconds: 60,
   quality: "high",
@@ -160,6 +163,8 @@ const NEWER_SETTINGS = Object.freeze([
   "filmStart",
   "filmEnd",
   "routeWidth",
+  "labelSize",
+  "longestFilm",
   "clips",
   "clipSeconds",
   "quality",
@@ -225,6 +230,8 @@ export const SETTING_CHOICES = Object.freeze({
   statsMotion: ["fade", "count"],
   filmStart: ["none", "black", "white", "blur"],
   filmEnd: ["none", "black", "white", "blur"],
+  labelSize: [100, 125, 150, 180],
+  longestFilm: [60, 90],
   clips: ["single", "days", "parts"],
   clipSeconds: [15, 30, 60],
   quality: ["standard", "high"],
@@ -248,6 +255,10 @@ export const SETTING_RANGES = Object.freeze({
 });
 /** The longest film the encoder accepts, photos and videos included. */
 export const MAX_FILM_SECONDS = 90;
+/** How long a film may get with its title, photos and videos. A journey that is
+ * itself longer than the chosen limit asks for a long film. */
+export const longestFilm = ({ longestFilm: limit, duration }) =>
+  duration > 60 ? MAX_FILM_SECONDS : (limit ?? MAX_FILM_SECONDS);
 const object = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 const finite = (x) => typeof x === "number" && Number.isFinite(x);
 const validCoord = (a, b) =>
