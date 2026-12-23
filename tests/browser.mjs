@@ -855,6 +855,11 @@ try {
     /Smooth glide/,
   );
   await group("mapSettings").locator("summary").click();
+  // The browser reports the change a moment after the click.
+  await unsupportedPage.waitForFunction(() => {
+    const open = localStorage.getItem("roamframe-open-groups-v1");
+    return open?.includes("cameraSettings") && !open.includes("mapSettings");
+  });
   await unsupportedPage.reload();
   assert.equal(await isOpen("mapSettings"), false);
   assert.equal(await isOpen("cameraSettings"), true);
