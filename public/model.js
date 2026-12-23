@@ -422,10 +422,12 @@ function emptyDay(date) {
 }
 const activityKey = (a) =>
   `${Date.parse(a.start)}|${Date.parse(a.end)}|${a.mode}`;
-function localOffset(t) {
+/** Minutes east of UTC a timestamp was written in. */
+export function localOffset(t) {
   const m = t.match(/([+-])(\d{2}):(\d{2})$/);
   return m ? (m[1] === "+" ? 1 : -1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
 }
+/** The timestamp of an instant on a clock `offset` minutes east of UTC. */
 export function withOffset(ms, offset) {
   const local = new Date(ms + offset * 60000).toISOString().slice(0, 23),
     sign = offset < 0 ? "-" : "+",
@@ -997,6 +999,8 @@ export function mediaItem(fields) {
     // Length of a video in seconds; 0 for a photo.
     duration: 0,
     takenAt: null,
+    // The time is a guess, for example from the date of the file.
+    uncertain: false,
     lat: null,
     lng: null,
     // true: always in the film, false: never, null: automatic selection.
@@ -1063,6 +1067,7 @@ function validateMedia(media) {
     );
     assert(
       (m.takenAt === null || validTime(m.takenAt)) &&
+        typeof m.uncertain === "boolean" &&
         ((m.lat === null && m.lng === null) || validCoord(m.lat, m.lng)),
       "photo or video time or coordinate is invalid.",
     );
